@@ -26,6 +26,8 @@
 #include "i18n.h"
 #include "audio.h"
 #include "battle.h"
+#include "battle_menu_layout.h"
+#include "battle_moves.h"
 #include "time_utils.h"
 #include "dayphase.h"
 #include "imu.h"
@@ -3207,13 +3209,13 @@ void battleTap(int16_t x, int16_t y) {
     return;
   }
   if (battleAttackMenuUntil) {
-    if (x >= 66 && x <= 232 && y >= 292 && y <= 352) {
-      performBattleAction(BATTLE_ATTACK_QUICK);
-      return;
-    }
-    if (x >= 234 && x <= 400 && y >= 292 && y <= 352) {
-      performBattleAction(BATTLE_ATTACK_HEAVY);
-      return;
+    BattleAltButton alt[BATTLE_ALT_MAX];
+    uint8_t altCount = battleAltLayout(battleRun.player, alt);
+    for (uint8_t i = 0; i < altCount; i++) {
+      if (x >= alt[i].x - 4 && x <= alt[i].x + alt[i].w + 4 && y >= 292 && y <= 352) {
+        performBattleAction(alt[i].action);
+        return;
+      }
     }
     battleAttackMenuUntil = 0;
     battleDirty = true;
@@ -3354,6 +3356,33 @@ int drawTypeChips(int x, int y, const DexEntry &d, bool alignRight) {
   if (d.type2 != TYPE_NONE) drawTypeChip(sx + w1 + 4, y, d.type2);
   gfx->setTextSize(2);
   return sx;
+}
+
+// Weaknesses ("x2", red) or resistances ("/2", green) of a species as chips on one row;
+// stops when the row is full.
+void drawMatchupRow(int y, const DexEntry &d, bool weak) {
+  uint8_t list[BATTLE_MATCHUP_MAX];
+  uint8_t count = battleMatchups(d.type1, d.type2, weak, list);
+  const int mark = 22;  // width of the "x2" / "/2" marker
+  int total = mark;
+  uint8_t shown = 0;
+  while (shown < count && total + 4 + typeChipWidth(list[shown]) <= 316) {
+    total += 4 + typeChipWidth(list[shown]);
+    shown++;
+  }
+  if (shown == 0) return;
+  int x = CX - total / 2;
+  gfx->setTextSize(1);
+  gfx->setTextColor(weak ? UI_BAR_BAD : UI_BAR_OK);
+  gfx->setCursor(x, y + 5);
+  gfx->print(weak ? "x2" : "/2");
+  x += mark;
+  for (uint8_t i = 0; i < shown; i++) {
+    x += 4;
+    drawTypeChip(x, y, list[i]);
+    x += typeChipWidth(list[i]);
+  }
+  gfx->setTextSize(2);
 }
 
 void drawWildPrompt() {
@@ -3541,11 +3570,27 @@ void renderBattle() {
     }
 
     if (battleAttackMenuUntil) {
-      gfx->fillRoundRect(74, 298, 150, 46, 12, UI_BAR_BAD);
-      gfx->fillRoundRect(242, 298, 150, 46, 12, UI_BAR_WARN);
-      gfx->setTextColor(UI_BG_DAY);
-      drawBattleButtonLabel(74, 312, 150, T(S_QUICK_ATTACK));
-      drawBattleButtonLabel(242, 312, 150, T(S_HEAVY_ATTACK));
+      BattleAltButton alt[BATTLE_ALT_MAX];
+      uint8_t altCount = battleAltLayout(battleRun.player, alt);
+      for (uint8_t i = 0; i < altCount; i++) {
+        const BattleAltButton &b = alt[i];
+        const char *label;
+        uint16_t color;
+        if (b.action == BATTLE_ATTACK_QUICK) {
+          color = UI_BAR_BAD;
+          label = T(S_QUICK_ATTACK);
+        } else if (b.action == BATTLE_ATTACK_HEAVY) {
+          color = UI_BAR_WARN;
+          label = T(S_HEAVY_ATTACK);
+        } else {
+          uint8_t moveType = battleMoveType(battleRun.player, b.action);
+          color = battleTypeColor(moveType);
+          label = battleTypeName(moveType);
+        }
+        gfx->fillRoundRect(b.x, 298, b.w, 46, 12, color);
+        gfx->setTextColor(UI_BG_DAY);
+        drawBattleButtonLabel(b.x, 312, b.w, label);
+      }
     }
 
     gfx->fillRoundRect(58, 358, 108, 58, 13, UI_BAR_BAD);
@@ -5247,6 +5292,10 @@ void renderGallery() {
     } else {
       const uint8_t *t = thumbs.get(galleryDetail);
       if (t) drawThumb(t, CX - GAL_CELL, 135, 4, !known);
+    }
+    if (known) {
+      drawMatchupRow(310, d, true);
+      drawMatchupRow(330, d, false);
     }
     if (reg) {
       const char *mark = T(S_RAISED_MARK);

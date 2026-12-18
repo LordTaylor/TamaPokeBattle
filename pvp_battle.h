@@ -12,7 +12,7 @@
 
 // Bump on every change of a rule, constant or formula that affects results.
 // Mixed into the state hash (NOT in the handshake): bump PVP_PROTO_VERSION together with it.
-constexpr uint8_t PVP_RULES_VERSION = 3;
+constexpr uint8_t PVP_RULES_VERSION = 4;
 
 enum PvpSideId : uint8_t { PVP_SIDE_A = 0, PVP_SIDE_B = 1 };
 
@@ -74,6 +74,7 @@ struct PvpSideTurn {
   BattleAction action;      // effective action (failed REST becomes DODGE)
   uint16_t damageDealt;     // damage this side inflicted on the opponent
   uint16_t healed;
+  uint8_t moveType;         // TYPE_* of this side's attack (0 = no attack)
   uint8_t typePct;          // type effectiveness of this side's attack
   bool evaded;              // this side evaded an incoming attack by speed
   bool dodged;              // this side blocked an incoming attack with DODGE

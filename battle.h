@@ -32,6 +32,9 @@ enum BattleAction : uint8_t {
   BATTLE_ATTACK_HEAVY,
   BATTLE_DODGE,
   BATTLE_REST,
+  // Type attacks (slot A / B): the move type comes from the species, see battle_moves.h.
+  BATTLE_ATTACK_TYPE_A,
+  BATTLE_ATTACK_TYPE_B,
 };
 
 struct BattleRuntime {
@@ -65,6 +68,8 @@ struct BattleTurnResult {
   bool playerWon;
   uint8_t playerTypePct;
   uint8_t enemyTypePct;
+  uint8_t playerMoveType;  // TYPE_* of the player's attack this turn (0 = no attack)
+  uint8_t enemyMoveType;
 };
 
 bool canStartWildBattle(bool isEgg, bool sleeping, uint8_t ceremony);

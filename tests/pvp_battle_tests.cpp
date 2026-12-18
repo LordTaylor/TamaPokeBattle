@@ -26,8 +26,9 @@ static int failures = 0;
   } \
 } while (0)
 
-static const BattleAction ALL_ACTIONS[5] = {
+static const BattleAction ALL_ACTIONS[PVP_ACTION_COUNT] = {
   BATTLE_ATTACK, BATTLE_ATTACK_QUICK, BATTLE_ATTACK_HEAVY, BATTLE_DODGE, BATTLE_REST,
+  BATTLE_ATTACK_TYPE_A, BATTLE_ATTACK_TYPE_B,
 };
 static const uint8_t LUCKS[6] = { 0, 17, 39, 50, 84, 99 };
 
@@ -290,13 +291,13 @@ static void testCoreDamageDoesNotWrapOnAbsurdStats() {
   BattleStats paper = statsOf(1, 1, 1, 1);
   const uint16_t maxHp = 65535;
   const uint16_t cap = (uint16_t)((uint32_t)maxHp * battle_core::TURN_CAP_PCT / 100);
-  uint16_t atk = battle_core::turnDamage(big, paper, maxHp, 50, false, 100);
-  uint16_t heavy = battle_core::turnDamage(big, paper, maxHp, 50, false, battle_core::POWER_HEAVY_PCT);
-  uint16_t counter = battle_core::turnDamage(big, paper, maxHp, 50, true, battle_core::POWER_HEAVY_PCT);
+  uint16_t atk = battle_core::turnDamage(big, paper, maxHp, 50, false, 100, TYPE_NORMAL);
+  uint16_t heavy = battle_core::turnDamage(big, paper, maxHp, 50, false, battle_core::POWER_HEAVY_PCT, TYPE_NORMAL);
+  uint16_t counter = battle_core::turnDamage(big, paper, maxHp, 50, true, battle_core::POWER_HEAVY_PCT, TYPE_NORMAL);
   EXPECT_TRUE(atk <= heavy);
   EXPECT_TRUE(heavy <= counter);
   EXPECT_TRUE(counter <= cap);
-  EXPECT_EQ(battle_core::turnDamage(big, paper, maxHp, 50, true, battle_core::POWER_HEAVY_PCT), cap);
+  EXPECT_EQ(battle_core::turnDamage(big, paper, maxHp, 50, true, battle_core::POWER_HEAVY_PCT, TYPE_NORMAL), cap);
 }
 
 static void testStepAfterEndChangesNothing() {
@@ -372,17 +373,18 @@ static void testPerspectiveHelpers() {
 static void testGoldenScript() {
   BattleStats a = statsOf(70, 50, 60, 20, TYPE_FIRE);
   BattleStats b = statsOf(65, 55, 45, 19, TYPE_GRASS, TYPE_POISON);
-  const uint8_t actA[12] = { 0, 2, 3, 1, 4, 0, 2, 3, 3, 0, 1, 2 };
-  const uint8_t actB[12] = { 1, 0, 2, 3, 0, 4, 3, 0, 2, 2, 1, 0 };
+  const uint8_t actA[12] = { 0, 2, 3, 1, 4, 5, 2, 3, 3, 0, 1, 2 };
+  const uint8_t actB[12] = { 1, 0, 2, 3, 6, 4, 3, 0, 2, 2, 1, 0 };
   const uint8_t roll[12] = { 12, 87, 40, 63, 5, 99, 28, 71, 50, 33, 90, 18 };
   const uint16_t expect[12][4] = {
-    {11, 0, 180, 169}, {0, 10, 170, 169}, {0, 0, 170, 169}, {5, 0, 170, 164},
-    {0, 6, 173, 164}, {9, 0, 173, 164}, {5, 0, 173, 159}, {0, 2, 171, 159},
-    {0, 3, 168, 159}, {16, 10, 158, 143}, {11, 6, 152, 132}, {17, 0, 152, 115},
+    {10, 0, 180, 170}, {0, 13, 167, 170}, {0, 0, 167, 170}, {4, 0, 167, 166},
+    {0, 8, 168, 166}, {10, 0, 168, 165}, {4, 0, 168, 161}, {0, 3, 165, 161},
+    {0, 4, 161, 161}, {14, 12, 149, 147}, {9, 8, 141, 138}, {15, 0, 141, 123},
   };
+
   PvpRuntime battle = begin(a, b);
   EXPECT_EQ(battle.side[0].maxHp, 180);
-  EXPECT_EQ(pvpStateHash(battle), 1294108895u);
+  EXPECT_EQ(pvpStateHash(battle), 3482577412u);
   for (int i = 0; i < 12; i++) {
     PvpTurnResult t = pvpStep(battle, actA[i], actB[i], roll[i]);
     EXPECT_EQ(t.side[0].damageDealt, expect[i][0]);
@@ -391,7 +393,7 @@ static void testGoldenScript() {
     EXPECT_EQ(battle.side[1].hp, expect[i][3]);
   }
   EXPECT_EQ(battle.round, 12);
-  EXPECT_EQ(pvpStateHash(battle), 3922135648u);
+  EXPECT_EQ(pvpStateHash(battle), 2082535583u);
 }
 
 // Three DODGEs in a row against ATTACK at roll 30: blocked at band 0 (limit 65) and band 1
@@ -401,9 +403,10 @@ static void testGoldenDodgeHeat() {
   BattleStats b = statsOf(65, 55, 45, 19, TYPE_GRASS, TYPE_POISON);
   // dodged, damage taken by A, heat of A, hp of A, counter gained, counter ready
   const uint16_t expect[5][6] = {
-    {1, 0, 2, 180, 1, 1}, {1, 0, 4, 180, 1, 1}, {0, 2, 6, 178, 0, 1},
-    {0, 8, 5, 170, 0, 0}, {0, 8, 4, 162, 0, 0},
+    {1, 0, 2, 180, 1, 1}, {1, 0, 4, 180, 1, 1}, {0, 3, 6, 177, 0, 1},
+    {0, 10, 5, 167, 0, 0}, {0, 10, 4, 157, 0, 0},
   };
+
   PvpRuntime battle = begin(a, b);
   for (int i = 0; i < 5; i++) {
     uint8_t actA = i < 3 ? BATTLE_DODGE : BATTLE_ATTACK;
@@ -415,7 +418,7 @@ static void testGoldenDodgeHeat() {
     EXPECT_EQ(t.side[0].counterGained, expect[i][4] != 0);
     EXPECT_EQ(battle.side[0].counterReady, expect[i][5] != 0);
   }
-  EXPECT_EQ(pvpStateHash(battle), 44189260u);
+  EXPECT_EQ(pvpStateHash(battle), 3544537115u);
 }
 
 static void testStepOnUnstartedBattleIsRejected() {
@@ -458,12 +461,12 @@ static void testValidation() {
   EXPECT_EQ(pvpBegin(r, v, ok), PVP_ERR_STATS);
 
   EXPECT_TRUE(pvpValidAction(BATTLE_REST));
-  EXPECT_TRUE(!pvpValidAction(5));
+  EXPECT_TRUE(!pvpValidAction(BATTLE_ATTACK_TYPE_B + 1));
   EXPECT_TRUE(!pvpValidAction(255));
 
   PvpRuntime battle = begin(ok, ok);
   PvpRuntime snapshot = battle;
-  EXPECT_EQ(pvpStep(battle, 5, BATTLE_ATTACK, 10).error, PVP_ERR_ACTION);
+  EXPECT_EQ(pvpStep(battle, PVP_ACTION_COUNT, BATTLE_ATTACK, 10).error, PVP_ERR_ACTION);
   EXPECT_EQ(pvpStep(battle, BATTLE_ATTACK, 200, 10).error, PVP_ERR_ACTION);
   EXPECT_EQ(pvpStep(battle, BATTLE_ATTACK, BATTLE_ATTACK, 100).error, PVP_ERR_LUCK);
   EXPECT_TRUE(sameState(battle, snapshot));
@@ -483,15 +486,15 @@ static void testDamageUsesAttackerLuck() {
     PvpRuntime battle = begin(sa, sb);
     PvpTurnResult t = pvpStep(battle, BATTLE_ATTACK, BATTLE_ATTACK, roll);
     EXPECT_EQ(t.side[0].damageDealt,
-              battle_core::turnDamage(sa, sb, battle.side[1].maxHp, roll, false, 100));
+              battle_core::turnDamage(sa, sb, battle.side[1].maxHp, roll, false, 100, TYPE_NORMAL));
     EXPECT_EQ(t.side[1].damageDealt,
-              battle_core::turnDamage(sb, sa, battle.side[0].maxHp, (uint8_t)(99 - roll), false, 100));
+              battle_core::turnDamage(sb, sa, battle.side[0].maxHp, (uint8_t)(99 - roll), false, 100, TYPE_NORMAL));
   }
 }
 
 static uint16_t guardedExpected(const PvpRuntime &battle, const BattleStats &att, const BattleStats &def,
                                 uint8_t luck, uint8_t power, uint8_t guardPct) {
-  uint16_t raw = battle_core::turnDamage(att, def, battle.side[0].maxHp, luck, false, power);
+  uint16_t raw = battle_core::turnDamage(att, def, battle.side[0].maxHp, luck, false, power, TYPE_NORMAL);
   uint16_t scaled = (uint16_t)((uint32_t)raw * guardPct / 100);
   return scaled == 0 ? 1 : scaled;
 }
@@ -564,7 +567,7 @@ static void testFailedDodgeDamageIsExactThird() {
   BattleStats sa = statsOf(80, 30, 1, 20);
   BattleStats sb = statsOf(120, 30, 1, 20);
   PvpRuntime battle = begin(sa, sb);
-  uint16_t raw = battle_core::turnDamage(sb, sa, battle.side[0].maxHp, 14, false, 100);  // roll 85 -> B luck 14
+  uint16_t raw = battle_core::turnDamage(sb, sa, battle.side[0].maxHp, 14, false, 100, TYPE_NORMAL);  // roll 85 -> B luck 14
   PvpTurnResult t = pvpStep(battle, BATTLE_DODGE, BATTLE_ATTACK, 85);
   EXPECT_EQ(t.side[1].damageDealt, raw / battle_core::FAILED_DODGE_DIVISOR);
 }
@@ -604,7 +607,29 @@ static void testQuickPiercesDodgeButHeavyDoesNot() {
 }
 
 
+// Type attacks: fire move is Normal-free (super effective vs grass), power 110%, and a type
+// attack the species does not have degrades to ATTACK on BOTH devices (same inputs, same state).
+static void testTypeAttacksInPvp() {
+  BattleStats fire = statsOf(80, 40, 20, 30, TYPE_FIRE);
+  BattleStats grass = statsOf(80, 40, 20, 30, TYPE_GRASS);
+  PvpRuntime battle = begin(fire, grass);
+  PvpTurnResult t = pvpStep(battle, BATTLE_ATTACK_TYPE_A, BATTLE_ATTACK, 50);
+  EXPECT_EQ(t.side[0].action, BATTLE_ATTACK_TYPE_A);
+  EXPECT_EQ(t.side[0].moveType, TYPE_FIRE);
+  EXPECT_EQ(t.side[0].typePct, 120);
+  EXPECT_EQ(t.side[1].moveType, TYPE_NORMAL);
+  EXPECT_EQ(t.side[1].typePct, 100);
+  EXPECT_EQ(t.side[0].damageDealt, battle_core::turnDamage(fire, grass, battle.side[1].maxHp, 50, false,
+                                                           battle_core::POWER_TYPE_PCT, TYPE_FIRE));
+  PvpRuntime other = begin(fire, grass);
+  PvpTurnResult fallback = pvpStep(other, BATTLE_ATTACK_TYPE_B, BATTLE_ATTACK, 50);  // fire has no slot B
+  EXPECT_EQ(fallback.error, PVP_OK);
+  EXPECT_EQ(fallback.side[0].action, BATTLE_ATTACK);
+  EXPECT_EQ(fallback.side[0].moveType, TYPE_NORMAL);
+}
+
 int main() {
+  testTypeAttacksInPvp();
   testGoldenScript();
   testGoldenDodgeHeat();
   testStepOnUnstartedBattleIsRejected();
