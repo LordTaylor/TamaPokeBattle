@@ -8,8 +8,8 @@ enum Lang : uint8_t { LANG_ES = 0, LANG_EN, LANG_FR, LANG_DE, LANG_IT, LANG_PT, 
 
 extern Lang gLang;  // idioma activo (definido en i18n.cpp)
 
-// IDs de cadena. El orden debe coincidir con la tabla STRINGS de i18n.cpp.
-enum StrId : uint8_t {
+// IDs de cadena (16 bit: ya pasaron de 255). El orden debe coincidir con la tabla STRINGS de i18n.cpp.
+enum StrId : uint16_t {
   // estado del bicho (statusMsg)
   S_EVOLVING, S_EATING, S_LIKES, S_HUNGRY, S_NEEDS_BATH,
   S_EXHAUSTED, S_SAD, S_CHUBBY, S_IS_SHINY, S_HAPPY,
@@ -97,6 +97,9 @@ enum StrId : uint8_t {
   S_TRAINER_NAME,
   // nakladka zasilania (max. 4 znaki ASCII)
   S_PWR_CHG, S_PWR_USB, S_PWR_BAT,
+  // druzyna pokeboli
+  S_KEEP_Q, S_KEPT, S_TEAM_FULL, S_TEAM, S_SWAP, S_RELEASE_BTN, S_SWAPPED,
+  S_SWAP_NO, S_SWAP_EXPEDITION, S_SWAP_SLEEPING, S_SWAP_EGG, S_SLOT_EMPTY,
   STR_COUNT
 };
 

@@ -1,0 +1,451 @@
+#include <cstring>
+#include <iostream>
+
+#include "pet.h"
+#include "pet_team.h"
+
+uint32_t gMockMillis = 0;
+SerialMock Serial;
+
+static int failures = 0;
+
+#define EXPECT_TRUE(expr) do { \
+  if (!(expr)) { \
+    std::cerr << "FEHLER: " << __FILE__ << ":" << __LINE__ << ": " << #expr << "\n"; \
+    failures++; \
+  } \
+} while (0)
+
+#define EXPECT_EQ(actual, expected) do { \
+  auto a = (actual); \
+  auto e = (expected); \
+  if (!(a == e)) { \
+    std::cerr << "FEHLER: " << __FILE__ << ":" << __LINE__ << ": " << #actual \
+              << " war " << +a << ", erwartet " << +e << "\n"; \
+    failures++; \
+  } \
+} while (0)
+
+struct PetTestAccess {
+  static Preferences &prefs(Pet &p) { return p.prefs; }
+  static void save(Pet &p) { p.save(); }
+  static uint8_t bondToday(Pet &p) { return p.bondToday; }
+  static void setBondToday(Pet &p, uint8_t v) { p.bondToday = v; }
+};
+
+static const uint32_t UID_A = 0x1111AAAAu;
+static const uint32_t UID_P = 0x2222BBBBu;
+
+// Aktywny stworek (Charmander) z zapisem w stubie NVS.
+static void makeActive(Pet &p) {
+  p.begin();  // zaklada zapis (jajko) w stubie
+  p.chooseStarter(4);
+  p.eggTap(); p.eggTap(); p.eggTap();
+  p.uid = UID_A;
+  p.ageMinutes = 5 * MINUTES_PER_LEVEL;
+  p.bond = 33;
+  p.shiny = false;  // stub random() = 0 robi z kazdego jajka shiny
+  strcpy(p.nick, "Ognik");
+  PetTestAccess::save(p);
+}
+
+static PetSlot pickedSlot() {
+  PetSlot s = makeFreshSlot(7, true, true, UID_P, 3, 4, 5);  // Squirtle, shiny, zlapany
+  s.ageMinutes = 0;
+  return s;
+}
+
+// "Restart": nowy Pet na kopii NVS
+static void reboot(Pet &out, Preferences from) {
+  PetTestAccess::prefs(out) = from;
+  PetTestAccess::prefs(out).crashAfter = -1;
+  out.begin();
+}
+
+static void testSnapshotRestoreRoundTrip() {
+  Pet src;
+  makeActive(src);
+  src.fullness = 61; src.joy = 52; src.energy = 43; src.hygiene = 34; src.poops = 2; src.weight = 17;
+  src.trAtk = 9; src.trDef = 8; src.trSpe = 7; src.careMistakes = 3; src.medals = 5; src.berryKnown = true;
+  PetSlot s = src.snapshot();
+  EXPECT_EQ(s.speciesId, 4);
+  EXPECT_EQ(s.uid, UID_A);
+
+  Pet dst;
+  dst.begin();
+  EXPECT_TRUE(dst.restore(s));
+  EXPECT_EQ(dst.speciesId, 4);
+  EXPECT_EQ(dst.uid, UID_A);
+  EXPECT_EQ(dst.ageMinutes, src.ageMinutes);
+  EXPECT_EQ(dst.fullness, 61); EXPECT_EQ(dst.joy, 52); EXPECT_EQ(dst.energy, 43); EXPECT_EQ(dst.hygiene, 34);
+  EXPECT_EQ(dst.poops, 2); EXPECT_EQ(dst.weight, 17);
+  EXPECT_EQ(dst.geneAtk, src.geneAtk); EXPECT_EQ(dst.geneDef, src.geneDef); EXPECT_EQ(dst.geneSpe, src.geneSpe);
+  EXPECT_EQ(dst.trAtk, 9); EXPECT_EQ(dst.trDef, 8); EXPECT_EQ(dst.trSpe, 7);
+  EXPECT_EQ(dst.careMistakes, 3); EXPECT_EQ(dst.bond, 33); EXPECT_EQ(dst.medals, 5);
+  EXPECT_TRUE(dst.berryKnown);
+  EXPECT_TRUE(strcmp(dst.nick, "Ognik") == 0);
+
+  PetSlot again = dst.snapshot();
+  EXPECT_TRUE(memcmp(&s, &again, sizeof(s)) == 0);  // nic nie zgubione ani dolozone
+}
+
+static void testRestoreRejectsInvalidSlot() {
+  Pet p;
+  makeActive(p);
+  PetSlot empty = {};
+  EXPECT_TRUE(!p.restore(empty));
+  EXPECT_EQ(p.speciesId, 4);
+  PetSlot bad = pickedSlot();
+  bad.speciesId = DEX_COUNT + 1;
+  EXPECT_TRUE(!p.restore(bad));
+  EXPECT_EQ(p.speciesId, 4);
+}
+
+static void testEggCannotBeSnapshotOrSwapped() {
+  Pet p;
+  p.begin();  // jajko
+  EXPECT_TRUE(p.isEgg());
+  PetSlot s = p.snapshot();
+  EXPECT_TRUE(petSlotEmpty(s));
+  PetTeam team(p);
+  team.begin();
+  EXPECT_TRUE(team.put(0, pickedSlot()));
+  EXPECT_EQ(team.swapBlock(0, false), SWAP_EGG);
+  EXPECT_TRUE(!team.swapWith(0));
+}
+
+static void testSwapHappyPath() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  EXPECT_EQ(team.count(), 0);
+  EXPECT_EQ(team.firstFree(), 0);
+  EXPECT_TRUE(team.put(0, pickedSlot()));
+  EXPECT_TRUE(!team.put(0, pickedSlot()));  // slot zajety
+  EXPECT_EQ(team.swapBlock(1, false), SWAP_EMPTY_SLOT);
+  EXPECT_TRUE(!team.swapWith(1));
+
+  EXPECT_TRUE(team.swapWith(0));
+  EXPECT_EQ(p.speciesId, 7);
+  EXPECT_EQ(p.uid, UID_P);
+  EXPECT_TRUE(p.caughtOrigin);
+  EXPECT_TRUE(p.shiny);
+  EXPECT_EQ(team.slot(0).speciesId, 4);
+  EXPECT_EQ(team.slot(0).uid, UID_A);
+  EXPECT_TRUE(strcmp(team.slot(0).nick, "Ognik") == 0);
+  EXPECT_TRUE(!team.journalPending());
+  EXPECT_EQ(team.count(), 1);
+}
+
+static void testSwapBlocks() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(0, pickedSlot());
+  EXPECT_EQ(team.swapBlock(0, false), SWAP_OK);
+  EXPECT_EQ(team.swapBlock(0, true), SWAP_BUSY);
+  p.sleeping = true;
+  EXPECT_EQ(team.swapBlock(0, false), SWAP_SLEEPING);
+  p.sleeping = false;
+  p.expeditionEndEpoch = 12345;
+  EXPECT_EQ(team.swapBlock(0, false), SWAP_EXPEDITION);
+  p.expeditionEndEpoch = 0;
+  p.ceremony = CER_FAREWELL;
+  EXPECT_EQ(team.swapBlock(0, false), SWAP_CEREMONY);
+  p.ceremony = CER_NONE;
+  EXPECT_EQ(team.swapBlock(0, false), SWAP_OK);
+}
+
+static void clearDex(Pet &p, int16_t dex) {
+  p.dexReg[(dex - 1) >> 3] &= (uint8_t)~(1 << ((dex - 1) & 7));
+  p.dexShinyReg[(dex - 1) >> 3] &= (uint8_t)~(1 << ((dex - 1) & 7));
+}
+static void setDex(Pet &p, int16_t dex, bool shiny) {
+  p.dexReg[(dex - 1) >> 3] |= (uint8_t)(1 << ((dex - 1) & 7));
+  if (shiny) p.dexShinyReg[(dex - 1) >> 3] |= (uint8_t)(1 << ((dex - 1) & 7));
+}
+
+// Klucz: zanik zasilania po kazdym zapisie wymiany. Po restarcie dokladnie dwa stworki
+// (A i P), kazdy raz, jeden aktywny, drugi w slocie, pola aktywnego pasuja do jego uid,
+// a dex nie dostaje wpisu "wyhodowany" dla stworka zlapanego (takze przy stanie posrednim).
+// activeCaught=false: A wyhodowany (gatunek 4 w dexie), P zlapany (gatunek 7 poza dexem).
+// activeCaught=true: A zlapany (4 poza dexem), P wyhodowany shiny (7 w dexie).
+static void runPowerLossLoop(bool activeCaught) {
+  bool completed = false;
+  int tested = 0;
+  for (int n = 0; n < 1000 && !completed; n++) {
+    Pet p;
+    makeActive(p);
+    PetSlot pick = makeFreshSlot(7, true, !activeCaught, UID_P, 3, 4, 5);
+    if (activeCaught) {
+      p.caughtOrigin = true;
+      clearDex(p, 4);
+      setDex(p, 7, true);
+    }
+    PetTestAccess::save(p);
+    PetTeam team(p);
+    team.begin();
+    team.put(2, pick);
+    PetTestAccess::prefs(p).crashAfter = n;
+    bool crashed = false;
+    try {
+      team.swapWith(2);
+    } catch (const PowerLoss &) {
+      crashed = true;
+    }
+    completed = !crashed;
+    tested++;
+
+    Pet q;
+    reboot(q, PetTestAccess::prefs(p));
+    PetTeam teamQ(q);
+    teamQ.begin();
+
+    bool activeIsA = q.uid == UID_A;
+    bool activeIsP = q.uid == UID_P;
+    EXPECT_TRUE(activeIsA || activeIsP);
+    EXPECT_EQ(teamQ.count(), 1);  // ani strata, ani duplikat w druzynie
+    uint32_t slotUid = teamQ.slot(2).uid;
+    EXPECT_TRUE(activeIsA ? slotUid == UID_P : slotUid == UID_A);
+    EXPECT_TRUE(!teamQ.journalPending());
+    // pola aktywnego pasuja do jego uid (nie mieszanka A i P)
+    EXPECT_EQ(q.speciesId, activeIsA ? 4 : 7);
+    EXPECT_EQ(q.bond, activeIsA ? 33 : 0);
+    EXPECT_EQ(q.shiny, activeIsP);
+    EXPECT_EQ(q.caughtOrigin, activeIsA ? activeCaught : !activeCaught);
+    EXPECT_EQ(teamQ.slot(2).speciesId, activeIsA ? 7 : 4);
+    // dex: zlapany nigdy nie wpisany jako wyhodowany, wyhodowany zostaje wpisany
+    int16_t caughtDex = activeCaught ? 4 : 7;
+    int16_t bredDex = activeCaught ? 7 : 4;
+    EXPECT_TRUE(!q.isRegistered(caughtDex));
+    EXPECT_TRUE(!q.isShinyRegistered(caughtDex));
+    EXPECT_TRUE(q.isRegistered(bredDex));
+    if (completed) {
+      EXPECT_TRUE(activeIsP);  // bez zaniku wymiana sie konczy
+    }
+  }
+  EXPECT_TRUE(completed);
+  std::cout << "wymiana (" << (activeCaught ? "A zlapany" : "A wyhodowany") << "): " << tested
+            << " punktow zaniku zasilania sprawdzonych\n";
+  EXPECT_TRUE(tested > 80);  // Pet::save() to prawie 90 zapisow: kazdy punkt pokryty
+}
+
+static void testSwapSurvivesPowerLossAtEveryWrite() {
+  runPowerLossLoop(false);
+  runPowerLossLoop(true);
+}
+
+static void testFullNvsLeavesEverythingUntouched() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(0, pickedSlot());
+  PetTestAccess::prefs(p).failWrites = true;  // putBytes zwraca 0
+  EXPECT_TRUE(!team.swapWith(0));
+  PetTestAccess::prefs(p).failWrites = false;
+  EXPECT_EQ(p.uid, UID_A);
+  EXPECT_EQ(p.speciesId, 4);
+  EXPECT_EQ(team.slot(0).uid, UID_P);
+  EXPECT_TRUE(!team.journalPending());
+  EXPECT_TRUE(team.swapWith(0));  // po zwolnieniu miejsca dziala
+  EXPECT_EQ(p.uid, UID_P);
+}
+
+static void testUnknownJournalStateResolvesWithoutLoss() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(0, pickedSlot());
+  PetTestAccess::prefs(p).crashAfter = 1;  // dziennik zapisany, nic wiecej
+  try { team.swapWith(0); } catch (const PowerLoss &) {}
+  Pet q;
+  reboot(q, PetTestAccess::prefs(p));
+  // aktywny zmienia sie na stworka spoza dziennika (np. import backupu z nowym uid)
+  q.uid = 0x7777CCCCu;
+  PetTestAccess::save(q);
+  Pet r;
+  reboot(r, PetTestAccess::prefs(q));
+  PetTeam teamR(r);
+  teamR.begin();
+  EXPECT_TRUE(!teamR.journalPending());
+  EXPECT_EQ(r.uid, 0x7777CCCCu);        // aktywny zostaje
+  EXPECT_TRUE(teamR.hasUid(UID_A));     // A i P w druzynie, nic nie zginelo
+  EXPECT_TRUE(teamR.hasUid(UID_P));
+  EXPECT_EQ(teamR.count(), 2);
+}
+
+static void testForeignJournalVersionIsKeptAndBlocks() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(0, pickedSlot());
+  uint8_t junk[5] = { 9, 9, 9, 9, 9 };
+  PetTestAccess::prefs(p).putBytes("teamsw", junk, sizeof(junk));
+  Pet q;
+  reboot(q, PetTestAccess::prefs(p));
+  PetTeam teamQ(q);
+  teamQ.begin();
+  EXPECT_TRUE(teamQ.journalPending());  // nie kasujemy czegos, czego nie rozumiemy
+  EXPECT_EQ(teamQ.swapBlock(0, false), SWAP_JOURNAL);
+  EXPECT_TRUE(!teamQ.swapWith(0));
+}
+
+static void testDuplicateUidIsRejected() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  PetSlot same = pickedSlot();
+  same.uid = UID_A;  // ten sam osobnik co aktywny
+  EXPECT_TRUE(!team.put(0, same));
+  EXPECT_TRUE(team.put(0, pickedSlot()));
+  EXPECT_TRUE(!team.put(1, pickedSlot()));  // ten sam uid juz w druzynie
+}
+
+static void testNewEggClearsIdentity() {
+  Pet p;
+  makeActive(p);
+  p.caughtOrigin = true;
+  p.newEgg();
+  EXPECT_TRUE(p.isEgg());
+  EXPECT_EQ(p.uid, 0u);
+  EXPECT_TRUE(!p.caughtOrigin);
+}
+
+static void testRestoreKeepsPlayerDailyLimits() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(0, pickedSlot());
+  PetTestAccess::setBondToday(p, 6);  // dzienny limit wiezi jest limitem gracza
+  uint8_t before = PetTestAccess::bondToday(p);
+  EXPECT_TRUE(before > 0);
+  EXPECT_TRUE(team.swapWith(0));
+  EXPECT_EQ(PetTestAccess::bondToday(p), before);  // wymiana nie zeruje limitu
+}
+
+static void testSwapAfterRecoveryStillWorks() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(0, pickedSlot());
+  PetTestAccess::prefs(p).crashAfter = 40;  // w srodku Pet::save() po zapisaniu dziennika
+  try { team.swapWith(0); } catch (const PowerLoss &) {}
+  Pet q;
+  reboot(q, PetTestAccess::prefs(p));
+  PetTeam teamQ(q);
+  teamQ.begin();
+  EXPECT_EQ(q.uid, UID_P);
+  EXPECT_TRUE(teamQ.swapWith(0));  // z powrotem na A
+  EXPECT_EQ(q.uid, UID_A);
+  EXPECT_EQ(q.speciesId, 4);
+}
+
+static void testCaughtOriginIsNotRegisteredAsBred() {
+  Pet p;
+  makeActive(p);
+  EXPECT_TRUE(p.isRegistered(4));
+  EXPECT_TRUE(!p.isRegistered(7));
+  PetTeam team(p);
+  team.begin();
+  team.put(0, pickedSlot());
+  EXPECT_TRUE(team.swapWith(0));
+  EXPECT_TRUE(!p.isRegistered(7));  // restore() nie rejestruje zlapanego
+  Pet q;
+  reboot(q, PetTestAccess::prefs(p));
+  EXPECT_EQ(q.speciesId, 7);
+  EXPECT_TRUE(!q.isRegistered(7));  // load() tez nie
+}
+
+static void testLegacySaveGetsUidLazily() {
+  Pet p;
+  makeActive(p);
+  PetTestAccess::prefs(p).remove("uid");
+  PetTestAccess::prefs(p).remove("orig");
+  Pet q;
+  reboot(q, PetTestAccess::prefs(p));
+  EXPECT_TRUE(q.uid != 0);
+  EXPECT_EQ(PetTestAccess::prefs(q).getUInt("uid", 0), q.uid);  // zapisany od razu
+  EXPECT_TRUE(!q.caughtOrigin);
+}
+
+static void testCorruptSlotIsIgnoredNotFatal() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(1, pickedSlot());
+  uint8_t junk[7] = { 1, 2, 3, 4, 5, 6, 7 };
+  PetTestAccess::prefs(p).putBytes("team1", junk, sizeof(junk));
+  Pet q;
+  reboot(q, PetTestAccess::prefs(p));
+  PetTeam teamQ(q);
+  teamQ.begin();
+  EXPECT_EQ(teamQ.count(), 0);
+  EXPECT_EQ(q.speciesId, 4);
+}
+
+static void testReleaseFreesSlot() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(3, pickedSlot());
+  EXPECT_EQ(team.firstFree(), 0);
+  EXPECT_TRUE(team.hasUid(UID_P));
+  EXPECT_TRUE(team.release(3));
+  EXPECT_TRUE(!team.hasUid(UID_P));
+  EXPECT_TRUE(!team.release(3));  // juz pusty
+  Pet q;
+  reboot(q, PetTestAccess::prefs(p));
+  PetTeam teamQ(q);
+  teamQ.begin();
+  EXPECT_EQ(teamQ.count(), 0);
+}
+
+static void testImportBackupGivesNewUid() {
+  Pet p;
+  makeActive(p);
+  uint8_t buf[Pet::BACKUP_MAX_BYTES];
+  size_t n = p.exportBackup(buf, sizeof(buf));
+  EXPECT_TRUE(n > 0);
+  uint32_t before = p.uid;
+  EXPECT_TRUE(p.importBackup(buf, n));
+  EXPECT_TRUE(p.uid != 0);
+  EXPECT_TRUE(p.uid != before);  // klon dozwolony z zalozenia, ale z nowym uid
+  EXPECT_TRUE(!p.caughtOrigin);
+}
+
+int main() {
+  testSnapshotRestoreRoundTrip();
+  testRestoreRejectsInvalidSlot();
+  testEggCannotBeSnapshotOrSwapped();
+  testSwapHappyPath();
+  testSwapBlocks();
+  testSwapSurvivesPowerLossAtEveryWrite();
+  testSwapAfterRecoveryStillWorks();
+  testFullNvsLeavesEverythingUntouched();
+  testUnknownJournalStateResolvesWithoutLoss();
+  testForeignJournalVersionIsKeptAndBlocks();
+  testDuplicateUidIsRejected();
+  testNewEggClearsIdentity();
+  testRestoreKeepsPlayerDailyLimits();
+  testCaughtOriginIsNotRegisteredAsBred();
+  testLegacySaveGetsUidLazily();
+  testCorruptSlotIsIgnoredNotFatal();
+  testReleaseFreesSlot();
+  testImportBackupGivesNewUid();
+  if (failures) {
+    std::cerr << failures << " pet_team test failure(s)\n";
+    return 1;
+  }
+  std::cout << "pet_team tests OK\n";
+  return 0;
+}

@@ -4,7 +4,7 @@
 
 #include "i18n.h"
 
-// PvP strings live in their own X-macro table (pvp_strings.def), not in the uint8_t StrId.
+// PvP strings live in their own X-macro table (pvp_strings.def), not in the (now 16-bit) StrId.
 enum PvpStrId : uint8_t {
 #define X(id, maxlen, es, en, fr, de, it, pt, pl) PVP_S_##id,
 #include "pvp_strings.def"

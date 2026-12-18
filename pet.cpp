@@ -2,6 +2,9 @@
 #include "dex.h"
 #include "audio.h"
 #include "dayphase.h"
+#if defined(ARDUINO_ARCH_ESP32)
+#include <esp_system.h>
+#endif
 
 namespace {
 constexpr uint32_t BACKUP_MAGIC = 0x314B4254UL; // TBK1
@@ -74,6 +77,8 @@ void Pet::newEgg() {
   weight = 0;
   speciesId = -1;
   prevSpeciesId = -1;
+  uid = 0;
+  caughtOrigin = false;
   eggTarget = pickEggSpecies();  // especie oculta segun rareza y pokedex
   starterPick = (registeredCount() == 0);  // primera partida: el jugador elige inicial
   // sorteo shiny: 1/48 base, mejor con despedida y con racha/vinculo altos
@@ -81,10 +86,10 @@ void Pet::newEgg() {
   if (shinyBase < 8) shinyBase = 8;
   eggShiny = (random(shinyBase) == 0);
   eggTaps = 0;
-  fullness = 80;
-  joy = 80;
-  energy = 80;
-  hygiene = 100;
+  fullness = PET_FRESH_FULLNESS;
+  joy = PET_FRESH_JOY;
+  energy = PET_FRESH_ENERGY;
+  hygiene = PET_FRESH_HYGIENE;
   poops = 0;
   ageMinutes = 0;
   lastPetInteractMinute = 0;
@@ -293,7 +298,7 @@ bool Pet::importBackup(const uint8_t *data, size_t length) {
   prefs.putBool("init", true);
   fullness=b.fullness;joy=b.joy;energy=b.energy;hygiene=b.hygiene;poops=b.poops;weight=b.weight;geneAtk=b.geneAtk;geneDef=b.geneDef;geneSpe=b.geneSpe;trAtk=b.trAtk;trDef=b.trDef;trSpe=b.trSpe;berryKnown=b.berryKnown;shiny=b.shiny;eggShiny=b.eggShiny;starterPick=b.starterPick;eggTaps=b.eggTaps;careMistakes=b.careMistakes;lastEnd=b.lastEnd;bond=b.bond;collectionFrame=b.collectionFrame;dailyGoalDone=b.dailyGoalDone;expeditionRewardItem=b.expeditionRewardItem;expeditionSite=b.expeditionSite;hoennSealMask=b.hoennSealMask & 7;stepDailyRewardMask=b.stepDailyRewardMask;stepMilestoneMask=b.stepMilestoneMask;pendingStepRewardMask=b.pendingStepRewardMask;shakeCountToday=b.shakeCountToday;walkJoyToday=b.walkJoyToday;walkJoyHour=b.walkJoyHour;walkBondToday=b.walkBondToday;evoDeclinedLv=b.evoDeclinedLv;
   speciesId=b.speciesId;eggTarget=b.eggTarget;ageMinutes=b.ageMinutes;lastSeenEpoch=b.lastSeenEpoch;lastCareDay=b.lastCareDay;lastPetInteractMinute=b.lastPetInteractMinute;dailyGoalDay=b.dailyGoalDay;expeditionEndEpoch=b.expeditionEndEpoch;stepDay=b.stepDay;stepsToday=b.stepsToday;stepsTotal=b.stepsTotal;lastMorningDay=b.lastMorningDay;shakeDay=b.shakeDay;walkDay=b.walkDay;walkHour=b.walkHour;evoDeclinedAge=b.evoDeclinedAge;streak=b.streak;bestStreak=b.bestStreak;medals=b.medals;totalMedals=b.totalMedals;lastMilestone=b.lastMilestone;gameHi=b.gameHi;strHi=b.strHi;catchHi=b.catchHi;memoHi=b.memoHi;cleanHi=b.cleanHi;typeHi=b.typeHi;battleWins=b.battleWins;battleLosses=b.battleLosses;battleStreak=b.battleStreak;bestBattleStreak=b.bestBattleStreak;dexRewardMask=b.dexRewardMask;
-  memcpy(dailyGoalType,b.dailyGoalType,sizeof(dailyGoalType));memcpy(dailyGoalProgress,b.dailyGoalProgress,sizeof(dailyGoalProgress));memcpy(itemCounts,b.itemCounts,sizeof(itemCounts));memcpy(dexReg,b.dexReg,sizeof(dexReg));memcpy(dexShinyReg,b.dexShinyReg,sizeof(dexShinyReg));memcpy(dexCaught,b.dexCaught,sizeof(dexCaught));memcpy(nick,b.nick,sizeof(nick));nick[sizeof(nick)-1]=0;ceremony=CER_NONE;if (collectionFrame >= unlockedCollectionFrameCount()) collectionFrame=0;clearBattleFlag();save();return true;
+  memcpy(dailyGoalType,b.dailyGoalType,sizeof(dailyGoalType));memcpy(dailyGoalProgress,b.dailyGoalProgress,sizeof(dailyGoalProgress));memcpy(itemCounts,b.itemCounts,sizeof(itemCounts));memcpy(dexReg,b.dexReg,sizeof(dexReg));memcpy(dexShinyReg,b.dexShinyReg,sizeof(dexShinyReg));memcpy(dexCaught,b.dexCaught,sizeof(dexCaught));memcpy(nick,b.nick,sizeof(nick));nick[sizeof(nick)-1]=0;ceremony=CER_NONE;if (collectionFrame >= unlockedCollectionFrameCount()) collectionFrame=0;uid=(speciesId>=1)?makeUid():0;caughtOrigin=false;clearBattleFlag();save();return true;
 }
 
 bool Pet::hasEvolutionPath(int16_t dex) const {
@@ -798,6 +803,8 @@ void Pet::hatch() {
   evoDeclinedLv = 0;
   evoDeclinedAge = 0;
   farDeclinedAge = 0;
+  uid = makeUid();
+  caughtOrigin = false;
   registerSpecies(speciesId);  // criado = registrado en la pokedex
   checkMedals();     // por si nace ya en forma final (legendario)
   applyPendingStepRewards();
@@ -1654,6 +1661,7 @@ void Pet::save() {
   prefs.putBool("bk", berryKnown);
   prefs.putBool("shy", shiny);
   prefs.putBool("eshy", eggShiny);
+  prefs.putBool("orig", caughtOrigin);
   prefs.putBool("stpk", starterPick);
   prefs.putBytes("dexsh", dexShinyReg, sizeof(dexShinyReg));
   prefs.putUInt("age", ageMinutes);
@@ -1734,6 +1742,9 @@ void Pet::save() {
   uint8_t badgeBlob[PVP_BADGE_BLOB_BYTES];
   pvpBadgesSerialize(pvpBadges, badgeBlob);
   prefs.putBytes(PVP_BADGE_KEY, badgeBlob, sizeof(badgeBlob));
+  // MUSI byc ostatnim zapisem: uid zmienia sie dopiero, gdy caly zapis nowego stworka sie skonczyl.
+  // Dziennik wymiany druzyny (pet_team.cpp) uzywa go jako znacznika "krok 3 ukonczony".
+  prefs.putUInt("uid", uid);
 }
 
 void Pet::loadTrainerStats() {
@@ -1763,10 +1774,10 @@ void Pet::loadTrainerStats() {
 }
 
 void Pet::load() {
-  fullness = prefs.getUChar("full", 80);
-  joy = prefs.getUChar("joy", 80);
-  energy = prefs.getUChar("ene", 80);
-  hygiene = prefs.getUChar("hyg", 100);
+  fullness = prefs.getUChar("full", PET_FRESH_FULLNESS);
+  joy = prefs.getUChar("joy", PET_FRESH_JOY);
+  energy = prefs.getUChar("ene", PET_FRESH_ENERGY);
+  hygiene = prefs.getUChar("hyg", PET_FRESH_HYGIENE);
   poops = prefs.getUChar("poop", 0);
   weight = prefs.getUChar("wgt", 0);
   geneAtk = prefs.getUChar("gatk", 0);
@@ -1783,6 +1794,8 @@ void Pet::load() {
   berryKnown = prefs.getBool("bk", false);
   shiny = prefs.getBool("shy", false);
   eggShiny = prefs.getBool("eshy", false);
+  caughtOrigin = prefs.getBool("orig", false);
+  uid = prefs.getUInt("uid", 0);
   starterPick = prefs.getBool("stpk", false);
   loadDexBitmap(prefs, "dexsh", dexShinyReg, sizeof(dexShinyReg));
   ageMinutes = prefs.getUInt("age", 0);
@@ -1881,11 +1894,90 @@ void Pet::load() {
   if (!trainerNameHasLetter(trainer)) trainer[0] = 0;
   loadTrainerStats();
   // siembra: la mascota actual cuenta como criada (guardados antiguos)
-  if (speciesId >= 1) registerSpecies(speciesId);
+  if (speciesId >= 1 && uid == 0) {  // zapis sprzed uid: nadaj leniwie
+    uid = makeUid();
+    prefs.putUInt("uid", uid);
+  }
+  // przy niedokonczonej wymianie druzyny (dziennik teamsw) pola aktywnego moga byc mieszanka A i P:
+  // dex zostaje nietkniety, bo oba stworki juz w nim sa; wymiane dokonczy PetTeam::begin()
+  if (speciesId >= 1 && !caughtOrigin && !prefs.isKey("teamsw")) registerSpecies(speciesId);
   ceremony = CER_NONE;
   ceremonyUntil = 0;
   if (!isEgg() && pendingCeremony >= CER_FAREWELL && pendingCeremony <= CER_RELEASE) {
     lastEnd = pendingCeremony;
     newEgg();
   }
+}
+
+uint32_t Pet::makeUid() {
+  uint32_t v;
+#if defined(ARDUINO_ARCH_ESP32)
+  v = esp_random();
+#else
+  v = ((uint32_t)random(0x10000) << 16) ^ (uint32_t)random(0x10000) ^ millis();
+#endif
+  return v ? v : 1;
+}
+
+PetSlot Pet::snapshot() const {
+  PetSlot s;
+  memset(&s, 0, sizeof(s));
+  if (isEgg()) return s;
+  s.version = PET_SLOT_VERSION;
+  s.uid = uid;
+  s.speciesId = speciesId;
+  s.flags = (shiny ? SLOT_FLAG_SHINY : 0) | (berryKnown ? SLOT_FLAG_BERRY_KNOWN : 0) |
+            (caughtOrigin ? SLOT_FLAG_CAUGHT : 0);
+  s.ageMinutes = ageMinutes;
+  s.fullness = fullness; s.joy = joy; s.energy = energy; s.hygiene = hygiene;
+  s.poops = poops; s.weight = weight;
+  s.geneAtk = geneAtk; s.geneDef = geneDef; s.geneSpe = geneSpe;
+  s.trAtk = trAtk; s.trDef = trDef; s.trSpe = trSpe;
+  s.careMistakes = careMistakes; s.bond = bond; s.medals = medals;
+  memcpy(s.nick, nick, sizeof(s.nick));
+  s.nick[sizeof(s.nick) - 1] = 0;
+  return s;
+}
+
+bool Pet::restore(const PetSlot &s) {
+  if (s.version != PET_SLOT_VERSION || s.speciesId < 1 || s.speciesId > DEX_COUNT) return false;
+  speciesId = s.speciesId;
+  prevSpeciesId = -1;
+  uid = s.uid ? s.uid : makeUid();
+  shiny = s.flags & SLOT_FLAG_SHINY;
+  berryKnown = s.flags & SLOT_FLAG_BERRY_KNOWN;
+  caughtOrigin = s.flags & SLOT_FLAG_CAUGHT;
+  ageMinutes = s.ageMinutes;
+  fullness = clamp100(s.fullness); joy = clamp100(s.joy);
+  energy = clamp100(s.energy); hygiene = clamp100(s.hygiene);
+  poops = s.poops > 3 ? 3 : s.poops;
+  weight = clamp100(s.weight);
+  geneAtk = s.geneAtk ? s.geneAtk : 100;  // 0 uruchomilby w load() ponowne losowanie genow
+  geneDef = s.geneDef ? s.geneDef : 100;
+  geneSpe = s.geneSpe ? s.geneSpe : 100;
+  trAtk = s.trAtk; trDef = s.trDef; trSpe = s.trSpe;
+  careMistakes = s.careMistakes; bond = s.bond; medals = s.medals;
+  memcpy(nick, s.nick, sizeof(nick));
+  nick[sizeof(nick) - 1] = 0;
+  // stan przejsciowy nie nalezy do osobnika (jak w hatch())
+  lastPetInteractMinute = 0;
+  evoDeclinedLv = 0; evoDeclinedAge = 0; farDeclinedAge = 0;
+  mistakeCooldown = 0; neglectTicks = 0; goodTicks = 0;
+  sleeping = false;  // bondToday i walk*Bank to dzienne limity GRACZA: wymiana ich nie zeruje
+  evolveUntil = 0; eatUntil = 0; heartUntil = 0;
+  newMedal = 0; medalUntil = 0;
+  ceremony = CER_NONE; ceremonyUntil = 0;
+  eggTaps = 0;
+  save();
+  return true;
+}
+
+SwapBlock Pet::swapBlock() const {
+  if (isEgg()) return SWAP_EGG;
+  if (ceremony != CER_NONE) return SWAP_CEREMONY;
+  if (evolving()) return SWAP_EVOLVING;
+  if (expeditionEndEpoch != 0 || expeditionRewardItem != EXP_ITEM_NONE) return SWAP_EXPEDITION;
+  if (pvpBattleActive) return SWAP_PVP;
+  if (sleeping) return SWAP_SLEEPING;
+  return SWAP_OK;
 }

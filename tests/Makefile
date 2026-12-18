@@ -250,3 +250,24 @@ build/pvp_ui_battle_logic.o: ../pvp_ui_battle_logic.cpp ../pvp_ui_battle_logic.h
 	$(CXX) $(CXXFLAGS) -c ../pvp_ui_battle_logic.cpp -o $@
 
 test: pvp-ui-battle-test
+
+# --- Druzyna pokeboli (PetTeam): snapshot/restore, wymiana z dziennikiem, zanik zasilania ---
+PET_TEAM_TEST_OBJS = build/pet_team_tests.o build/pet_team.o $(filter-out build/pet_tests.o,$(PET_TEST_OBJS))
+
+.PHONY: pet-team-test
+
+pet-team-test: build/pet_team_tests
+	./build/pet_team_tests
+
+build/pet_team_tests: $(PET_TEAM_TEST_OBJS)
+	$(CXX) $(CXXFLAGS) $(PET_TEAM_TEST_OBJS) -o $@
+
+build/pet_team_tests.o: pet_team_tests.cpp ../pet.h ../pet_slot.h ../pet_team.h stubs/Preferences.h | build
+	$(CXX) $(CXXFLAGS) -c pet_team_tests.cpp -o $@
+
+build/pet_team.o: ../pet_team.cpp ../pet_team.h ../pet_slot.h ../pet.h | build
+	$(CXX) $(CXXFLAGS) -c ../pet_team.cpp -o $@
+
+build/pet.o: ../pet_slot.h
+
+test: pet-team-test
