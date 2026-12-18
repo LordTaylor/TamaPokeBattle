@@ -8,14 +8,14 @@ constexpr uint8_t HAT_W = 24;
 constexpr uint8_t HAT_H = 11;
 constexpr uint8_t HAT_SINK = 5;  // ile pikseli kapelusza zachodzi na czubek glowy
 
-// Plecionka z turkusowym sznurkiem i listkiem.
+// Plecionka z czerwona wstazka i listkiem.
 static const char *const HAT_STRAW[HAT_H] = {
   "........oooooooo........",
   ".......oyyydyyyyo.......",
   "......oydyyyyydyyo..oo..",
   "......oyyyydyyyyyooogo..",
-  "......otttttttttoggoo...",
-  ".....oottttttttttooo....",
+  "......orrrrrrrrroggoo...",
+  ".....oorrrrrrrrrrooo....",
   "..oooyyyyyyyyyyyyyyyoo..",
   ".oyyydyyydyyydyyydyyyyo.",
   "oyydyyydyyydyyydyyydyyyo",
@@ -29,7 +29,7 @@ inline uint16_t hatPixelColor(char c) {
     case 'o': return 0x5180;  // brazowy kontur
     case 'y': return 0xF6C4;  // slomkowy zolty
     case 'd': return 0xCD42;  // cien slomki
-    case 't': return 0x0451;
+    case 'r': return 0xF904;  // RGB565: 255, 32, 33
     case 'g': return 0xAEE5;
     default: return 0;
   }

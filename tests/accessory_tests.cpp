@@ -18,13 +18,22 @@ static int failures = 0;
 #define EXPECT_TRUE(expr) EXPECT_EQ(!!(expr), true)
 
 static void testHatSpriteShape() {
+  int ribbon = 0;
   for (int r = 0; r < HAT_H; r++) {
     EXPECT_EQ((int)strlen(HAT_STRAW[r]), (int)HAT_W);
     for (int c = 0; c < HAT_W; c++) {
       char ch = HAT_STRAW[r][c];
+      if (ch == 'r') {
+        ++ribbon;
+        uint16_t color = hatPixelColor(ch);
+        EXPECT_EQ(color >> 11, 31);
+        EXPECT_EQ((color >> 5) & 63, 8);
+        EXPECT_EQ(color & 31, 4);
+      }
       EXPECT_TRUE(ch == '.' || hatPixelColor(ch) != 0);
     }
   }
+  EXPECT_EQ(ribbon, 19);
 }
 
 static void testAnchorFindsTopAndCenter() {

@@ -48,7 +48,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.36.2-types"
+#define FW_VERSION "1.36.2-types-r"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
