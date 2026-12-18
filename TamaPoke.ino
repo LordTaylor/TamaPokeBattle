@@ -19,6 +19,7 @@
 #include "species.h"
 #include "dex.h"
 #include "pet.h"
+#include "accessory.h"
 #include "pet_team.h"
 #include "sdmon.h"
 #include "rtcbat.h"
@@ -993,6 +994,18 @@ bool inPetZone(int16_t x, int16_t y) {
   return x > 110 && x < 356 && y > 95 && y < 310;
 }
 
+// przycisk kapelusza na karcie profilu (prawy gorny rog portretu)
+constexpr int HAT_BTN_X = 350, HAT_BTN_Y = 150, HAT_BTN_R = 24;
+bool inProfileHatButton(int16_t x, int16_t y) {
+  int dx = x - HAT_BTN_X, dy = y - HAT_BTN_Y;
+  return dx * dx + dy * dy <= (HAT_BTN_R + 6) * (HAT_BTN_R + 6);
+}
+
+void drawHatButton() {
+  gfx->fillCircle(HAT_BTN_X, HAT_BTN_Y, HAT_BTN_R, pet.hat ? UI_BAR_OK : UI_TRACK);
+  drawHat(HAT_BTN_X, HAT_BTN_Y + 4, 1);
+}
+
 bool inProfilePetPortrait(int16_t x, int16_t y) {
   int dx = x - CX, dy = y - 206;
   return dx * dx + dy * dy <= 76 * 76;
@@ -1283,7 +1296,15 @@ void onTap(int16_t x, int16_t y) {
   if (pet.ceremony) return;  // durante la despedida no hay botones
   if (cardOpen) {
     if (pvpAppActive()) { pvpAppTap(x, y); return; }
-    if (cardPage == 0 && inProfilePetPortrait(x, y)) {
+    if (cardPage == 0 && inProfileHatButton(x, y)) {
+      if (!pet.isEgg()) {
+        pet.setHat(!pet.hat);
+        cardDirty = true;
+        sfxPlay(SFX_MENU);
+        lockTouchBrief();
+      }
+    }
+    else if (cardPage == 0 && inProfilePetPortrait(x, y)) {
       speciesChirpPlay(pet.speciesId, true);
     }
     else if (cardPage == 0 && y < 84) openKeyboard(0);  // tocar el nombre = renombrar
@@ -3541,7 +3562,7 @@ void renderBattle() {
     const uint8_t *th = thumbs.get(pet.speciesId);
     if (th) drawThumb(th, 94, 166, 3, false);
   }
-  if (wildPmd.loaded) drawPmdActM(wildPmd, PMD_IDLE, 328, 286, millis(), true, false, 3);
+  if (wildPmd.loaded) drawPmdActM(wildPmd, PMD_IDLE, 328, 286, millis(), true, false, 3, false);
   else {
     const uint8_t *th = thumbs.get(battleDex);
     if (th) drawThumb(th, 280, 166, 3, false);
@@ -4216,6 +4237,7 @@ void renderCardProfile() {
 
   drawCollectionFrame(pet.collectionFrame);
   if (pmd.loaded) drawPmdAct(PMD_IDLE, CX, 206, millis(), true, false, 4);
+  drawHatButton();
 
   // racha con llama
   int sx = 138, sy = 224;
@@ -5500,7 +5522,7 @@ void renderGallery() {
     }
     if (galleryPmd.loaded) {
       // animado y a color si se conoce; silueta estatica si no (estilo "?")
-      drawPmdActM(galleryPmd, PMD_IDLE, CX, 300, known ? millis() : 0, true, !known, 6);
+      drawPmdActM(galleryPmd, PMD_IDLE, CX, 300, known ? millis() : 0, true, !known, 6, false);
     } else {
       const uint8_t *t = thumbs.get(galleryDetail);
       if (t) drawThumb(t, CX - GAL_CELL, 135, 4, !known);
@@ -5869,7 +5891,7 @@ void drawEvolveFX(uint32_t now) {
   // final (t>0.9) se queda fija en la nueva para el fogonazo de revelado
   int period = 60 + (int)(220 * (1.0f - t));
   bool showOld = t < 0.9f && evoPmd.loaded && ((now / period) % 2) == 0;
-  if (showOld) drawPmdActM(evoPmd, PMD_IDLE, cx, PET_GROUND, 0, true, true, 5);
+  if (showOld) drawPmdActM(evoPmd, PMD_IDLE, cx, PET_GROUND, 0, true, true, 5, false);
   else drawPmdAct(PMD_IDLE, cx, PET_GROUND, 0, true, true, 5);
   // chispas que salen disparadas
   for (int i = 0; i < 10; i++) {
@@ -6020,7 +6042,7 @@ uint8_t pmdFrameAt(const PmdAct &a, uint32_t t, bool loop) {
 
 // dibuja una accion anclada por la base (centro-x, suelo) y devuelve su escala
 // dibuja una accion de un PmdMon concreto (m); drawPmdAct usa el global pmd
-void drawPmdActM(PmdMon &m, uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool sil, uint8_t maxS) {
+void drawPmdActM(PmdMon &m, uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool sil, uint8_t maxS, bool hat) {
   const PmdAct &a = m.acts[actId];
   if (!a.frames) return;
   uint8_t sBase = m.acts[PMD_IDLE].h ? 170 / m.acts[PMD_IDLE].h : 5;
@@ -6041,9 +6063,24 @@ void drawPmdActM(PmdMon &m, uint8_t actId, int cx, int groundY, uint32_t t, bool
       gfx->fillRect(x0 + c * s, y0 + r * s, s, s, sil ? INK_K : m.pal[idx]);
     }
   }
+  if (hat && !sil) {
+    HeadAnchor ha = findHeadAnchor(fr, a.w, a.h);
+    if (ha.valid) drawHat(x0 + ha.centerX * s + s / 2, y0 + ha.topRow * s, hatPixelSize(ha.width, s));
+  }
 }
 void drawPmdAct(uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool sil, uint8_t maxS) {
-  drawPmdActM(pmd, actId, cx, groundY, t, loop, sil, maxS);
+  drawPmdActM(pmd, actId, cx, groundY, t, loop, sil, maxS, pet.hat);
+}
+
+// slomkowy kapelusz: srodek poziomo w cx, dolna krawedz zachodzi lekko na czubek glowy
+void drawHat(int cx, int headTopY, int px) {
+  int x0 = cx - HAT_W * px / 2;
+  int y0 = headTopY + HAT_SINK * px - HAT_H * px;
+  for (int r = 0; r < HAT_H; r++)
+    for (int c = 0; c < HAT_W; c++) {
+      uint16_t col = hatPixelColor(HAT_STRAW[r][c]);
+      if (col) gfx->fillRect(x0 + c * px, y0 + r * px, px, px, col);
+    }
 }
 
 // elige el siguiente capricho del bicho cuando esta contento

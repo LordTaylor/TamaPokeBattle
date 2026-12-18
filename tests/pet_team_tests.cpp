@@ -83,10 +83,27 @@ static void testSnapshotRestoreRoundTrip() {
   EXPECT_EQ(dst.trAtk, 9); EXPECT_EQ(dst.trDef, 8); EXPECT_EQ(dst.trSpe, 7);
   EXPECT_EQ(dst.careMistakes, 3); EXPECT_EQ(dst.bond, 33); EXPECT_EQ(dst.medals, 5);
   EXPECT_TRUE(dst.berryKnown);
+  EXPECT_TRUE(!dst.hat);
   EXPECT_TRUE(strcmp(dst.nick, "Ognik") == 0);
 
   PetSlot again = dst.snapshot();
   EXPECT_TRUE(memcmp(&s, &again, sizeof(s)) == 0);  // nic nie zgubione ani dolozone
+}
+
+static void testHatTravelsWithSlot() {
+  Pet src;
+  makeActive(src);
+  src.hat = true;
+  PetSlot s = src.snapshot();
+  EXPECT_TRUE(s.flags & SLOT_FLAG_HAT);
+  EXPECT_EQ(s.version, PET_SLOT_VERSION);  // bez bumpa wersji: stare zapisy zostaja wazne
+  Pet dst;
+  dst.begin();
+  EXPECT_TRUE(dst.restore(s));
+  EXPECT_TRUE(dst.hat);
+  s.flags &= ~SLOT_FLAG_HAT;
+  EXPECT_TRUE(dst.restore(s));
+  EXPECT_TRUE(!dst.hat);
 }
 
 static void testRestoreRejectsInvalidSlot() {
@@ -425,6 +442,7 @@ static void testImportBackupGivesNewUid() {
 
 int main() {
   testSnapshotRestoreRoundTrip();
+  testHatTravelsWithSlot();
   testRestoreRejectsInvalidSlot();
   testEggCannotBeSnapshotOrSwapped();
   testSwapHappyPath();

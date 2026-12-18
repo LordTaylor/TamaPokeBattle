@@ -114,6 +114,7 @@ void Pet::newEgg() {
   prevSpeciesId = -1;
   uid = 0;
   caughtOrigin = false;
+  hat = false;
   eggTarget = pickEggSpecies();  // especie oculta segun rareza y pokedex
   starterPick = (registeredCount() == 0);  // primera partida: el jugador elige inicial
   // sorteo shiny: 1/48 base, mejor con despedida y con racha/vinculo altos
@@ -674,6 +675,12 @@ uint8_t Pet::unlockedCollectionFrameCount() const {
   return (uint8_t)(collectionRank() + 1);
 }
 
+void Pet::setHat(bool on) {
+  if (hat == on) return;
+  hat = on;
+  save();
+}
+
 bool Pet::setCollectionFrame(uint8_t frame) {
   if (frame >= unlockedCollectionFrameCount()) return false;
   if (collectionFrame == frame) return true;
@@ -845,6 +852,7 @@ void Pet::hatch() {
   farDeclinedAge = 0;
   uid = makeUid();
   caughtOrigin = false;
+  hat = false;
   registerSpecies(speciesId);  // criado = registrado en la pokedex
   checkMedals();     // por si nace ya en forma final (legendario)
   applyPendingStepRewards();
@@ -1702,6 +1710,7 @@ void Pet::save() {
   prefs.putBool("shy", shiny);
   prefs.putBool("eshy", eggShiny);
   prefs.putBool("orig", caughtOrigin);
+  prefs.putBool("hat", hat);
   prefs.putBool("stpk", starterPick);
   prefs.putBytes("dexsh", dexShinyReg, sizeof(dexShinyReg));
   prefs.putUInt("age", ageMinutes);
@@ -1835,6 +1844,7 @@ void Pet::load() {
   shiny = prefs.getBool("shy", false);
   eggShiny = prefs.getBool("eshy", false);
   caughtOrigin = prefs.getBool("orig", false);
+  hat = prefs.getBool("hat", false);
   uid = prefs.getUInt("uid", 0);
   starterPick = prefs.getBool("stpk", false);
   loadDexBitmap(prefs, "dexsh", dexShinyReg, sizeof(dexShinyReg));
@@ -1967,7 +1977,7 @@ PetSlot Pet::snapshot() const {
   s.uid = uid;
   s.speciesId = speciesId;
   s.flags = (shiny ? SLOT_FLAG_SHINY : 0) | (berryKnown ? SLOT_FLAG_BERRY_KNOWN : 0) |
-            (caughtOrigin ? SLOT_FLAG_CAUGHT : 0);
+            (caughtOrigin ? SLOT_FLAG_CAUGHT : 0) | (hat ? SLOT_FLAG_HAT : 0);
   s.ageMinutes = ageMinutes;
   s.fullness = fullness; s.joy = joy; s.energy = energy; s.hygiene = hygiene;
   s.poops = poops; s.weight = weight;
@@ -1987,6 +1997,7 @@ bool Pet::restore(const PetSlot &s) {
   shiny = s.flags & SLOT_FLAG_SHINY;
   berryKnown = s.flags & SLOT_FLAG_BERRY_KNOWN;
   caughtOrigin = s.flags & SLOT_FLAG_CAUGHT;
+  hat = s.flags & SLOT_FLAG_HAT;
   ageMinutes = s.ageMinutes;
   fullness = clamp100(s.fullness); joy = clamp100(s.joy);
   energy = clamp100(s.energy); hygiene = clamp100(s.hygiene);

@@ -138,6 +138,7 @@ public:
   uint8_t trAtk = 0, trDef = 0, trSpe = 0;
   bool berryKnown = false;  // ya descubrio su baya favorita
   bool shiny = false;       // variante de color rara (se sortea en el huevo)
+  bool hat = false;         // akcesorium: slomkowy kapelusz na glowie (per osobnik)
   uint32_t ageMinutes = 0;
   int16_t speciesId = -1;      // numero de Pokedex (1-DEX_COUNT), -1 = huevo
   int16_t prevSpeciesId = -1;  // para la animacion de evolucion
@@ -327,6 +328,7 @@ public:
   uint8_t collectionRank() const;
   uint8_t unlockedCollectionFrameCount() const;
   bool setCollectionFrame(uint8_t frame);
+  void setHat(bool on);
   void registerCaught(int16_t dex, bool shinyVariant = false);
   uint16_t nextDexGoal() const;
   uint16_t applyDexRewards();
