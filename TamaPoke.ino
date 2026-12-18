@@ -71,8 +71,14 @@ bool deviceDetails=false, bagOpen=false;
 Arduino_Canvas *gfx = new Arduino_Canvas(LCD_WIDTH, LCD_HEIGHT, panel);
 
 TouchDrvCST92xx touch;
+#include "trade.h"
+#include "pvp_espnow_link.h"
 Pet pet;
-PetTeam petTeam(pet);  // 5 pokeboli obok aktywnego stworka (NVS)
+PetTeam petTeam(pet);
+PvpEspNowLink exchangeRadio;
+Trade exchangeGame(petTeam,exchangeRadio);
+constexpr pocket::Rect chooseMember{72,341,106,46}, tradeMember{181,341,104,46}, freeMember{288,341,106,46};
+constexpr pocket::Rect resumeTrade{119,341,228,46};  // 5 pokeboli obok aktywnego stworka (NVS)
 
 // sprite animado de la SD para la especie actual (si existe el archivo)
 SdMon mon;          // sprite B/N (respaldo y minijuego si no hay PMD)
@@ -525,6 +531,27 @@ void maybeLightSleep(uint32_t now) {
 
 void loop() {
   uint32_t now = millis();
+  if(exchangeGame.active()) {
+    lastInteract=now;
+    auto before=exchangeGame.state();
+    auto uid=exchangeGame.take().uid;
+    exchangeGame.tick(now);
+    if(exchangeGame.testing()) handleSerial();
+    else {
+      if(before!=exchangeGame.state() || uid!=exchangeGame.take().uid) {
+        cardDirty=true;
+        lockTouchBrief(350);
+      }
+      if(cardDirty) {
+        renderExchange();
+        flushStampedFrame();
+        cardDirty=false;
+      }
+      handleTouch();
+    }
+    delay(3);
+    return;
+  }
   uint32_t loopStart = now;
   bool petChanged = pet.update(now);
   if (petChanged && cardOpen && cardPage != 7) cardDirty = true;
@@ -708,6 +735,24 @@ void handleSerial() {
   String line = Serial.readStringUntil('\n');
   line.trim();
   if (line.length() == 0) return;
+#ifdef TAMAPOKE_SCREEN_CAPTURE
+  if(line=="TRADETEST A" || line=="TRADETEST B") {
+    bool idle=!battleOpen && !pvpAppActive() && !pvpAppRadioOn() && !catchRing.active &&
+        !exchangeGame.active() && !exchangeGame.pending() && (cardOpen || !strcmp(screenName(),"main"));
+    bool ok=idle && exchangeGame.begin(0,esp_random(),millis(),line.endsWith("A")?396:DEX_COUNT);
+    Serial.println(ok?"TEST START":"BUSY");
+    Serial.println("DONE");
+    return;
+  }
+  if(line=="TRADEINFO") {
+    Serial.printf("trial=%d state=%d active=%d sent=%d received=%d pending=%d\n",
+      exchangeGame.testing(),exchangeGame.state(),exchangeGame.active(),exchangeGame.give().speciesId,
+      exchangeGame.take().speciesId,exchangeGame.pending());
+    Serial.println("DONE");
+    return;
+  }
+#endif
+  if(exchangeGame.active()) return;
   if (sdSerialCommand(line)) return;
 #ifdef TAMAPOKE_SCREEN_CAPTURE
   // Local USB verification, limited to the home screen and wild battles.
@@ -1152,6 +1197,7 @@ void openStepsCard();
 void drawStepsHud();
 
 void onSwipeV(int dir) {
+  if(exchangeGame.active()) return;
   if (cardOpen && hats.active) {
     hats.active=false;
     cardDirty=true;
@@ -1196,6 +1242,7 @@ void closeGalleryDetail() {
 }
 
 void onSwipe(int dir) {
+  if(exchangeGame.active()) return;
   if (cardOpen && hats.active) {
     hats.step(-dir);
     cardDirty=true;
@@ -1271,6 +1318,16 @@ void startGameMenuChoice(uint8_t idx) {
 }
 
 void onTap(int16_t x, int16_t y) {
+  if(exchangeGame.active()) {
+    if(balls::accept.hit(x,y)) exchangeGame.confirm();
+    else if(balls::cancel.hit(x,y)) {
+      exchangeGame.close();
+      teamCardReset();
+    }
+    lockTouchBrief();
+    cardDirty=true;
+    return;
+  }
   // Serial.printf("TOUCH %d %d\n", x, y);  // diagnostico (silenciado: satura el log)
   if (kbOpen) {  // klawiatura (rowniez nick trenera przy starcie) ma pierwszenstwo
     keyboardTap(x, y);
@@ -4652,6 +4709,39 @@ static void petSlotLabel(const PetSlot &s, char *out, size_t len) {
   snprintf(out, len, "%s %s", s.nick[0] ? s.nick : dexName(s.speciesId), lvl);
 }
 
+void renderExchange() {
+  pocket::View v{gfx->getFramebuffer()};
+  v.scene(false,true);
+  pages::heading(v,"Wymiana");
+  auto &game=exchangeGame;
+  char line[64];
+  if(game.take().uid) {
+    snprintf(line,sizeof line,"%s   •   Kod %04u",game.partner()[0]?game.partner():"Trener",game.code());
+    v.label(CX,88,324,21,line,pocket::gold);
+    for(int i=0;i<2;++i) {
+      auto &s=i?game.take():game.give();
+      int x=i?322:144;
+      v.label(x,124,165,18,i?"Dostajesz":"Oddajesz");
+      balls::portrait(v,thumbs.get(s.speciesId),x,184,86);
+      v.label(x,244,170,20,dexName(s.speciesId));
+      snprintf(line,sizeof line,"Poz. %u%s",levelForAgeMinutes(s.ageMinutes),s.flags&SLOT_FLAG_SHINY?" *":"");
+      v.label(x,269,160,17,line,pocket::ice);
+    }
+  } else {
+    balls::portrait(v,thumbs.get(game.give().speciesId),CX,176,112);
+    v.label(CX,260,350,20,"Otwórz Wymianę u kolegi");
+  }
+  auto st=game.state();
+  bool offer=st==Trade::Offer && game.take().uid;
+  const char *msg=st==Trade::Success?"Wymiana udana!":st==Trade::Cancel?"Anulowano":
+    st==Trade::Error?(game.pending()?"Wznówcie wymianę razem":"Błąd zapisu"):
+    st==Trade::Ready?"Czekam na zgodę":st>=Trade::Vote?"Zapisuję, zostańcie blisko":
+    offer?"Porównajcie kody":"Szukam trenera…";
+  v.label(CX,310,350,21,msg,pocket::gold);
+  if(offer) v.button(balls::accept,"Wymień",pocket::mint);
+  v.button(balls::cancel,st<Trade::Vote?"Anuluj":"Zamknij",pocket::ice);
+}
+
 void renderCardTeam() {
   pocket::View v{gfx->getFramebuffer()};
   bool pl=gLang==LANG_PL;
@@ -4673,7 +4763,13 @@ void renderCardTeam() {
     hint=name;
   }
   v.label(CX,320,368,18,hint,pocket::gold);
-  if(selected) {
+  if(exchangeGame.pending()) {
+    v.button(resumeTrade,"Wznów wymianę",pocket::gold);
+  } else if(selected && !teamConfirmRelease) {
+    v.button(chooseMember,pl?"Wybierz":T(S_SWAP),pocket::mint);
+    v.button(tradeMember,pl?"Wymień":"Trade",pocket::gold);
+    v.button(freeMember,pl?"Wypuść":T(S_RELEASE_BTN),pocket::ice);
+  } else if(selected) {
     v.button(balls::accept,teamConfirmRelease?T(S_YES):pl?"Wybieram":T(S_SWAP),
              teamConfirmRelease?0xfacf:pocket::mint);
     v.button(balls::cancel,teamConfirmRelease?T(S_NO):pl?"Wypuść":T(S_RELEASE_BTN),pocket::ice);
@@ -4703,7 +4799,18 @@ bool teamCardTap(int16_t x, int16_t y) {
     sfxPlay(SFX_TAP);
     return true;
   }
-  bool left=balls::accept.hit(x,y),right=balls::cancel.hit(x,y);
+  bool resume=exchangeGame.pending();
+  if(resume || (!teamConfirmRelease && petTeam.occupied(teamSel) && tradeMember.hit(x,y))) {
+    if(!resume || resumeTrade.hit(x,y)) {
+      if(pvpAppActive() || pvpAppRadioOn() || battleOpen || wildPromptUntil ||
+         !exchangeGame.begin(teamSel,esp_random(),millis())) teamMsg=S_SWAP_NO;
+      cardDirty=true;
+      lockTouchBrief(350);
+    }
+    return true;
+  }
+  bool left=(teamConfirmRelease?balls::accept:chooseMember).hit(x,y);
+  bool right=(teamConfirmRelease?balls::cancel:freeMember).hit(x,y);
   if (teamSel<TEAM_SIZE && petTeam.occupied(teamSel) && (left || right)) {
     lockTouchBrief();
     if (teamConfirmRelease) {

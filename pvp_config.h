@@ -9,7 +9,7 @@ constexpr uint16_t PVP_MAGIC = 0x5450;
 constexpr uint8_t PVP_PROTO_VERSION = 5;  // 5: dex limit 984; 4: dex limit 395 (Gen 6 Kalos starters); 3: type attacks (actions 5, 6); 2: CHALLENGE/ACCEPT carry nick+level
 constexpr uint8_t PVP_HEADER_SIZE = 13;     // magic2 proto1 type1 session4 seq2 len1 crc2
 constexpr uint8_t PVP_ESPNOW_MAX = 250;     // ESP-NOW payload limit
-constexpr uint8_t PVP_MAX_PACKET = 48;      // our largest packet (header + payload) fits here
+constexpr uint8_t PVP_MAX_PACKET = 80;      // our largest packet (header + payload) fits here
 
 constexpr uint8_t PVP_NICK_LEN = 10;        // characters, without NUL
 constexpr uint8_t PVP_NICK_BUF = PVP_NICK_LEN + 1;
