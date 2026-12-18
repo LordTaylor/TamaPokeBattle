@@ -43,3 +43,11 @@ Die Wildnis enthält die Seltenheiten `R_COMUN` und `R_RARO`. Der Zielradius bet
 [Weitere Spielansichten](pocket/pocket-screens.png) zeigen Pflege, Typenangriffe und die Auswahl nach dem Fang. Alle Bilder sind lokale Vorschauen des Renderers mit Beispieldaten.
 
 [Vier Sekunden im Spieltempo](pocket/Pierscien.gif)
+
+## Auswahl aus den Bällen
+
+![Region, erster Partner, Team und Box mit Beispieldaten](pocket/Kulki.png)
+
+Die vier Regionen zeigen ihre Starter. Ein Ball öffnet die Vorschau, erst „Wybieram“ bestätigt die Auswahl. „Krainy“ führt zur Regionswahl zurück. Diese Auswahl erscheint beim Spielstart ohne Partner.
+
+Im Team steht der erste Ball für den aktiven Partner. Die fünf weiteren Plätze enthalten individuelle Tiere. „+“ zeigt einen freien Platz. „Wybieram“ tauscht den Partner, „Wypuść“ erfordert eine zweite Bestätigung. Die Box bleibt das Artenregister mit Sortierung, Seitenwechsel und Detailansicht. Sie enthält keine zusätzlichen Teamplätze.

@@ -287,3 +287,4 @@ build/pocket_tests: pocket_tests.cpp ../pocket_ui.h ../pocket_font.h ../pocket_l
 build/pet.o build/pet_tests.o: ../catch_ring.h ../hat_id.h
 build/pet_team.o build/pet_team_tests.o build/accessory_tests: ../hat_id.h
 build/pocket_tests: ../hat_id.h ../wardrobe.h ../catch_screen.h ../catch_ring.h
+build/pocket_tests: ../ball_picker.h

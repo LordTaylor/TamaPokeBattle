@@ -29,6 +29,7 @@
 #include "audio.h"
 #include "battle.h"
 #include "pocket_ui.h"
+#include "ball_picker.h"
 #include "wardrobe.h"
 #include "catch_screen.h"
 #include "battle_moves.h"
@@ -50,7 +51,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.36.2-hats-ring"
+#define FW_VERSION "1.36.2-balls"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -283,12 +284,7 @@ static const StrId STARTER_REGION_LABELS[STARTER_REGION_COUNT] = {
   S_RANK_KANTO, S_RANK_JOHTO, S_RANK_HOENN, S_REGION_KALOS
 };
 uint8_t starterRegion = 0xFF;  // se elige en cada arranque si el starter sigue pendiente
-#define STARTER_ROW_Y 110
-#define STARTER_ROW_H 70
-#define STARTER_ROW_GAP 8
-// region screen has 4 rows: tighter so the last rounded corners stay inside the round display
-#define STARTER_REGION_ROW_Y 104
-#define STARTER_REGION_ROW_H 64
+uint8_t starterPreview = 0xff;
 // boton-CTA de evolucion (centrado, mitad de pantalla)
 #define EVO_BTN_W 256
 #define EVO_BTN_H 64
@@ -1294,8 +1290,8 @@ void onTap(int16_t x, int16_t y) {
   if (pet.awaitingStarter()) {  // primera partida: region y despues inicial
     if (starterRegion == 0xFF) {
       for (uint8_t i = 0; i < STARTER_REGION_COUNT; i++) {
-        int ry = STARTER_REGION_ROW_Y + i * (STARTER_REGION_ROW_H + STARTER_ROW_GAP);
-        if (x >= 70 && x <= 396 && y >= ry && y <= ry + STARTER_REGION_ROW_H) {
+        if (balls::regions[i].hit(x,y)) {
+          starterPreview = 0xff;
           starterRegion = i;
           starterDirty = true;
           lockTouchBrief();
@@ -1305,17 +1301,21 @@ void onTap(int16_t x, int16_t y) {
       }
       return;
     }
-    for (int i = 0; i < 3; i++) {
-      int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
-      if (x >= 70 && x <= 396 && y >= ry && y <= ry + STARTER_ROW_H) {
-        pet.chooseStarter(STARTER_DEX[starterRegion][i]);
-        starterRegion = 0xFF;
-        markUiDirty();
-        lockTouchBrief();
-        sfxPlay(SFX_TAP);
-        break;
-      }
-    }
+    int i=balls::pick(x,y,true);
+    if (i>=0) {
+      starterPreview=i;
+      speciesChirpPlay(STARTER_DEX[starterRegion][i]);
+    } else if (balls::cancel.hit(x,y)) {
+      starterRegion=starterPreview=0xff;
+      sfxPlay(SFX_TAP);
+    } else if (starterPreview<3 && balls::accept.hit(x,y)) {
+      pet.chooseStarter(STARTER_DEX[starterRegion][starterPreview]);
+      starterRegion=starterPreview=0xff;
+      markUiDirty();
+      sfxPlay(SFX_TAP);
+    } else return;
+    starterDirty=true;
+    lockTouchBrief();
     return;
   }
   if (galleryOpen) {
@@ -1367,21 +1367,21 @@ void onTap(int16_t x, int16_t y) {
       }
     }
     else if (cardPage == 3) {
-      if (x >= 302 && x <= 408 && y >= 62 && y <= 92) {
+      if (balls::sortBox.hit(x,y)) {
         boxSort = (boxSort + 1) % 3;
         boxPage = 0;
         cardDirty = true;
         sfxPlay(SFX_TAP);
-      } else if (x >= 76 && x <= 170 && y >= 348 && y <= 386) {
+      } else if (balls::prev.hit(x,y)) {
         if (boxPage > 0) { boxPage--; cardDirty = true; }
         sfxPlay(SFX_TAP);
-      } else if (x >= 296 && x <= 390 && y >= 348 && y <= 386) {
+      } else if (balls::next.hit(x,y)) {
         uint8_t pages = boxPageCount();
         if (boxPage + 1 < pages) { boxPage++; cardDirty = true; }
         sfxPlay(SFX_TAP);
       } else {
-        int row = (y - 122) / 42;
-        if (row >= 0 && row < 5 && x >= 58 && x <= 408 && y >= 122 + row * 42 && y <= 156 + row * 42) {
+        int row = balls::boxIndex(x,y);
+        if (row >= 0) {
           int16_t dex = boxDexAt((uint16_t)boxPage * 5 + row);
           if (dex > 0) {
             cardOpen = false;
@@ -1823,47 +1823,39 @@ void drawScene(uint8_t biome, uint32_t now, bool night) {
 void renderStarterRegionSelect() {
   if (!starterDirty) { perfRenderSkipCount++; return; }
   starterDirty = false;
-  gfx->fillScreen(UI_BG_DAY);
-  const char *t = T(S_CHOOSE_REGION);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(t) * 6, 68);
-  gfx->print(t);
-  for (uint8_t i = 0; i < STARTER_REGION_COUNT; i++) {
-    int ry = STARTER_REGION_ROW_Y + i * (STARTER_REGION_ROW_H + STARTER_ROW_GAP);
-    gfx->fillRoundRect(70, ry, 326, STARTER_REGION_ROW_H, 14, lerp565(UI_BAR_OK, UI_WHITE, 6, 8));
-    gfx->drawRoundRect(70, ry, 326, STARTER_REGION_ROW_H, 14, UI_BAR_OK);
-    gfx->setTextColor(UI_INK);
-    gfx->setTextSize(3);
-    const char *label = T(STARTER_REGION_LABELS[i]);
-    gfx->setCursor(CX - strlen(label) * 9, ry + 20);
-    gfx->print(label);
+  pocket::View v{gfx->getFramebuffer()};
+  v.scene(false);
+  v.panel({98,44,270,43},18,pocket::ink);
+  v.label(CX,65,252,22,gLang==LANG_PL?"Wybierz krainę":T(S_CHOOSE_REGION));
+  for (int i=0;i<STARTER_REGION_COUNT;i++) {
+    auto r=balls::regions[i];
+    v.panel(r,18,pocket::cream);
+    v.label(156,r.cy(),138,21,T(STARTER_REGION_LABELS[i]),pocket::ink);
+    for (int j=0;j<3;j++)
+      balls::portrait(v,thumbs.get(STARTER_DEX[i][j]),249+j*53,r.cy(),41);
   }
   flushStampedFrame();
 }
 
 void renderStarterSelect() {
   if (!starterDirty) { perfRenderSkipCount++; return; }
-  starterDirty = false;
-  gfx->fillScreen(UI_BG_DAY);
-  const char *t = T(S_CHOOSE_STARTER);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(t) * 6, 68);
-  gfx->print(t);
-  for (int i = 0; i < 3; i++) {
-    int16_t d = STARTER_DEX[starterRegion][i];
-    const DexEntry &de = DEX_TBL[d];
-    int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
-    gfx->fillRoundRect(70, ry, 326, STARTER_ROW_H, 14, lerp565(de.accent, UI_WHITE, 6, 8));
-    gfx->drawRoundRect(70, ry, 326, STARTER_ROW_H, 14, de.accent);
-    const uint8_t *th = thumbs.get(d);     // miniatura del inicial (si la SD esta lista)
-    if (th) drawThumb(th, 76, ry - 5, 3, false);
-    gfx->setTextColor(UI_INK);
-    gfx->setTextSize(3);
-    gfx->setCursor(178, ry + 24);
-    gfx->print(dexName(d));
+  starterDirty=false;
+  pocket::View v{gfx->getFramebuffer()};
+  const auto *ids=STARTER_DEX[starterRegion];
+  bool pl=gLang==LANG_PL;
+  if (starterPreview<3) {
+    int id=ids[starterPreview];
+    balls::stage(v,T(STARTER_REGION_LABELS[starterRegion]),dexName(id),thumbs.get(id));
+    v.button(balls::accept,pl?"Wybieram":T(S_OK),pocket::mint);
+  } else {
+    v.scene(false);
+    v.panel({80,68,306,50},19,pocket::ink);
+    v.label(CX,93,285,22,pl?"Wybierz przyjaciela":T(S_CHOOSE_STARTER));
+    balls::ball(v,CX,168,38,0xf228,true);
   }
+  for(int i=0;i<3;i++) balls::slot(v,i,true,i==starterPreview,true,thumbs.get(ids[i]));
+  v.label(CX,324,355,17,pl?"Dotknij kulki, żeby zobaczyć":T(S_CHOOSE_STARTER));
+  v.button(balls::cancel,pl?"Krainy":T(S_BACK),pocket::ice);
   flushStampedFrame();
 }
 
@@ -4520,88 +4512,41 @@ void renderCardBox() {
   uint8_t pages = boxPageCount();
   if (boxPage >= pages) boxPage = pages - 1;
 
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_BOX)) * 9, 42);
-  gfx->print(T(S_BOX));
-
-  const char *sort = boxSortLabel();
-  gfx->fillRoundRect(302, 62, 106, 28, 9, UI_WHITE);
-  gfx->drawRoundRect(302, 62, 106, 28, 9, UI_INK);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(1);
-  gfx->setCursor(302 + (106 - (int)strlen(sort) * 6) / 2, 73);
-  gfx->print(sort);
-
-  char caught[24], known[24], goal[22];
-  snprintf(caught, sizeof(caught), T(S_CAUGHT_COUNT_FMT), pet.caughtCount(), DEX_COUNT);
-  snprintf(known, sizeof(known), T(S_KNOWN_FMT), pet.knownDexCount(), DEX_COUNT);
-  snprintf(goal, sizeof(goal), T(S_DEX_GOAL_FMT), pet.nextDexGoal());
-  gfx->setTextSize(2);
-  gfx->setTextColor(UI_INK);
-  gfx->setCursor(72, 70);
-  gfx->print(caught);
-  gfx->setTextColor(UI_TRACK);
-  gfx->setCursor(72, 92);
-  gfx->print(known);
-  gfx->setCursor(258, 92);
-  gfx->print(goal);
-
-  if (pet.caughtCount() == 0) {
-    gfx->fillRoundRect(82, 178, 302, 72, 16, UI_WHITE);
-    gfx->drawRoundRect(82, 178, 302, 72, 16, UI_TRACK);
-    gfx->setTextColor(UI_TRACK);
-    gfx->setTextSize(2);
-    gfx->setCursor(CX - strlen(T(S_NO_CATCHES)) * 6, 207);
-    gfx->print(T(S_NO_CATCHES));
+  pocket::View v{gfx->getFramebuffer()};
+  bool pl=gLang==LANG_PL;
+  v.scene(false,true);
+  char title[48];
+  snprintf(title,sizeof title,"%s  %d/%d",pl?"Pudełko":T(S_BOX),pet.caughtCount(),DEX_COUNT);
+  v.label(CX,46,263,23,title,pocket::gold);
+  snprintf(title,sizeof title,T(S_KNOWN_FMT),pet.knownDexCount(),DEX_COUNT);
+  v.label(185,84,200,16,title);
+  snprintf(title,sizeof title,T(S_DEX_GOAL_FMT),pet.nextDexGoal());
+  v.label(185,106,200,16,title,pocket::mint);
+  if (!pet.caughtCount()) {
+    balls::ball(v,CX,190,49,0xf228,true);
+    v.panel({43,258,380,112},22,pocket::ink);
+    v.label(CX,283,358,22,pl?"Tu trafią twoje zdobycze":T(S_NO_CATCHES),pocket::gold);
+    if (pl) {
+      v.label(CX,316,348,18,"Po walce wybierz ZŁAP.");
+      v.label(CX,345,320,18,"Dotknij, gdy widzisz TERAZ!");
+    }
     return;
   }
-
-  int16_t boxList[DEX_COUNT];
-  uint16_t boxCount = boxBuildList(boxList);
-  uint16_t first = (uint16_t)boxPage * BOX_ROWS;
-  for (uint8_t i = 0; i < BOX_ROWS; i++) {
-    uint16_t index = first + i;
-    int16_t dex = index < boxCount ? boxList[index] : 0;
-    if (dex <= 0) break;
-    const DexEntry &d = DEX_TBL[dex];
-    int y = 122 + i * 42;
-    bool raised = pet.isRegistered(dex);
-    gfx->fillRoundRect(58, y, 350, 34, 9, UI_WHITE);
-    gfx->drawRoundRect(58, y, 350, 34, 9, d.accent);
-    char name[24];
-    snprintf(name, sizeof(name), "#%03d %s", dex, dexName(dex));
-    int ts = strlen(name) <= 16 ? 2 : 1;
-    gfx->setTextSize(ts);
-    gfx->setTextColor(UI_INK);
-    gfx->setCursor(72, y + (ts == 2 ? 7 : 5));
-    gfx->print(name);
-    char types[22];
-    typeText(types, sizeof(types), d);
-    gfx->setTextSize(1);
-    gfx->setTextColor(battleTypeColor(d.type1));
-    gfx->setCursor(72, y + 24);
-    gfx->print(types);
-    if (raised) {
-      gfx->setTextColor(UI_BAR_OK);
-      gfx->setCursor(330, y + 15);
-      gfx->print(T(S_RAISED_MARK));
-    }
+  v.button(balls::sortBox,pl?(boxSort==0?"Numer":boxSort==1?"Żywioł":"Opieka"):boxSortLabel(),pocket::ice,16);
+  int16_t list[DEX_COUNT];
+  int n=boxBuildList(list);
+  for(int i=0;i<BOX_ROWS && boxPage*BOX_ROWS+i<n;++i) {
+    int id=list[boxPage*BOX_ROWS+i];
+    char types[40];
+    typeText(types,sizeof types,DEX_TBL[id]);
+    char name[36];
+    snprintf(name,sizeof name,"#%03d %s",id,dexName(id));
+    balls::entry(v,i,thumbs.get(id),name,types,pet.isRegistered(id));
   }
-  gfx->fillRoundRect(76, 348, 94, 38, 11, boxPage > 0 ? UI_TRACK : C565(0xe4, 0xe8, 0xee));
-  gfx->fillRoundRect(296, 348, 94, 38, 11, boxPage + 1 < pages ? UI_TRACK : C565(0xe4, 0xe8, 0xee));
-  gfx->setTextColor(UI_BG_DAY);
-  gfx->setTextSize(3);
-  gfx->setCursor(111, 357);
-  gfx->print("<");
-  gfx->setCursor(331, 357);
-  gfx->print(">");
-  char pg[12];
-  snprintf(pg, sizeof(pg), T(S_PAGE_FMT), boxPage + 1, pages);
-  gfx->setTextColor(UI_TRACK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(pg) * 6, 360);
-  gfx->print(pg);
+  if (boxPage) v.button(balls::prev,"<",pocket::ice,24);
+  if (boxPage+1<pages) v.button(balls::next,">",pocket::ice,24);
+  snprintf(title,sizeof title,"%d / %d",boxPage+1,pages);
+  v.label(CX,366,112,19,title);
 }
 
 // pagina 3: combate (4 barras + botones)
@@ -5177,14 +5122,14 @@ void expeditionCardTap(int16_t x, int16_t y) {
 
 // ---------- pagina 10: druzyna (aktywny + 5 pokeboli) ----------
 
-static const int TEAM_ROW_Y = 92;
-static const int TEAM_ROW_STEP = 38;
 static const uint8_t TEAM_NO_SEL = 0xFF;
 uint8_t teamSel = TEAM_NO_SEL;        // zaznaczony slot druzyny (0..TEAM_SIZE-1)
 bool teamConfirmRelease = false;
+bool teamEmptyHint = false;
 StrId teamMsg = STR_COUNT;            // STR_COUNT = brak komunikatu
 
 void teamCardReset() {
+  teamEmptyHint=false;
   teamSel = TEAM_NO_SEL;
   teamConfirmRelease = false;
   teamMsg = STR_COUNT;
@@ -5197,64 +5142,32 @@ static void petSlotLabel(const PetSlot &s, char *out, size_t len) {
 }
 
 void renderCardTeam() {
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_TEAM)) * 9, 42);
-  gfx->print(T(S_TEAM));
-
-  for (uint8_t r = 0; r <= TEAM_SIZE; r++) {
-    int y = TEAM_ROW_Y + r * TEAM_ROW_STEP;
-    bool active = r == 0;
-    PetSlot s = active ? pet.snapshot() : petTeam.slot(r - 1);
-    bool filled = !petSlotEmpty(s);
-    bool sel = !active && teamSel == r - 1;
-    uint16_t border = active ? UI_BAR_OK : sel ? UI_INK : filled ? DEX_TBL[s.speciesId].accent : UI_TRACK;
-    gfx->fillRoundRect(58, y, 350, 34, 9, UI_WHITE);
-    gfx->drawRoundRect(58, y, 350, 34, 9, border);
-    if (active || sel) gfx->drawRoundRect(59, y + 1, 348, 32, 8, border);
-    gfx->setTextSize(2);
-    if (filled) {
-      char label[32];
-      petSlotLabel(s, label, sizeof(label));
-      gfx->setTextColor(UI_INK);
-      gfx->setCursor(72, y + 9);
-      gfx->print(label);
-      if (s.flags & SLOT_FLAG_SHINY) {
-        gfx->setTextColor(UI_BAR_WARN);
-        gfx->setCursor(380, y + 9);
-        gfx->print("*");
-      }
-    } else if (active && pet.isEgg()) {
-      gfx->setTextColor(UI_INK);
-      gfx->setCursor(72, y + 9);
-      gfx->print(T(S_EGG_HDR));
-    } else {
-      gfx->setTextColor(UI_TRACK);
-      gfx->setCursor(CX - strlen(T(S_SLOT_EMPTY)) * 6, y + 9);
-      gfx->print(T(S_SLOT_EMPTY));
-    }
+  pocket::View v{gfx->getFramebuffer()};
+  bool pl=gLang==LANG_PL;
+  bool selected=teamSel<TEAM_SIZE && petTeam.occupied(teamSel);
+  PetSlot member=selected ? petTeam.slot(teamSel) : pet.snapshot();
+  char name[64];
+  if (petSlotEmpty(member)) snprintf(name,sizeof name,"%s",T(S_EGG_HDR));
+  else petSlotLabel(member,name,sizeof name);
+  if (member.flags & SLOT_FLAG_SHINY) strncat(name," *",sizeof(name)-strlen(name)-1);
+  balls::stage(v,pl?"Moja drużyna":T(S_TEAM),name,thumbs.get(member.speciesId));
+  for(int i=0;i<=TEAM_SIZE;++i) {
+    PetSlot s=i?petTeam.slot(i-1):pet.snapshot();
+    balls::slot(v,i,false,selected?i==teamSel+1:i==0,!petSlotEmpty(s),thumbs.get(s.speciesId));
   }
-
-  bool haveSel = teamSel < TEAM_SIZE && petTeam.occupied(teamSel);
-  gfx->setTextSize(2);
-  if (haveSel && teamConfirmRelease) {
-    char q[40];
-    const PetSlot &rs = petTeam.slot(teamSel);
-    snprintf(q, sizeof(q), T(S_RELEASE_FMT), rs.nick[0] ? rs.nick : dexName(rs.speciesId));
-    gfx->setTextColor(UI_BAR_BAD);
-    gfx->setCursor(CX - strlen(q) * 6, 326);
-    gfx->print(q);
-  } else if (teamMsg != STR_COUNT) {
-    gfx->setTextColor(UI_BAR_WARN);
-    gfx->setCursor(CX - strlen(T(teamMsg)) * 6, 326);
-    gfx->print(T(teamMsg));
+  const char *hint=teamMsg!=STR_COUNT?T(teamMsg):pl?"Dotknij kulki, żeby zobaczyć":T(S_TEAM);
+  if(teamEmptyHint && pl) hint="Wolne miejsce na nowego stworka";
+  if(selected && teamConfirmRelease) {
+    snprintf(name,sizeof name,pl?"Wypuścić %s na zawsze?":T(S_RELEASE_FMT),member.nick[0]?member.nick:dexName(member.speciesId));
+    hint=name;
   }
-  if (haveSel) {
-    gfx->fillRoundRect(76, 350, 148, 40, 12, teamConfirmRelease ? UI_BAR_BAD : UI_BAR_OK);
-    gfx->fillRoundRect(242, 350, 148, 40, 12, UI_TRACK);
-    gfx->setTextColor(UI_BG_DAY);
-    drawBattleButtonLabel(76, 362, 148, teamConfirmRelease ? T(S_YES) : T(S_SWAP));
-    drawBattleButtonLabel(242, 362, 148, teamConfirmRelease ? T(S_NO) : T(S_RELEASE_BTN));
+  v.label(CX,320,368,18,hint,pocket::gold);
+  if(selected) {
+    v.button(balls::accept,teamConfirmRelease?T(S_YES):pl?"Wybieram":T(S_SWAP),
+             teamConfirmRelease?0xfacf:pocket::mint);
+    v.button(balls::cancel,teamConfirmRelease?T(S_NO):pl?"Wypuść":T(S_RELEASE_BTN),pocket::ice);
+  } else if(pl) {
+    v.label(CX,365,333,17,petTeam.count()?"Pierwsza kulka jest twoja":"Złap stworka i dodaj do drużyny");
   }
 }
 
@@ -5268,20 +5181,20 @@ static StrId swapBlockText(SwapBlock b) {
 }
 
 bool teamCardTap(int16_t x, int16_t y) {
-  if (y >= 400) return false;  // dolny pasek: wyjscie z karty (obsluguje wywolujacy)
-  int bottom = TEAM_ROW_Y + (TEAM_SIZE + 1) * TEAM_ROW_STEP;
-  if (y >= TEAM_ROW_Y && y < bottom && x >= 58 && x <= 408) {
-    int r = (y - TEAM_ROW_Y) / TEAM_ROW_STEP;
-    teamSel = (r >= 1 && petTeam.occupied((uint8_t)(r - 1))) ? (uint8_t)(r - 1) : TEAM_NO_SEL;
+  if (y >= 400) { teamCardReset(); return false; }  // dolny pasek: wyjscie z karty (obsluguje wywolujacy)
+  int r=balls::pick(x,y,false);
+  if (r>=0) {
+    teamEmptyHint=r>0 && !petTeam.occupied(r-1);
+    teamSel = r>0 && !teamEmptyHint ? r-1 : TEAM_NO_SEL;
     teamConfirmRelease = false;
     teamMsg = STR_COUNT;
     cardDirty = true;
     sfxPlay(SFX_TAP);
     return true;
   }
-  if (teamSel < TEAM_SIZE && y >= 350 && y <= 390) {
-    bool left = x >= 76 && x <= 224;
-    bool right = x >= 242 && x <= 390;
+  bool left=balls::accept.hit(x,y),right=balls::cancel.hit(x,y);
+  if (teamSel<TEAM_SIZE && petTeam.occupied(teamSel) && (left || right)) {
+    lockTouchBrief();
     if (teamConfirmRelease) {
       if (left) {
         if (petTeam.release(teamSel)) {
@@ -5345,6 +5258,12 @@ void renderCard() {
   else if (cardPage == 9) renderCardPvp();
   else renderCardTeam();
 
+  if (cardPage==3 || cardPage==10) {
+    pocket::View v{gfx->getFramebuffer()};
+    balls::footer(v);
+    flushStampedFrame();
+    return;
+  }
   // indicador de paginas + ayuda
   int dotsX = CX - ((CARD_COUNT - 1) * 24) / 2;
   for (int i = 0; i < CARD_COUNT; i++) {

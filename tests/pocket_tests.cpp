@@ -1,5 +1,6 @@
 #include "pocket_ui.h"
 #include "wardrobe.h"
+#include "ball_picker.h"
 #include "catch_screen.h"
 #include <cassert>
 #include <cstdio>
@@ -114,7 +115,44 @@ static void testWardrobe() {
   assert(pixels[0]==12345 && pixels[466*466+1]==12345);
 }
 
+static void testBallPicker() {
+  using namespace balls;
+  for(Rect r:regions) bounds(r);
+  for(Rect r:{accept,cancel,sortBox,prev,next}) bounds(r);
+  for(bool starter:{true,false}) {
+    for(int i=0;i<(starter?3:6);++i) {
+      Rect r=orb(i,starter);
+      bounds(r);
+      for(int y=r.y;y<r.y+r.h;y++) for(int x=r.x;x<r.x+r.w;x++) {
+        assert(pick(x,y,starter)==i);
+        assert(!accept.hit(x,y) && !cancel.hit(x,y));
+      }
+    }
+    assert(pick(accept.cx(),accept.cy(),starter)==-1);
+    assert(pick(cancel.cx(),cancel.cy(),starter)==-1);
+  }
+  for(int i=0;i<5;i++) {
+    Rect r=tile(i);
+    bounds(r);
+    assert(boxIndex(r.cx(),r.cy())==i);
+    assert(boxIndex(r.x+r.w,r.cy())==-1);
+  }
+  for(Rect r:{prev,next,sortBox}) assert(boxIndex(r.cx(),r.cy())==-1);
+  static uint16_t frame[466*466+2];
+  frame[0]=frame[466*466+1]=12345;
+  View v{frame+1};
+  const uint8_t test[]={3,1,1,0x34,0x12,255,0,255};
+  stage(v,"Kalos","Froakie",test);
+  assert(frame[1+124*466+233]==0x1234);
+  for(int i=0;i<6;i++) slot(v,i,false,i==0,i<5,test);
+  for(int i=0;i<3;i++) slot(v,i,true,i==1,true,nullptr);
+  for(int i=0;i<5;i++) entry(v,i,test,"#001 BULBASAUR","TRAWA TRUJACY",true);
+  footer(v);
+  assert(frame[0]==12345 && frame[466*466+1]==12345);
+}
+
 int main() {
+  testBallPicker();
   testTouch();
   testPaint();
   testWardrobe();
