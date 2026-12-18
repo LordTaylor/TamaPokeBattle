@@ -39,6 +39,13 @@ uint8_t coverageFor(const BattleStats &stats, uint8_t type) {
 uint8_t battleTypeMove(const BattleStats &stats, uint8_t slot) {
   uint8_t moves[BATTLE_TYPE_SLOTS] = { TYPE_NONE, TYPE_NONE };
   uint8_t count = 0;
+  if (stats.type1 == TYPE_GHOST || stats.type2 == TYPE_GHOST) {
+    // every Ghost gets Dark; a single-type Ghost that is not a physical attacker gets Psychic instead
+    const bool single = stats.type1 == TYPE_NONE || stats.type2 == TYPE_NONE || stats.type1 == stats.type2;
+    moves[0] = TYPE_GHOST;
+    moves[1] = single ? ghostCoverage(stats) : (uint8_t)TYPE_DARK;
+    return slot < BATTLE_TYPE_SLOTS ? moves[slot] : (uint8_t)TYPE_NONE;
+  }
   if (stats.type1 != TYPE_NONE && stats.type1 != TYPE_NORMAL) moves[count++] = stats.type1;
   if (stats.type2 != TYPE_NONE && stats.type2 != TYPE_NORMAL && stats.type2 != stats.type1 &&
       count < BATTLE_TYPE_SLOTS) {

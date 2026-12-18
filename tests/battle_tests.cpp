@@ -394,7 +394,9 @@ static void testGhostGetsDarkOrPsychic() {
   EXPECT_EQ(battleTypeMove(typed(TYPE_GHOST, TYPE_NONE, 90, 40), 0), TYPE_GHOST);
   EXPECT_EQ(battleTypeMove(typed(TYPE_GHOST, TYPE_NONE, 90, 40), 1), TYPE_DARK);     // physical
   EXPECT_EQ(battleTypeMove(typed(TYPE_GHOST, TYPE_NONE, 40, 90), 1), TYPE_PSYCHIC);  // not physical
-  EXPECT_EQ(battleTypeMove(typed(TYPE_GHOST, TYPE_POISON), 1), TYPE_POISON);         // dual keeps its own
+  EXPECT_EQ(battleTypeMove(typed(TYPE_GHOST, TYPE_POISON, 40, 90), 1), TYPE_DARK);   // dual Ghost: always Dark
+  EXPECT_EQ(battleTypeMove(typed(TYPE_BUG, TYPE_GHOST, 90, 40), 0), TYPE_GHOST);
+  EXPECT_EQ(battleTypeMove(typed(TYPE_BUG, TYPE_GHOST, 90, 40), 1), TYPE_DARK);
 }
 
 static void testMissingTypeAttackFallsBackToPlainAttack() {

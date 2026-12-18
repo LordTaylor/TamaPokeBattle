@@ -42,7 +42,7 @@ Atakuje tylko strona, ktora wybrala ATTACK / QUICK / HEAVY / TYPE_A / TYPE_B. DO
   ATTACK / QUICK / HEAVY to zawsze **Normal**; TYPE_A i TYPE_B (akcje 5 i 6) uzywaja typow gatunku.
   Slot A = type1, slot B = type2, a gdy gatunek ma jeden typ, slot B bierze sie z tabeli uzupelniajacej
   (np. Water -> Ice, Grass -> Poison; Fire i Flying nie maja drugiego ataku; czysty Normal ma jeden atak Fighting).
-  Ghost z jednym typem dostaje Dark, a Psychic gdy atk < spe (nie jest atakujacym fizycznym). Typ Normal nie daje ataku typu.
+  Kazdy Ghost dostaje Ghost i Dark; tylko Ghost z jednym typem dostaje Psychic zamiast Dark, gdy atk < spe (nie jest atakujacym fizycznym). Dwutypowy (np. Ghost/Poison) ma zawsze Dark. Typ Normal nie daje ataku typu.
   Atak typu, ktorego gatunek nie ma, zamienia sie w zwykly ATTACK (po obu stronach tak samo).
   Moc TYPE_A/B: 110% (`POWER_TYPE_PCT`), bez modyfikatora uniku (PvE: +5 pp, `DODGE_TYPE_DELTA`). Obrona: jak ATTACK.
   Typy: gdy jeden typ celu jest slaby, a drugi odporny na atak, skutek jest neutralny (100%), jak 2 x 0.5 w grach.
