@@ -138,7 +138,7 @@ public:
   uint8_t trAtk = 0, trDef = 0, trSpe = 0;
   bool berryKnown = false;  // ya descubrio su baya favorita
   bool shiny = false;       // variante de color rara (se sortea en el huevo)
-  bool hat = false;         // akcesorium: slomkowy kapelusz na glowie (per osobnik)
+  uint8_t hat = HAT_NONE;  // HatId for this individual
   uint32_t ageMinutes = 0;
   int16_t speciesId = -1;      // numero de Pokedex (1-DEX_COUNT), -1 = huevo
   int16_t prevSpeciesId = -1;  // para la animacion de evolucion
@@ -333,16 +333,11 @@ public:
   uint8_t collectionRank() const;
   uint8_t unlockedCollectionFrameCount() const;
   bool setCollectionFrame(uint8_t frame);
-  void setHat(bool on);
+  void setHat(uint8_t id);
   void registerCaught(int16_t dex, bool shinyVariant = false);
   uint16_t nextDexGoal() const;
   uint16_t applyDexRewards();
-  uint8_t catchChanceForWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel, bool closeWin) const;
-  uint8_t respectCatchChanceForWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel) const;
-  bool tryCatchWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel, bool closeWin,
-                    uint8_t luckRoll, bool shinyVariant = false);
-  bool tryRespectCatchWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel,
-                           uint8_t luckRoll, bool shinyVariant = false);
+  bool resolveWildCatch(int16_t dex, bool hit, bool respect, bool shinyVariant);
   bool lineHasUnregistered(int16_t base) const;
   bool hasEvolutionPath(int16_t dex) const;
   uint8_t eggRarity() const;       // rareza del huevo actual (sin revelar especie)

@@ -1,4 +1,5 @@
 #include "pet.h"
+#include "catch_ring.h"
 #include "dex.h"
 #include "audio.h"
 #include "dayphase.h"
@@ -121,7 +122,7 @@ void Pet::newEgg() {
   prevSpeciesId = -1;
   uid = 0;
   caughtOrigin = false;
-  hat = false;
+  hat = HAT_NONE;
   eggTarget = pickEggSpecies();  // especie oculta segun rareza y pokedex
   starterPick = (registeredCount() == 0);  // primera partida: el jugador elige inicial
   // sorteo shiny: 1/48 base, mejor con despedida y con racha/vinculo altos
@@ -348,7 +349,7 @@ bool Pet::importBackup(const uint8_t *data, size_t length) {
   prefs.putBool("init", true);
   fullness=b.fullness;joy=b.joy;energy=b.energy;hygiene=b.hygiene;poops=b.poops;weight=b.weight;geneAtk=b.geneAtk;geneDef=b.geneDef;geneSpe=b.geneSpe;trAtk=b.trAtk;trDef=b.trDef;trSpe=b.trSpe;berryKnown=b.berryKnown;shiny=b.shiny;eggShiny=b.eggShiny;starterPick=b.starterPick;eggTaps=b.eggTaps;careMistakes=b.careMistakes;lastEnd=b.lastEnd;bond=b.bond;collectionFrame=b.collectionFrame;dailyGoalDone=b.dailyGoalDone;expeditionRewardItem=b.expeditionRewardItem;expeditionSite=b.expeditionSite;hoennSealMask=b.hoennSealMask & 7;stepDailyRewardMask=b.stepDailyRewardMask;stepMilestoneMask=b.stepMilestoneMask;pendingStepRewardMask=b.pendingStepRewardMask;shakeCountToday=b.shakeCountToday;walkJoyToday=b.walkJoyToday;walkJoyHour=b.walkJoyHour;walkBondToday=b.walkBondToday;evoDeclinedLv=b.evoDeclinedLv;
   speciesId=b.speciesId;eggTarget=b.eggTarget;ageMinutes=b.ageMinutes;lastSeenEpoch=b.lastSeenEpoch;lastCareDay=b.lastCareDay;lastPetInteractMinute=b.lastPetInteractMinute;dailyGoalDay=b.dailyGoalDay;expeditionEndEpoch=b.expeditionEndEpoch;stepDay=b.stepDay;stepsToday=b.stepsToday;stepsTotal=b.stepsTotal;lastMorningDay=b.lastMorningDay;shakeDay=b.shakeDay;walkDay=b.walkDay;walkHour=b.walkHour;evoDeclinedAge=b.evoDeclinedAge;streak=b.streak;bestStreak=b.bestStreak;medals=b.medals;totalMedals=b.totalMedals;lastMilestone=b.lastMilestone;gameHi=b.gameHi;strHi=b.strHi;catchHi=b.catchHi;memoHi=b.memoHi;cleanHi=b.cleanHi;typeHi=b.typeHi;battleWins=b.battleWins;battleLosses=b.battleLosses;battleStreak=b.battleStreak;bestBattleStreak=b.bestBattleStreak;dexRewardMask=b.dexRewardMask;
-  memcpy(dailyGoalType,b.dailyGoalType,sizeof(dailyGoalType));memcpy(dailyGoalProgress,b.dailyGoalProgress,sizeof(dailyGoalProgress));memcpy(itemCounts,b.itemCounts,sizeof(itemCounts));memcpy(dexReg,b.dexReg,sizeof(dexReg));memcpy(dexShinyReg,b.dexShinyReg,sizeof(dexShinyReg));memcpy(dexCaught,b.dexCaught,sizeof(dexCaught));memcpy(nick,b.nick,sizeof(nick));nick[sizeof(nick)-1]=0;ceremony=CER_NONE;if (collectionFrame >= unlockedCollectionFrameCount()) collectionFrame=0;uid=(speciesId>=1)?makeUid():0;caughtOrigin=false;hat=false;clearBattleFlag();save();return true;
+  memcpy(dailyGoalType,b.dailyGoalType,sizeof(dailyGoalType));memcpy(dailyGoalProgress,b.dailyGoalProgress,sizeof(dailyGoalProgress));memcpy(itemCounts,b.itemCounts,sizeof(itemCounts));memcpy(dexReg,b.dexReg,sizeof(dexReg));memcpy(dexShinyReg,b.dexShinyReg,sizeof(dexShinyReg));memcpy(dexCaught,b.dexCaught,sizeof(dexCaught));memcpy(nick,b.nick,sizeof(nick));nick[sizeof(nick)-1]=0;ceremony=CER_NONE;if (collectionFrame >= unlockedCollectionFrameCount()) collectionFrame=0;uid=(speciesId>=1)?makeUid():0;caughtOrigin=false;hat=HAT_NONE;clearBattleFlag();save();return true;
 }
 
 bool Pet::hasEvolutionPath(int16_t dex) const {
@@ -684,9 +685,9 @@ uint8_t Pet::unlockedCollectionFrameCount() const {
   return (uint8_t)(collectionRank() + 1);
 }
 
-void Pet::setHat(bool on) {
-  if (hat == on) return;
-  hat = on;
+void Pet::setHat(uint8_t id) {
+  if (id >= HAT_COUNT || hat == id || isEgg()) return;
+  hat = id;
   save();
 }
 
@@ -747,56 +748,15 @@ void Pet::registerCaught(int16_t dex, bool shinyVariant) {
   save();
 }
 
-uint8_t Pet::catchChanceForWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel, bool closeWin) const {
-  if (wildDex < 1 || wildDex > DEX_COUNT) return 0;
-  const DexEntry &wild = DEX_TBL[wildDex];
-  if (wild.rarity == R_LEGENDARIO) return 0;
-  int chance = wild.rarity == R_RARO ? 28 : 55;
-  int levelGap = (int)wildLevel - (int)(petLevel ? petLevel : 1);
-  if (levelGap > 0) chance -= levelGap * 4;
-  else if (levelGap < 0) chance += (-levelGap) * 2;
-  if (closeWin) chance += 8;
-  chance += bond / 20;
-  chance += stepCatchBonus();
-  if (wild.rarity == R_RARO && chance > 60) chance = 60;
-  if (chance > 75) chance = 75;
-  if (chance < 10) chance = 10;
-  return (uint8_t)chance;
-}
-
-uint8_t Pet::respectCatchChanceForWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel) const {
-  uint8_t normal = catchChanceForWild(wildDex, wildLevel, petLevel, true);
-  if (normal == 0) return 0;
-  uint8_t chance = (uint8_t)((uint16_t)normal * 40 / 100);
-  if (chance < 5) chance = 5;
-  if (chance > 25) chance = 25;
-  return chance;
-}
-
-bool Pet::tryCatchWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel, bool closeWin,
-                       uint8_t luckRoll, bool shinyVariant) {
-  uint8_t chance = catchChanceForWild(wildDex, wildLevel, petLevel, closeWin);
-  if (chance == 0) return false;
-  if ((luckRoll % 100) < chance) {
-    registerCaught(wildDex, shinyVariant);
+bool Pet::resolveWildCatch(int16_t dex, bool hit, bool respect, bool shinyVariant) {
+  if (!hit || !wildCatchEligible(dex)) return false;
+  registerCaught(dex, shinyVariant);
+  if (!respect) {
     joy = clamp100((int)joy + 4);
     addBond(1);
     save();
-    return true;
   }
-  return false;
-}
-
-bool Pet::tryRespectCatchWild(int16_t wildDex, uint8_t wildLevel, uint8_t petLevel,
-                              uint8_t luckRoll, bool shinyVariant) {
-  uint8_t chance = respectCatchChanceForWild(wildDex, wildLevel, petLevel);
-  if (chance == 0) return false;
-  if ((luckRoll % 100) < chance) {
-    registerCaught(wildDex, shinyVariant);
-    save();
-    return true;
-  }
-  return false;
+  return true;
 }
 
 // forma final que ya cumplio su ciclo (7 dias): lista para despedirse. La
@@ -861,7 +821,7 @@ void Pet::hatch() {
   farDeclinedAge = 0;
   uid = makeUid();
   caughtOrigin = false;
-  hat = false;
+  hat = HAT_NONE;
   registerSpecies(speciesId);  // criado = registrado en la pokedex
   checkMedals();     // por si nace ya en forma final (legendario)
   applyPendingStepRewards();
@@ -1720,7 +1680,7 @@ void Pet::save() {
   prefs.putBool("shy", shiny);
   prefs.putBool("eshy", eggShiny);
   prefs.putBool("orig", caughtOrigin);
-  prefs.putBool("hat", hat);
+  prefs.putUChar("hat", validHat(hat));
   prefs.putBool("stpk", starterPick);
   prefs.putBytes("dexsh", dexShinyReg, sizeof(dexShinyReg));
   prefs.putUInt("age", ageMinutes);
@@ -1854,7 +1814,7 @@ void Pet::load() {
   shiny = prefs.getBool("shy", false);
   eggShiny = prefs.getBool("eshy", false);
   caughtOrigin = prefs.getBool("orig", false);
-  hat = prefs.getBool("hat", false);
+  hat = validHat(prefs.getUChar("hat", HAT_NONE));
   uid = prefs.getUInt("uid", 0);
   starterPick = prefs.getBool("stpk", false);
   loadDexBitmap(prefs, "dexsh", dexShinyReg, sizeof(dexShinyReg));
@@ -1987,7 +1947,7 @@ PetSlot Pet::snapshot() const {
   s.uid = uid;
   s.speciesId = speciesId;
   s.flags = (shiny ? SLOT_FLAG_SHINY : 0) | (berryKnown ? SLOT_FLAG_BERRY_KNOWN : 0) |
-            (caughtOrigin ? SLOT_FLAG_CAUGHT : 0) | (hat ? SLOT_FLAG_HAT : 0);
+            (caughtOrigin ? SLOT_FLAG_CAUGHT : 0) | (validHat(hat) << 3);
   s.ageMinutes = ageMinutes;
   s.fullness = fullness; s.joy = joy; s.energy = energy; s.hygiene = hygiene;
   s.poops = poops; s.weight = weight;
@@ -2007,7 +1967,7 @@ bool Pet::restore(const PetSlot &s) {
   shiny = s.flags & SLOT_FLAG_SHINY;
   berryKnown = s.flags & SLOT_FLAG_BERRY_KNOWN;
   caughtOrigin = s.flags & SLOT_FLAG_CAUGHT;
-  hat = s.flags & SLOT_FLAG_HAT;
+  hat = validHat((s.flags & SLOT_HAT_MASK) >> 3);
   ageMinutes = s.ageMinutes;
   fullness = clamp100(s.fullness); joy = clamp100(s.joy);
   energy = clamp100(s.energy); hygiene = clamp100(s.hygiene);

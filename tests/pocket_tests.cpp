@@ -1,4 +1,6 @@
 #include "pocket_ui.h"
+#include "wardrobe.h"
+#include "catch_screen.h"
 #include <cassert>
 #include <cstdio>
 
@@ -77,8 +79,44 @@ static void testPaint() {
   }
   assert(pixels[0]==12345 && pixels[466*466+1]==12345);
 }
+static void testWardrobe() {
+  wardrobe::Picker picker;
+  View view{pixels+1};
+  bool seen[HAT_COUNT]={};
+  for (int i=0;i<HAT_COUNT-1;++i) {
+    uint8_t id=wardrobe::order[i];
+    assert(id && id<HAT_COUNT && !seen[id]);
+    seen[id]=true;
+    auto r=wardrobe::tile(i);
+    bounds(r);
+    picker.begin(HAT_NONE);
+    assert(picker.tap(r.cx(),r.cy())==wardrobe::Picker::Preview);
+    assert(picker.preview==id && picker.active);
+    wardrobe::draw(view,id);
+    assert(picker.tap(307,366)==wardrobe::Picker::Save && !picker.active);
+    assert(picker.preview==id);
+    picker.begin(id);
+    picker.step(1);
+    picker.step(-1);
+    assert(picker.preview==id);
+    assert(picker.tap(162,370)==wardrobe::Picker::Preview && !picker.preview);
+    assert(picker.tap(233,425)==wardrobe::Picker::Cancel && !picker.active);
+    auto &art=hatArt(id);
+    for(int y=0;y<art.height;y++){
+      assert(strlen(art.rows[y])==HAT_W);
+      for(int x=0;x<HAT_W;x++) assert(art.rows[y][x]=='.'||hatPixelColor(art.rows[y][x]));
+    }
+  }
+  assert(wardrobe::order[0]==HAT_SLIPPER);
+  CatchRing ring;
+  assert(ring.begin(66,0,0));
+  for (uint32_t t=0;t<=4000;t+=25) catchui::draw(view,ring,t,"MACHOP");
+  assert(pixels[0]==12345 && pixels[466*466+1]==12345);
+}
+
 int main() {
   testTouch();
   testPaint();
+  testWardrobe();
   puts("Pocket: touch, types, seven languages and framebuffer OK");
 }

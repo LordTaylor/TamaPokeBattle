@@ -1,6 +1,6 @@
 # Runde Spielansicht auf dem ESP32-S3
 
-Die lokale Version `1.36.2-pocket` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
+Die lokale Version `1.36.2-hats-ring` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
 
 ## Bedienung
 
@@ -18,8 +18,28 @@ arduino-cli compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM
   --build-path build-pocket TamaPoke
 ```
 
-`TAMAPOKE_POCKET_PL` wählt Polnisch für den lokal markierten Spielstand ohne Sprachwahl. Eine gespeicherte Sprache hat Vorrang. `TAMAPOKE_SCREEN_CAPTURE` aktiviert für die lokale Kontrolle das USB-Kommando `FRAME`. Bei sichtbarem Hauptbild oder Wildkampf folgt auf die Zeile `RGB565 466 466` ein Block aus 434312 Bytes in Little-Endian-Reihenfolge. Sonst antwortet die Firmware mit `BUSY`. Diese beiden Optionen für öffentliche Builds weglassen.
+`TAMAPOKE_POCKET_PL` wählt Polnisch für den lokal markierten Spielstand ohne Sprachwahl. Eine gespeicherte Sprache hat Vorrang. `TAMAPOKE_SCREEN_CAPTURE` aktiviert für die lokale Kontrolle das USB-Kommando `FRAME`. Bei sichtbarem Hauptbild, geöffneter Garderobe oder einem Wildkampf außerhalb der laufenden Fangrunde folgt auf die Zeile `RGB565 466 466` ein Block aus 434312 Bytes in Little-Endian-Reihenfolge. Sonst antwortet die Firmware mit `BUSY`. Diese beiden Optionen für öffentliche Builds weglassen.
 
 ## Tests
 
 `make -C tests pocket-test` prüft die Trefferflächen, die Typenauswahl und das Zeichnen in allen sieben Sprachen. `make -C tests test` startet zusätzlich die übrigen Tests. Zum Erzeugen des Schriftatlas dient `python3 tools/make_pocket_font.py /Pfad/zu/DejaVuSans-Bold.ttf` mit Pillow. Die Lizenz liegt in `docs/licenses/DejaVu.txt`.
+
+## Garderobe
+
+![Sechs Kopfbedeckungen](pocket/Czapki.png)
+
+Im Profil öffnet der Knopf rechts vom Porträt die [Garderobe](pocket/wybor.png). Die Kacheln oder eine horizontale Wischgeste wechseln die Vorschau. „Zdejmij“ zeigt das Tier ohne Hut. Erst „Gotowe“ speichert. „Anuluj“ oder eine vertikale Wischgeste verwirft die Vorschau.
+
+Der aktive Eintrag `hat` bleibt ein Byte. Die Werte 0 und 1 behalten ihre alte Bedeutung (kein Hut und Strohhut). Im Team belegen die IDs die Bits 3 bis 5 der Slot-Flags. Größe und Version der Slots bleiben gleich. Der ältere Browser-Export enthält weder die Teamplätze noch den Hut. Er ersetzt keine Sicherung der NVS-Partition.
+
+## Fangspiel
+
+![Der Ring wächst und schrumpft](pocket/Lapanie.png)
+
+Nach der Auswahl „ZLAP“ wächst der Ring zwei Sekunden lang und schrumpft anschließend zwei Sekunden. Er erreicht die Mitte des Zielbereichs nach einer und nach drei Sekunden. Wer den ersten Durchgang nur beobachtet, kann beim zweiten tippen. In den ersten 400 ms werden Berührungen ignoriert. Anschließend entscheidet der erste neue Kontakt, unabhängig von seiner Position. Das Spiel wertet den zuletzt dargestellten Ring aus. Der helle Balken „TERAZ!“ und ein Ton markieren das Zeitfenster. Beide Ränder zählen. Ohne Berührung endet die Runde nach genau 4000 ms.
+
+Die Wildnis enthält die Seltenheiten `R_COMUN` und `R_RARO`. Der Zielradius beträgt 104 Pixel. Gewöhnliche Tiere haben eine Toleranz von 16 Pixeln (rund 750 ms pro Durchgang), seltene von 10 Pixeln (rund 480 ms pro Durchgang). Der Schrittbonus verlängert das Trefferfenster um bis zu sieben Prozent, ohne die Gesamtdauer zu verändern. Bei einem Treffer gibt es keinen weiteren Zufallswurf. Ein knapper Verlust erlaubt wie bisher einen Versuch ohne zusätzliche Pflegebelohnung. Ein Fehlversuch trägt nichts ins Fangregister ein.
+
+[Weitere Spielansichten](pocket/pocket-screens.png) zeigen Pflege, Typenangriffe und die Auswahl nach dem Fang. Alle Bilder sind lokale Vorschauen des Renderers mit Beispieldaten.
+
+[Vier Sekunden im Spieltempo](pocket/Pierscien.gif)

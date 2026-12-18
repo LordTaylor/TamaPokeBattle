@@ -129,7 +129,7 @@ struct View {
   }
   // Fit the opaque pixels, including transparent padding on large PMD frames.
   void sprite(const uint8_t *frame,const uint16_t *pal,int w,int h,int cx,int ground,
-              int maxW,int maxH,bool hat) {
+              int maxW,int maxH,uint8_t hat,int ceiling=78) {
     int x0=w,x1=-1,y0=h,y1=-1;
     for(int y=0;y<h;y++) for(int x=0;x<w;x++) if(frame[y*w+x]!=255) {
       x0=smaller(x0,x); x1=larger(x1,x); y0=smaller(y0,y); y1=larger(y1,y);
@@ -142,14 +142,23 @@ struct View {
       uint8_t index=frame[(y0+y*sh/dh)*w+x0+x*sw/dw];
       if(index!=255) span(left+x,top+y,1,pal[index]);
     }
-    if (!hat) return;
+    if (!validHat(hat)) return;
     HeadAnchor a=findHeadAnchor(frame,w,h);
     int px=larger(2,smaller(4,a.width*dw*12/(10*sw*HAT_W)));
-    int hx=left+(a.centerX2-2*x0)*dw/(2*sw)-HAT_W*px/2;
-    int hy=top+(a.topRow-y0)*dh/sh-(HAT_H-HAT_SINK)*px;
-    for(int y=0;y<HAT_H;y++) for(int x=0;x<HAT_W;x++) {
-      uint16_t c=hatPixelColor(HAT_STRAW[y][x]);
-      if(c) panel({hx+x*px,hy+y*px,px,px},0,c);
+    int headY=top+(a.topRow-y0)*dh/sh;
+    const HatArt &art=hatArt(hat);
+    // Keep tall hats below the name or the battle HP panel.
+    int room=headY-ceiling;
+    px=smaller(px,larger(1,room/(art.height-art.sink)));
+    int headX=left+(a.centerX2-2*x0)*dw/(2*sw);
+    drawAccessory(hat,headX,headY-(art.height-art.sink)*px,px);
+  }
+  void drawAccessory(uint8_t hat,int cx,int top,int px) {
+    const HatArt &art=hatArt(hat);
+    int left=cx-HAT_W*px/2;
+    for(int y=0;y<art.height;y++) for(int x=0;x<HAT_W;x++) {
+      uint16_t c=hatPixelColor(art.rows[y][x]);
+      if(c) panel({left+x*px,top+y*px,px,px},0,c);
     }
   }
   void homeControls(const char *name,int level,const int values[4],bool sleeping) {

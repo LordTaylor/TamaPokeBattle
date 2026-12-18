@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "pet.h"
+#include "catch_ring.h"
 #include "species_chirp.h"
 #include "time_utils.h"
 #include "dayphase.h"
@@ -551,42 +552,83 @@ static void testDeadlineHelpersHandleMillisRollover() {
   EXPECT_EQ(deadlineRemaining(afterWrap, deadline), 0U);
 }
 
-static void testCatchChanceAndRolls() {
-  Pet pet = hatchedPet(4);
-  pet.bond = 40;
-
-  uint8_t common = pet.catchChanceForWild(66, 5, 5, false);
-  uint8_t rare = pet.catchChanceForWild(95, 5, 5, false);
-  uint8_t highLevel = pet.catchChanceForWild(66, 12, 5, false);
-  uint8_t close = pet.catchChanceForWild(66, 5, 5, true);
-
-  EXPECT_TRUE(common > rare);
-  EXPECT_TRUE(highLevel < common);
-  EXPECT_TRUE(close > common);
-  EXPECT_EQ(pet.catchChanceForWild(144, 5, 5, true), 0);
-
-  EXPECT_TRUE(pet.tryCatchWild(66, 5, 5, false, common - 1));
-  EXPECT_TRUE(pet.isCaught(66));
-  EXPECT_TRUE(!pet.tryCatchWild(95, 5, 5, false, 99));
-  EXPECT_TRUE(!pet.isCaught(95));
-  EXPECT_TRUE(!pet.tryCatchWild(144, 5, 5, true, 0));
-  EXPECT_TRUE(!pet.isCaught(144));
+static void testCatchRing() {
+  int common=0, rare=0;
+  for (int i=1;i<=DEX_COUNT;++i) {
+    CatchRing g;
+    uint8_t r=DEX_TBL[i].rarity;
+    EXPECT_EQ(g.begin(i,0,0),r==R_COMUN || r==R_RARO);
+    if (r==R_COMUN) ++common;
+    if (r==R_RARO) ++rare;
+  }
+  EXPECT_EQ(common,119);
+  EXPECT_EQ(rare,65);
+  for (int dex : {66,95}) for (int bonus : {0,7}) {
+    const uint32_t start=0xffffff00U;
+    CatchRing g;
+    EXPECT_TRUE(g.begin(dex,bonus,start));
+    EXPECT_TRUE(!g.begin(66,0,start));
+    EXPECT_EQ(g.halfWidth,dex==66?16:10);
+    int outer=g.center+g.halfWidth, inner=g.center-g.halfWidth;
+    EXPECT_EQ(g.poll(start+g.guardMs-1,true),CatchRing::Waiting);
+    int previous=g.radiusAt(start), windows=0, insideMs=0;
+    bool last=false;
+    for (uint32_t t=0;t<4000;++t) {
+      int radius=g.radiusAt(start+t);
+      EXPECT_TRUE(t<=2000 ? radius>=previous : radius<=previous);
+      EXPECT_EQ(radius,g.radiusAt(start+4000-t));
+      previous=radius;
+      bool inside=g.inside(radius);
+      if (inside && !last) ++windows;
+      if (inside) ++insideMs;
+      last=inside;
+    }
+    EXPECT_EQ(windows,2);
+    EXPECT_TRUE(dex==66 ? insideMs>=1498 : insideMs<1050);
+    for (uint32_t t : {1000U,3000U}) {
+      auto attempt=g;
+      EXPECT_EQ(g.radiusAt(start+t),g.center);
+      attempt.shownInside=g.inside(g.radiusAt(start+t));
+      EXPECT_EQ(attempt.poll(start+t,true),CatchRing::Hit);
+    }
+    EXPECT_TRUE(g.inside(inner) && g.inside(outer));
+    EXPECT_TRUE(!g.inside(outer+1) && !g.inside(inner-1));
+    for (int radius : {outer+1,outer,g.center,inner,inner-1}) {
+      auto attempt=g;
+      uint32_t now=start;
+      while (now-start<2000 && g.radiusAt(now)!=radius) ++now;
+      EXPECT_EQ(g.radiusAt(now),radius);
+      attempt.shownInside=attempt.inside(attempt.radiusAt(now));
+      auto result=attempt.poll(now,true);
+      EXPECT_EQ(result,(radius>outer || radius<inner)?CatchRing::Miss:CatchRing::Hit);
+      EXPECT_EQ(attempt.poll(now,true),CatchRing::Waiting);
+      Pet p=hatchedPet(4);
+      p.joy=50; p.bond=40;
+      bool hit=result==CatchRing::Hit;
+      EXPECT_EQ(p.resolveWildCatch(dex,hit,false,true),hit);
+      EXPECT_EQ(p.isCaught(dex),hit);
+      EXPECT_EQ(p.isShinyRegistered(dex),hit);
+      EXPECT_EQ(p.joy,hit?54:50);
+      EXPECT_EQ(p.bond,hit?41:40);
+    }
+    const uint32_t end=start+4000U;
+    EXPECT_EQ(g.poll(end-1,false),CatchRing::Waiting);
+    auto late=g;
+    EXPECT_EQ(g.poll(end,false),CatchRing::Timeout);
+    EXPECT_EQ(late.poll(end,true),CatchRing::Timeout);
+    EXPECT_EQ(g.poll(end+1,true),CatchRing::Waiting);
+  }
+  Pet p=hatchedPet(4);
+  EXPECT_TRUE(!p.resolveWildCatch(144,true,false,false));
+  EXPECT_TRUE(!p.isCaught(144));
+  EXPECT_TRUE(!wildCatchEligible(0) && !wildCatchEligible(DEX_COUNT+1));
 }
 
-static void testRespectCatchIsLimitedAndHasNoCareReward() {
+static void testRespectCatchHasNoCareReward() {
   Pet pet = hatchedPet(4);
   pet.bond = 40;
   pet.joy = 50;
-
-  uint8_t normal = pet.catchChanceForWild(66, 5, 5, true);
-  uint8_t respect = pet.respectCatchChanceForWild(66, 5, 5);
-
-  EXPECT_TRUE(respect < normal);
-  EXPECT_TRUE(respect >= 5);
-  EXPECT_TRUE(respect <= 25);
-  EXPECT_EQ(pet.respectCatchChanceForWild(144, 5, 5), 0);
-
-  EXPECT_TRUE(pet.tryRespectCatchWild(66, 5, 5, respect - 1));
+  EXPECT_TRUE(pet.resolveWildCatch(66,true,true,false));
   EXPECT_TRUE(pet.isCaught(66));
   EXPECT_EQ(pet.joy, 50);
   EXPECT_EQ(pet.bond, 40);
@@ -964,9 +1006,9 @@ static void testStepCounterWorksForEggAndShinyCatchRegistration() {
   EXPECT_EQ(egg.stepsTotal, 80U);
 
   Pet pet = hatchedPet(4);
-  EXPECT_TRUE(pet.tryCatchWild(25, 1, pet.level(), true, 0, true));
-  EXPECT_TRUE(pet.isCaught(25));
-  EXPECT_TRUE(pet.isShinyRegistered(25));
+  EXPECT_TRUE(pet.resolveWildCatch(66,true,false,true));
+  EXPECT_TRUE(pet.isCaught(66));
+  EXPECT_TRUE(pet.isShinyRegistered(66));
 }
 
 static void testMorningGreetingOncePerDay() {
@@ -1628,8 +1670,8 @@ int main() {
   testLevelCapsAtOneHundred();
   testCeremonyCompletesToNewEgg();
   testDeadlineHelpersHandleMillisRollover();
-  testCatchChanceAndRolls();
-  testRespectCatchIsLimitedAndHasNoCareReward();
+  testCatchRing();
+  testRespectCatchHasNoCareReward();
   testCareBonusCapsStreakContribution();
   testFarewellAndRunawayReadiness();
   testBattleRewardsAndProgression();

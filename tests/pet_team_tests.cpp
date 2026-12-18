@@ -440,7 +440,44 @@ static void testImportBackupGivesNewUid() {
   EXPECT_TRUE(!p.caughtOrigin);
 }
 
+static void testWardrobePersistence() {
+  Pet p;
+  makeActive(p);
+  auto &prefs=PetTestAccess::prefs(p);
+  prefs.putBool("hat",true);
+  p.begin();
+  EXPECT_EQ(p.hat,HAT_WOVEN);
+  prefs.putBool("hat",false);
+  p.begin();
+  EXPECT_EQ(p.hat,HAT_NONE);
+  for (uint8_t id=0;id<HAT_COUNT;++id) {
+    p.setHat(id);
+    Pet other;
+    reboot(other,prefs);
+    EXPECT_EQ(other.hat,id);
+    PetTeam team(other);
+    team.begin();
+    EXPECT_TRUE(team.put(0,pickedSlot()));
+    EXPECT_TRUE(team.swapWith(0));
+    EXPECT_EQ(other.hat,HAT_NONE);
+    EXPECT_TRUE(other.shiny && other.caughtOrigin);
+    other.setHat(HAT_FROG);
+    EXPECT_TRUE(team.swapWith(0));
+    EXPECT_EQ(other.hat,id);
+    EXPECT_EQ(other.uid,UID_A);
+    EXPECT_TRUE(!other.shiny && !other.caughtOrigin);
+    EXPECT_TRUE(team.swapWith(0));
+    EXPECT_EQ(other.hat,HAT_FROG);
+  }
+  prefs.putUChar("hat",255);
+  p.begin();
+  EXPECT_EQ(p.hat,HAT_NONE);
+  p.setHat(HAT_COUNT);
+  EXPECT_EQ(p.hat,HAT_NONE);
+}
+
 int main() {
+  testWardrobePersistence();
   testSnapshotRestoreRoundTrip();
   testHatTravelsWithSlot();
   testRestoreRejectsInvalidSlot();

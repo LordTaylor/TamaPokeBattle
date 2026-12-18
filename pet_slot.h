@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include "hat_id.h"
 #include <string.h>
 
 // Zapisywalny zrzut jednego osobnika (stworek w pokebolu). Zawiera tylko pola,
@@ -19,8 +20,11 @@ enum : uint8_t {
   SLOT_FLAG_SHINY = 1 << 0,
   SLOT_FLAG_BERRY_KNOWN = 1 << 1,
   SLOT_FLAG_CAUGHT = 1 << 2,  // zlapany, nie wyklocony: nie wpisuje sie do dexu "criados"
-  SLOT_FLAG_HAT = 1 << 3,     // ma na glowie slomkowy kapelusz (akcesorium)
+  SLOT_FLAG_HAT = 1 << 3,  // legacy straw hat
+  SLOT_HAT_MASK = 7 << 3,  // bits 3..5, no size change
 };
+
+static_assert(HAT_COUNT <= 8, "Slot reserves three bits per hat");
 
 #pragma pack(push, 1)
 struct PetSlot {
