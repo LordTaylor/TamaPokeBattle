@@ -25,6 +25,7 @@
 #include "rtcbat.h"
 #include "pvp_ui.h"
 #include "power_status.h"
+#include "display_idle.h"
 #include "i18n.h"
 #include "audio.h"
 #include "battle.h"
@@ -52,7 +53,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.36.2-pages"
+#define FW_VERSION "1.36.2-touch"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -631,7 +632,7 @@ void loop() {
     }
   }
 
-  updateBrightness(now);
+  updateBrightness();
 
   // vuelca el autoguardado periodico SOLO con la pantalla atenuada/apagada o
   // durmiendo: la escritura a NVS congela ~1s ambos cores (caché de flash off),
@@ -691,13 +692,12 @@ void loop() {
 }
 
 // brillo segun sueno + inactividad (proteccion del AMOLED)
-void updateBrightness(uint32_t now) {
+void updateBrightness() {
   // los eventos visibles despiertan la pantalla solos
   if (pet.evolving() || pet.ceremony || pet.eating() || pet.showHeart()) {
-    lastInteract = now;
+    lastInteract = millis();
   }
-  uint32_t idle = now - lastInteract;
-  dimStage = (idle > 300000) ? 2 : (idle > 90000) ? 1 : 0;
+  dimStage = displayDimStage(lastInteract);
   uint8_t target = pet.sleeping ? 25 : (usbPresent() ? 180 : 145);
   if (dimStage == 1) target = pet.sleeping ? 10 : 60;
   else if (dimStage == 2) target = 8;

@@ -233,7 +233,7 @@ build/pvp_ui_text.o: ../pvp_ui_text.cpp ../pvp_ui_text.h ../pvp_ui_theme.h ../sp
 
 test: pvp-ui-text-test
 
-build/power_status_tests: power_status_tests.cpp ../power_status.h | build
+build/power_status_tests: power_status_tests.cpp ../power_status.h ../display_idle.h stubs/Arduino.h | build
 	$(CXX) $(CXXFLAGS) power_status_tests.cpp -o $@
 
 # --- PvP battle screen rules (T4.3 UI): round log text, clock, thresholds ---
