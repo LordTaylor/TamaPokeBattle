@@ -6,7 +6,7 @@
 
 // --- Wire format ---
 constexpr uint16_t PVP_MAGIC = 0x5450;
-constexpr uint8_t PVP_PROTO_VERSION = 2;  // 2: CHALLENGE/ACCEPT carry nick+level, HELLO has no busy flag
+constexpr uint8_t PVP_PROTO_VERSION = 4;  // 4: dex limit 395 (Gen 6 Kalos starters); 3: dex limit 389; 2: CHALLENGE/ACCEPT carry nick+level, HELLO has no busy flag
 constexpr uint8_t PVP_HEADER_SIZE = 13;     // magic2 proto1 type1 session4 seq2 len1 crc2
 constexpr uint8_t PVP_ESPNOW_MAX = 250;     // ESP-NOW payload limit
 constexpr uint8_t PVP_MAX_PACKET = 48;      // our largest packet (header + payload) fits here
@@ -28,7 +28,7 @@ constexpr uint8_t PVP_LEN_BYE = 0;
 
 // --- Value ranges (validated on both parse and serialize) ---
 constexpr uint16_t PVP_DEX_MIN = 1;
-constexpr uint16_t PVP_DEX_MAX = 386;       // DEX_COUNT in dex.h
+constexpr uint16_t PVP_DEX_MAX = 395;       // DEX_COUNT in dex.h
 constexpr uint8_t PVP_LEVEL_MIN = 1;
 constexpr uint8_t PVP_LEVEL_MAX = 100;
 constexpr uint16_t PVP_STAT_MIN = 1;        // atk/def/spe

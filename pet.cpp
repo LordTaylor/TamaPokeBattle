@@ -5,7 +5,7 @@
 
 namespace {
 constexpr uint32_t BACKUP_MAGIC = 0x314B4254UL; // TBK1
-constexpr uint16_t BACKUP_VERSION = 2;
+constexpr uint16_t BACKUP_VERSION = 3;  // 3: dex bitmaps sized for #395 (50 bytes); v1/v2 blobs carry 49-byte bitmaps
 struct __attribute__((packed)) PetBackup {
   uint32_t magic; uint16_t version, length; uint32_t checksum;
   uint8_t fullness, joy, energy, hygiene, poops, weight, geneAtk, geneDef, geneSpe, trAtk, trDef, trSpe;
@@ -21,6 +21,41 @@ struct __attribute__((packed)) PetBackup {
 };
 static_assert(sizeof(PetBackup) <= Pet::BACKUP_MAX_BYTES, "backup buffer too small");
 uint32_t backupChecksum(const uint8_t *data, size_t length) { uint32_t v=2166136261UL; for(size_t i=0;i<length;i++) v=(v^data[i])*16777619UL; return v; }
+
+// Up to #389 the three dex bitmaps were 49 bytes each. Older blobs (v2 full size, v1 without the
+// expedition tail / site) are widened with zero bytes to the current layout; the original
+// checksum is verified first and a fresh one is written for the widened copy.
+constexpr size_t LEGACY_DEX_BYTES = 49;
+static_assert(DEX_BITMAP_BYTES >= LEGACY_DEX_BYTES, "dex bitmaps only grow");
+constexpr size_t LEGACY_PAD = DEX_BITMAP_BYTES - LEGACY_DEX_BYTES;
+constexpr size_t LEGACY_PAD_TOTAL = 3 * LEGACY_PAD;
+bool isLegacyBackupLength(size_t length) {
+  if (LEGACY_PAD == 0) return false;
+  const size_t full = sizeof(PetBackup);
+  return length == full - LEGACY_PAD_TOTAL || length == full - LEGACY_PAD_TOTAL - 4 || length == full - LEGACY_PAD_TOTAL - 6;
+}
+bool widenLegacyBackup(const uint8_t *in, size_t length, uint8_t *out) {
+  const size_t full = sizeof(PetBackup);
+  uint16_t version, stored; uint32_t sum;
+  memcpy(&version, in + 4, 2); memcpy(&stored, in + 6, 2); memcpy(&sum, in + 8, 4);
+  uint8_t tmp[sizeof(PetBackup)] = {}; memcpy(tmp, in, length); memset(tmp + 8, 0, 4);
+  if (stored != length || sum != backupChecksum(tmp, length)) return false;
+  const bool v2 = (length == full - LEGACY_PAD_TOTAL);
+  if (v2 ? version != 2 : version != 1) return false;
+  // v1 blobs without expeditionSite (2 bytes before the dex arrays) are 6 bytes shorter than full.
+  const size_t first = offsetof(PetBackup, dexReg) - (length == full - LEGACY_PAD_TOTAL - 6 ? 2 : 0);
+  size_t src = 0, dst = 0;
+  for (size_t k = 1; k <= 3; k++) {
+    const size_t cut = first + k * LEGACY_DEX_BYTES;
+    memcpy(out + dst, in + src, cut - src); dst += cut - src; src = cut;
+    memset(out + dst, 0, LEGACY_PAD); dst += LEGACY_PAD;
+  }
+  memcpy(out + dst, in + src, length - src); dst += length - src;
+  const uint16_t newLength = (uint16_t)dst, newVersion = v2 ? BACKUP_VERSION : version;
+  memcpy(out + 4, &newVersion, 2); memcpy(out + 6, &newLength, 2); memset(out + 8, 0, 4);
+  const uint32_t fresh = backupChecksum(out, dst); memcpy(out + 8, &fresh, 4);
+  return true;
+}
 }
 
 static void loadDexBitmap(Preferences &prefs, const char *key, uint8_t *dst, size_t dstLen) {
@@ -270,13 +305,18 @@ size_t Pet::exportBackup(uint8_t *out, size_t capacity) const {
 }
 
 bool Pet::importBackup(const uint8_t *data, size_t length) {
+  uint8_t widened[sizeof(PetBackup)] = {};
+  if (data && isLegacyBackupLength(length)) {
+    if (!widenLegacyBackup(data, length, widened)) return false;
+    data = widened; length += LEGACY_PAD_TOTAL;
+  }
   constexpr size_t oldSize = sizeof(PetBackup) - 4;
   if (!data || (length != sizeof(PetBackup) && length != oldSize && length != oldSize - 2)) return false;
   uint8_t raw[sizeof(PetBackup)] = {}; memcpy(raw, data, length);
   uint32_t sum; memcpy(&sum, raw + 8, 4); memset(raw + 8, 0, 4);
   uint16_t version, storedLength; memcpy(&version, raw + 4, 2); memcpy(&storedLength, raw + 6, 2);
   if (storedLength != length || sum != backupChecksum(raw, length) ||
-      (version == 2 ? length != sizeof(PetBackup) : version != 1 || length == sizeof(PetBackup))) return false;
+      (version == BACKUP_VERSION ? length != sizeof(PetBackup) : version != 1 || length == sizeof(PetBackup))) return false;
   PetBackup b = {};
   if (length == oldSize - 2) {
     const size_t split = offsetof(PetBackup, expeditionSite);

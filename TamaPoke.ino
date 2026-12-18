@@ -86,7 +86,11 @@ bool galleryDirty = false;
 int galleryPage = 0;        // 10 paginas de 16
 int16_t galleryDetail = 0;  // dex en vista detalle, 0 = rejilla
 uint8_t galleryFilter = 0;  // 0 todos, 1 criados, 2 capturados
-uint8_t galleryRegion = 0;  // 0 all, 1 Kanto, 2 Johto, 3 Hoenn
+uint8_t galleryRegion = 0;  // 0 all, 1 Kanto, 2 Johto, 3 Hoenn, 4 Kalos (#387+)
+#define GALLERY_REGION_COUNT 5
+#define GALLERY_REGION_X 73
+#define GALLERY_REGION_STEP 64
+#define GALLERY_REGION_W 60
 
 bool screenOff = false;       // pulsacion corta del boton PWR
 bool cardOpen = false;        // ficha del bicho (deslizar vertical)
@@ -272,18 +276,23 @@ static const uint16_t STARS[][2] = { {120,140},{330,120},{370,210},{95,230},{280
 
 bool wasPressed = false;
 // eleccion de inicial (primera partida): primero region, despues 3 starters.
-static const int16_t STARTER_DEX[3][3] = {
+#define STARTER_REGION_COUNT 4
+static const int16_t STARTER_DEX[STARTER_REGION_COUNT][3] = {
   { 1, 4, 7 },       // Kanto
   { 152, 155, 158 }, // Johto
   { 252, 255, 258 }, // Hoenn
+  { 390, 393, 387 }, // Kalos: Chespin, Fennekin, Froakie
 };
-static const StrId STARTER_REGION_LABELS[3] = {
-  S_RANK_KANTO, S_RANK_JOHTO, S_RANK_HOENN
+static const StrId STARTER_REGION_LABELS[STARTER_REGION_COUNT] = {
+  S_RANK_KANTO, S_RANK_JOHTO, S_RANK_HOENN, S_REGION_KALOS
 };
 uint8_t starterRegion = 0xFF;  // se elige en cada arranque si el starter sigue pendiente
 #define STARTER_ROW_Y 110
 #define STARTER_ROW_H 70
 #define STARTER_ROW_GAP 8
+// region screen has 4 rows: tighter so the last rounded corners stay inside the round display
+#define STARTER_REGION_ROW_Y 104
+#define STARTER_REGION_ROW_H 64
 // boton-CTA de evolucion (centrado, mitad de pantalla)
 #define EVO_BTN_W 256
 #define EVO_BTN_H 64
@@ -1224,9 +1233,9 @@ void onTap(int16_t x, int16_t y) {
   }
   if (pet.awaitingStarter()) {  // primera partida: region y despues inicial
     if (starterRegion == 0xFF) {
-      for (uint8_t i = 0; i < 3; i++) {
-        int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
-        if (x >= 70 && x <= 396 && y >= ry && y <= ry + STARTER_ROW_H) {
+      for (uint8_t i = 0; i < STARTER_REGION_COUNT; i++) {
+        int ry = STARTER_REGION_ROW_Y + i * (STARTER_REGION_ROW_H + STARTER_ROW_GAP);
+        if (x >= 70 && x <= 396 && y >= ry && y <= ry + STARTER_REGION_ROW_H) {
           starterRegion = i;
           starterDirty = true;
           lockTouchBrief();
@@ -1742,14 +1751,14 @@ void renderStarterRegionSelect() {
   gfx->setTextSize(2);
   gfx->setCursor(CX - strlen(t) * 6, 68);
   gfx->print(t);
-  for (uint8_t i = 0; i < 3; i++) {
-    int ry = STARTER_ROW_Y + i * (STARTER_ROW_H + STARTER_ROW_GAP);
-    gfx->fillRoundRect(70, ry, 326, STARTER_ROW_H, 14, lerp565(UI_BAR_OK, UI_WHITE, 6, 8));
-    gfx->drawRoundRect(70, ry, 326, STARTER_ROW_H, 14, UI_BAR_OK);
+  for (uint8_t i = 0; i < STARTER_REGION_COUNT; i++) {
+    int ry = STARTER_REGION_ROW_Y + i * (STARTER_REGION_ROW_H + STARTER_ROW_GAP);
+    gfx->fillRoundRect(70, ry, 326, STARTER_REGION_ROW_H, 14, lerp565(UI_BAR_OK, UI_WHITE, 6, 8));
+    gfx->drawRoundRect(70, ry, 326, STARTER_REGION_ROW_H, 14, UI_BAR_OK);
     gfx->setTextColor(UI_INK);
     gfx->setTextSize(3);
     const char *label = T(STARTER_REGION_LABELS[i]);
-    gfx->setCursor(CX - strlen(label) * 9, ry + 24);
+    gfx->setCursor(CX - strlen(label) * 9, ry + 20);
     gfx->print(label);
   }
   flushStampedFrame();
@@ -5170,7 +5179,8 @@ bool galleryDexVisible(int16_t dex) {
   if (dex < 1 || dex > DEX_COUNT) return false;
   if (galleryRegion == 1 && dex > 151) return false;
   if (galleryRegion == 2 && (dex < 152 || dex > 251)) return false;
-  if (galleryRegion == 3 && dex < 252) return false;
+  if (galleryRegion == 3 && (dex < 252 || dex > 386)) return false;
+  if (galleryRegion == 4 && dex < 387) return false;
   if (galleryFilter == 1) return pet.isRegistered(dex);
   if (galleryFilter == 2) return pet.isCaught(dex);
   if (galleryFilter == 3) return pet.isShinyRegistered(dex);
@@ -5285,16 +5295,20 @@ void renderGallery() {
   gfx->setCursor(CX - strlen(head) * 6, 54);
   gfx->print(head);
 
-  const char *regions[4] = { T(S_FILTER_ALL), "KANTO", "JOHTO", "HOENN" };
+  const char *regions[GALLERY_REGION_COUNT] = { T(S_FILTER_ALL), "KANTO", "JOHTO", "HOENN", T(S_REGION_KALOS) };
   const char *filters[4] = { T(S_FILTER_ALL), T(S_RAISED_MARK), T(S_CAUGHT_MARK), "SHINY" };
+  for (int i = 0; i < GALLERY_REGION_COUNT; i++) {
+    int rx = GALLERY_REGION_X + i * GALLERY_REGION_STEP;
+    uint16_t rfill = (galleryRegion == i) ? UI_INK : UI_WHITE;
+    uint16_t rtext = (galleryRegion == i) ? UI_BG_DAY : UI_INK;
+    gfx->fillRoundRect(rx, 68, GALLERY_REGION_W, 16, 5, rfill);
+    gfx->drawRoundRect(rx, 68, GALLERY_REGION_W, 16, 5, UI_INK);
+    gfx->setTextColor(rtext); gfx->setTextSize(1);
+    gfx->setCursor(rx + (GALLERY_REGION_W - (int)strlen(regions[i]) * 6) / 2, 73); gfx->print(regions[i]);
+  }
   for (int i = 0; i < 4; i++) {
     int fx = 73 + i * 80;
-    uint16_t fill = (galleryRegion == i) ? UI_INK : UI_WHITE;
-    uint16_t text = (galleryRegion == i) ? UI_BG_DAY : UI_INK;
-    gfx->fillRoundRect(fx, 68, 76, 16, 5, fill);
-    gfx->drawRoundRect(fx, 68, 76, 16, 5, UI_INK);
-    gfx->setTextColor(text); gfx->setTextSize(1);
-    gfx->setCursor(fx + (76 - (int)strlen(regions[i]) * 6) / 2, 73); gfx->print(regions[i]);
+    uint16_t fill, text;
     fill = (galleryFilter == i) ? UI_INK : UI_WHITE;
     text = (galleryFilter == i) ? UI_BG_DAY : UI_INK;
     gfx->fillRoundRect(fx, 88, 76, 16, 5, fill);
@@ -5377,12 +5391,22 @@ void galleryTap(int16_t x, int16_t y) {
     return;
   }
   if (y >= 68 && y < GAL_Y) {
-    int f = (x - 73) / 80;
-    if (f >= 0 && f < 4 && x >= 73 + f * 80 && x <= 149 + f * 80) {
-      if (y < 86) galleryRegion = (uint8_t)f;
-      else {
-      galleryFilter = (uint8_t)f;
+    bool hit = false;
+    if (y < 86) {
+      int f = (x - GALLERY_REGION_X) / GALLERY_REGION_STEP;
+      if (f >= 0 && f < GALLERY_REGION_COUNT && x >= GALLERY_REGION_X + f * GALLERY_REGION_STEP &&
+          x <= GALLERY_REGION_X + f * GALLERY_REGION_STEP + GALLERY_REGION_W) {
+        galleryRegion = (uint8_t)f;
+        hit = true;
       }
+    } else {
+      int f = (x - 73) / 80;
+      if (f >= 0 && f < 4 && x >= 73 + f * 80 && x <= 149 + f * 80) {
+        galleryFilter = (uint8_t)f;
+        hit = true;
+      }
+    }
+    if (hit) {
       galleryPage = 0;
       galleryDirty = true;
       sfxPlay(SFX_TAP);
