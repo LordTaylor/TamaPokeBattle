@@ -71,6 +71,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Vinculo 50+",
     "ENTRENADOR:",
     "CARG", "USB", "BAT",
+    "Guardar?", "En la pokebola!", "Equipo lleno", "EQUIPO", "CAMBIAR", "SOLTAR", "Cambiado!", "Ahora no", "En expedicion", "Esta durmiendo", "Es un huevo", "vacio",
   },
   // ---------------- EN ----------------
   {
@@ -135,6 +136,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Need bond 50+",
     "TRAINER:",
     "CHG", "USB", "BAT",
+    "Keep it?", "In the ball!", "Team full", "TEAM", "SWAP", "RELEASE", "Swapped!", "Not now", "On expedition", "Is sleeping", "Is an egg", "empty",
   },
   // ---------------- FR ----------------
   {
@@ -199,6 +201,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Lien 50 requis",
     "DRESSEUR:",
     "CHG", "USB", "BAT",
+    "Garder?", "Dans la ball!", "Equipe pleine", "EQUIPE", "ECHANGER", "LIBERER", "Echange!", "Pas maintenant", "En expedition", "Il dort", "Un oeuf", "vide",
   },
   // ---------------- DE ----------------
   {
@@ -263,6 +266,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Bindung 50 noetig",
     "TRAINER:",
     "LAD", "USB", "AKKU",
+    "Behalten?", "Im Ball!", "Team voll", "TEAM", "TAUSCH", "FREILASSEN", "Getauscht!", "Jetzt nicht", "Auf Expedition", "Schlaeft", "Ist ein Ei", "leer",
   },
   // ---------------- IT ----------------
   {
@@ -327,6 +331,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Legame 50+",
     "ALLENATORE:",
     "CAR", "USB", "BAT",
+    "Tenere?", "Nella ball!", "Squadra piena", "SQUADRA", "SCAMBIA", "LIBERA", "Scambiato!", "Non ora", "In spedizione", "Sta dormendo", "E un uovo", "vuoto",
   },
   // ---------------- PT ----------------
   {
@@ -391,6 +396,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Laco 50+",
     "TREINADOR:",
     "CARR", "USB", "BAT",
+    "Guardar?", "Na pokebola!", "Equipe cheia", "EQUIPE", "TROCAR", "SOLTAR", "Trocado!", "Agora nao", "Em expedicao", "Esta dormindo", "E um ovo", "vazio",
   },
   // ---------------- PL ----------------
   {
@@ -455,6 +461,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "Wymaga wiezi 50+",
     "TRENER:",
     "LAD", "USB", "BAT",
+    "Zatrzymac?", "W pokeboli!", "Druzyna pelna", "DRUZYNA", "WYMIEN", "ZWOLNIJ", "Wymieniono!", "Teraz nie", "Na wyprawie", "Spi", "To jajko", "pusty",
   },
 };
 
