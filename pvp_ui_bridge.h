@@ -33,7 +33,7 @@ void flushStampedFrame();          // watermark + gfx->flush(); the last call of
 void drawGameScene();  // habitat background (day/night)
 int sceneHour();
 void drawPmdAct(uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool sil, uint8_t maxS);
-void drawPmdActM(PmdMon &m, uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool sil, uint8_t maxS);
+void drawPmdActM(PmdMon &m, uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool sil, uint8_t maxS, bool hat);
 void drawThumb(const uint8_t *b, int x, int y, int s, bool sil);
 int drawTypeChips(int x, int y, const DexEntry &d, bool alignRight);  // returns the left x of the chips
 const char *battleTypeName(uint8_t type);

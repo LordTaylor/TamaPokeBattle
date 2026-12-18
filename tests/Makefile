@@ -6,12 +6,13 @@ BATTLE_TEST_OBJS = build/battle_tests.o build/battle.o build/battle_moves.o
 
 .PHONY: test web-test clean
 
-test: build/pet_tests build/battle_tests build/i18n_tests build/trainer_tests build/power_status_tests web-test
+test: build/pet_tests build/battle_tests build/i18n_tests build/trainer_tests build/power_status_tests build/accessory_tests web-test
 	./build/pet_tests
 	./build/battle_tests
 	./build/i18n_tests
 	./build/trainer_tests
 	./build/power_status_tests
+	./build/accessory_tests
 
 web-test:
 	node web_serial_tests.mjs
@@ -62,6 +63,9 @@ build/i18n.o: ../i18n.cpp ../i18n.h ../dex.h ../pet.h ../trainer.h | build
 
 clean:
 	rm -rf build
+
+build/accessory_tests: accessory_tests.cpp ../accessory.h | build
+	$(CXX) $(CXXFLAGS) accessory_tests.cpp -o $@
 
 TRAINER_TEST_OBJS = build/trainer_tests.o build/trainer.o
 

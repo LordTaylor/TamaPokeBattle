@@ -125,7 +125,7 @@ void pvpBattleDrawSprites(const PvpApp &app, uint32_t now) {
     drawSpriteStandIn(pet.speciesId, BATTLE_SPRITE_L_X);
   }
   if (wildPmd.loaded) {
-    drawPmdActM(wildPmd, PMD_IDLE, BATTLE_SPRITE_R_X, BATTLE_SPRITE_GROUND_Y, now, true, false, BATTLE_SPRITE_SCALE);
+    drawPmdActM(wildPmd, PMD_IDLE, BATTLE_SPRITE_R_X, BATTLE_SPRITE_GROUND_Y, now, true, false, BATTLE_SPRITE_SCALE, false);
   } else if (const uint8_t *th = thumbs.get(app.model().oppReady.dex)) {
     drawThumb(th, BATTLE_THUMB_R_X, BATTLE_THUMB_Y, BATTLE_SPRITE_SCALE, false);
   } else {
