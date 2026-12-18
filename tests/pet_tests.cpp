@@ -1034,7 +1034,7 @@ static void testGen2StarterFamiliesAndDexCompletion() {
   for (int16_t dex = 1; dex <= DEX_COUNT; dex++) pet.registerCaught(dex);
   EXPECT_EQ(pet.knownDexCount(), DEX_COUNT);
   EXPECT_EQ(pet.collectionRank(), 10);
-  EXPECT_EQ(pet.nextDexGoal(), DEX_COUNT);
+  EXPECT_EQ(pet.nextDexGoal(), 386);  // last collection goal stays at the Gen 3 dex; Gen 6 entries are extras
   EXPECT_EQ(pet.unlockedCollectionFrameCount(), 11);
   EXPECT_TRUE(pet.setCollectionFrame(10));
 }
@@ -1046,6 +1046,27 @@ static void testGen3DataAndEvolutionBranches() {
   EXPECT_EQ(DEX_TBL[299].evolvesTo, 0);  // Nosepass -> Probopass is Gen 4
   EXPECT_EQ(DEX_TBL[386].bAtk, 150);
   EXPECT_EQ(DEX_TBL[386].type1, TYPE_PSYCHIC);
+  // Gen 6 Froakie line (local ids 387-389, sprites from PMD 656-658)
+  EXPECT_EQ(DEX_COUNT, 395);
+  EXPECT_EQ(DEX_TBL[387].evolvesTo, 388);
+  EXPECT_EQ(DEX_TBL[387].evolveLevel, 16);
+  EXPECT_EQ(DEX_TBL[388].evolvesTo, 389);
+  EXPECT_EQ(DEX_TBL[388].evolveLevel, 36);
+  EXPECT_EQ(DEX_TBL[389].evolvesTo, 0);
+  EXPECT_EQ(DEX_TBL[389].bSpe, 122);
+  EXPECT_EQ(DEX_TBL[389].type1, TYPE_WATER);
+  EXPECT_EQ(DEX_TBL[389].type2, TYPE_DARK);
+  // Kalos starters: Chespin 390-392, Fennekin 393-395
+  EXPECT_EQ(DEX_TBL[390].evolvesTo, 391);
+  EXPECT_EQ(DEX_TBL[391].evolvesTo, 392);
+  EXPECT_EQ(DEX_TBL[392].evolvesTo, 0);
+  EXPECT_EQ(DEX_TBL[392].bDef, 122);
+  EXPECT_EQ(DEX_TBL[392].type2, TYPE_FIGHTING);
+  EXPECT_EQ(DEX_TBL[393].evolvesTo, 394);
+  EXPECT_EQ(DEX_TBL[394].evolvesTo, 395);
+  EXPECT_EQ(DEX_TBL[395].evolvesTo, 0);
+  EXPECT_EQ(DEX_TBL[395].bSpe, 104);
+  EXPECT_EQ(DEX_TBL[395].type2, TYPE_PSYCHIC);
 
   Pet wurmple = hatchedPet(265);
   wurmple.ageMinutes = 7 * MINUTES_PER_LEVEL;
@@ -1147,6 +1168,79 @@ static void testSaveBackupRoundTripAndValidation() {
   EXPECT_TRUE(!restored.importBackup(blob, size));
 }
 
+// Backups written while the dex held #1-389 carry 49-byte bitmaps (v2 full size, v1 shorter).
+// They must still restore after the bitmaps grew to 50 bytes.
+static void refreshBackupHeader(std::vector<uint8_t> &blob, uint16_t version) {
+  blob[4] = (uint8_t)(version & 255); blob[5] = (uint8_t)(version >> 8);
+  blob[6] = (uint8_t)(blob.size() & 255); blob[7] = (uint8_t)(blob.size() >> 8);
+  memset(blob.data() + 8, 0, 4);
+  uint32_t hash = 2166136261UL;
+  for (uint8_t b : blob) hash = (hash ^ b) * 16777619UL;
+  memcpy(blob.data() + 8, &hash, 4);
+}
+
+static void testBackupsWithOldDexBitmaps() {
+  Pet src = hatchedPet(252);
+  src.registerCaught(384, true);
+  src.registerCaught(389, true);  // last byte of the old 49-byte bitmap (dex 385-392)
+  src.registerCaught(10, false);
+  src.rename("OLD49");
+  uint8_t cur[Pet::BACKUP_MAX_BYTES] = {};
+  const size_t n = src.exportBackup(cur, sizeof(cur));
+  const size_t tail = 12 + 1 + 2 + 1;  // nick + expedition minutes/steps/bonus follow dexCaught
+  const size_t first = n - tail - 3 * DEX_BITMAP_BYTES;
+  std::vector<uint8_t> v2;
+  for (size_t i = 0; i < n; i++) {
+    bool lastByteOfBitmap = false;
+    for (size_t k = 1; k <= 3; k++) lastByteOfBitmap |= (i == first + k * DEX_BITMAP_BYTES - 1);
+    if (!lastByteOfBitmap) v2.push_back(cur[i]);  // old bitmaps were one byte shorter
+  }
+  EXPECT_EQ(v2.size(), n - 3);
+  refreshBackupHeader(v2, 2);
+  Pet restored;
+  EXPECT_TRUE(restored.importBackup(v2.data(), v2.size()));
+  EXPECT_EQ(restored.speciesId, 252);
+  EXPECT_TRUE(restored.isCaught(384));
+  EXPECT_TRUE(restored.isShinyRegistered(384));
+  EXPECT_TRUE(restored.isCaught(10));
+  EXPECT_TRUE(restored.isCaught(389));
+  EXPECT_TRUE(restored.isShinyRegistered(389));
+  EXPECT_TRUE(!restored.isCaught(395));
+  EXPECT_TRUE(restored.nick[0] == 'O' && restored.nick[4] == '9');
+
+  std::vector<uint8_t> tampered = v2; tampered.back() ^= 1;
+  EXPECT_TRUE(!restored.importBackup(tampered.data(), tampered.size()));
+  std::vector<uint8_t> wrongVersion = v2; refreshBackupHeader(wrongVersion, 1);
+  EXPECT_TRUE(!restored.importBackup(wrongVersion.data(), wrongVersion.size()));
+
+  // v1: no expedition tail (4 bytes) ...
+  std::vector<uint8_t> v1(v2.begin(), v2.end() - 4);
+  refreshBackupHeader(v1, 1);
+  Pet fromV1;
+  EXPECT_TRUE(fromV1.importBackup(v1.data(), v1.size()));
+  EXPECT_EQ(fromV1.speciesId, 252);
+  EXPECT_TRUE(fromV1.isCaught(384));
+  EXPECT_TRUE(fromV1.isCaught(389));
+  EXPECT_TRUE(fromV1.isRegistered(252));
+  EXPECT_TRUE(fromV1.nick[0] == 'O' && fromV1.nick[4] == '9');
+  // ... and without expeditionSite (2 bytes before the dex bitmaps)
+  std::vector<uint8_t> v1b = v1; v1b.erase(v1b.begin() + 35, v1b.begin() + 37);
+  refreshBackupHeader(v1b, 1);
+  Pet fromV1b;
+  EXPECT_TRUE(fromV1b.importBackup(v1b.data(), v1b.size()));
+  EXPECT_EQ(fromV1b.speciesId, 252);
+  EXPECT_TRUE(fromV1b.isShinyRegistered(384));
+  EXPECT_TRUE(fromV1b.isCaught(389));
+  EXPECT_TRUE(fromV1b.isRegistered(252));
+  EXPECT_TRUE(fromV1b.nick[0] == 'O' && fromV1b.nick[4] == '9');
+
+  // A current v3 export round-trips, and a v2 label on a current-size blob is rejected.
+  Pet again;
+  EXPECT_TRUE(again.importBackup(cur, n));
+  std::vector<uint8_t> v2Label(cur, cur + n); refreshBackupHeader(v2Label, 2);
+  EXPECT_TRUE(!again.importBackup(v2Label.data(), v2Label.size()));
+}
+
 static void testExpeditionWalkingBonus() {
   const uint8_t durations[] = {15, 30, 60};
   const uint16_t goals[] = {250, 500, 1000};
@@ -1200,8 +1294,8 @@ static void testExpeditionWalkingBonus() {
   late.applyWalk(500,1900);EXPECT_EQ(late.expeditionSteps,0);
   late.applyWalk(250,1899);late.itemCounts[EXP_ITEM_ENERGY]=EXP_ITEM_MAX;late.energy=95;
   EXPECT_TRUE(late.claimExpedition(1900)!=EXP_ITEM_NONE);EXPECT_EQ(late.energy,100);
-  // A newer/unknown backup version is rejected even with a correct checksum.
-  n=p.exportBackup(bytes,sizeof(bytes)); bytes[4]=3; bytes[5]=0;
+  // A newer/unknown backup version (4+) is rejected even with a correct checksum.
+  n=p.exportBackup(bytes,sizeof(bytes)); bytes[4]=4; bytes[5]=0;
   memset(bytes+8,0,4); hash=2166136261UL;
   for(size_t i=0;i<n;++i) hash=(hash^bytes[i])*16777619UL;
   memcpy(bytes+8,&hash,4);
@@ -1521,6 +1615,7 @@ int main() {
   testGen2EvolutionBranches();
   testGen2StarterFamiliesAndDexCompletion();
   testGen3DataAndEvolutionBranches();
+  testBackupsWithOldDexBitmaps();
   testThumbBlobValidation();
   testSaveBackupRoundTripAndValidation();
 

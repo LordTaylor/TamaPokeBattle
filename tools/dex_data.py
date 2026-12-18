@@ -293,6 +293,15 @@ BATTLE_TYPES = {
     384: ('dragon', 'flying'),
     385: ('steel', 'psychic'),
     386: ('psychic', None),
+    387: ('water', None),
+    388: ('water', None),
+    389: ('water', 'dark'),
+    390: ('grass', None),
+    391: ('grass', None),
+    392: ('grass', 'fighting'),
+    393: ('fire', None),
+    394: ('fire', None),
+    395: ('fire', 'psychic'),
 }
 
 # Nombres localizados para la UI en el orden de Lang: ES, EN, FR, DE, IT, PT.
@@ -685,6 +694,15 @@ LOCALIZED_NAMES = {
     384: ('RAYQUAZA', 'RAYQUAZA', 'RAYQUAZA', 'RAYQUAZA', 'RAYQUAZA', 'RAYQUAZA'),
     385: ('JIRACHI', 'JIRACHI', 'JIRACHI', 'JIRACHI', 'JIRACHI', 'JIRACHI'),
     386: ('DEOXYS', 'DEOXYS', 'DEOXYS', 'DEOXYS', 'DEOXYS', 'DEOXYS'),
+    387: ('FROAKIE', 'FROAKIE', 'GRENOUSSE', 'FROXY', 'FROAKIE', 'FROAKIE'),
+    388: ('FROGADIER', 'FROGADIER', 'CROAPORAL', 'AMPHIZEL', 'FROGADIER', 'FROGADIER'),
+    389: ('GRENINJA', 'GRENINJA', 'AMPHINOBI', 'QUAJUTSU', 'GRENINJA', 'GRENINJA'),
+    390: ('CHESPIN', 'CHESPIN', 'MARISSON', 'IGAMARO', 'CHESPIN', 'CHESPIN'),
+    391: ('QUILLADIN', 'QUILLADIN', 'BOGUERISSE', 'IGASTARNISH', 'QUILLADIN', 'QUILLADIN'),
+    392: ('CHESNAUGHT', 'CHESNAUGHT', 'BLINDEPIQUE', 'BRIGARON', 'CHESNAUGHT', 'CHESNAUGHT'),
+    393: ('FENNEKIN', 'FENNEKIN', 'FEUNNEC', 'FYNX', 'FENNEKIN', 'FENNEKIN'),
+    394: ('BRAIXEN', 'BRAIXEN', 'ROUSSIL', 'RUTENA', 'BRAIXEN', 'BRAIXEN'),
+    395: ('DELPHOX', 'DELPHOX', 'GOUPELIN', 'FENNEXIS', 'DELPHOX', 'DELPHOX'),
 }
 
 # num, slug, display, tipo, evolucionaA, nivel
@@ -1075,6 +1093,16 @@ DEX = [
     (384, 'rayquaza', 'RAYQUAZA', 'dragon', 0, 0),
     (385, 'jirachi', 'JIRACHI', 'acero', 0, 0),
     (386, 'deoxys', 'DEOXYS', 'psiquico', 0, 0),
+    # Gen 6 (ids locales 387-389; sprites PMD 656-658, ver tools/pack_pmd.py)
+    (387, 'froakie', 'FROAKIE', 'agua', 388, 16),
+    (388, 'frogadier', 'FROGADIER', 'agua', 389, 36),
+    (389, 'greninja', 'GRENINJA', 'agua', 0, 0),
+    (390, 'chespin', 'CHESPIN', 'planta', 391, 16),
+    (391, 'quilladin', 'QUILLADIN', 'planta', 392, 36),
+    (392, 'chesnaught', 'CHESNAUGHT', 'planta', 0, 0),
+    (393, 'fennekin', 'FENNEKIN', 'fuego', 394, 16),
+    (394, 'braixen', 'BRAIXEN', 'fuego', 395, 36),
+    (395, 'delphox', 'DELPHOX', 'fuego', 0, 0),
 ]
 
 # el primer huevo de la partida siempre es un inicial clasico
@@ -1086,7 +1114,7 @@ RARE = {58, 77, 83, 88, 95, 106, 107, 108, 111, 113, 114, 115, 122, 123,
         175, 193, 198, 200, 201, 206, 213, 214, 215, 222, 225, 226, 227,
         234, 235, 236, 238, 239, 240, 241, 246,
         302, 303, 324, 327, 335, 336, 337, 338, 345, 347, 349, 352, 357, 359,
-        361, 369, 370, 371, 374}
+        361, 369, 370, 371, 374, 387, 390, 393}
 LEGENDARY = {144, 145, 146, 150, 151, 243, 244, 245, 249, 250, 251,
              377, 378, 379, 380, 381, 382, 383, 384, 385, 386}
 

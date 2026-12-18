@@ -38,6 +38,12 @@ SLOW = 1.4          # el ritmo original de PMD se siente rapido en el tamagotchi
 MIN_MS = 70
 ALPHA_T = 128
 
+# ids locales del firmware (dex.h) que no coinciden con el numero PMD:
+# Gen 6 / Kalos se anade a continuacion de Hoenn (387-389 Froakie 656-658,
+# 390-392 Chespin 650-652, 393-395 Fennekin 653-655).
+PMD_ID = {387: 656, 388: 657, 389: 658,
+          390: 650, 391: 651, 392: 652, 393: 653, 394: 654, 395: 655}
+
 # (id, nombre de accion, fila del sheet) — fila None = 0 si solo hay una
 # direcciones del sheet: 0 abajo, 2 DERECHA, 6 IZQUIERDA (verificado en placa)
 ACTIONS = [
@@ -103,10 +109,13 @@ def load_animdata(folder):
     return anims
 
 
-def pack(dexnum, shiny=False):
-    sub = '/0000/0001' if shiny else ''
-    folder = os.path.join(CACHE, f'{dexnum:04d}{"s" if shiny else ""}')
-    base = f'{BASE}/{dexnum:04d}{sub}'
+def pack(dexnum, shiny=False, form=0, out_dir=None, out_name=None):
+    # form: numero de forma PMD (0 = base). Forma n: sprite/DDDD/FFFF[/0001].
+    sub = f'/{form:04d}/0001' if shiny else (f'/{form:04d}' if form else '')
+    pmd = PMD_ID.get(dexnum, dexnum)
+    tag = f'{pmd:04d}{"f%04d" % form if form else ""}{"s" if shiny else ""}'
+    folder = os.path.join(CACHE, tag)
+    base = f'{BASE}/{pmd:04d}{sub}'
     if not fetch(f'{base}/AnimData.xml', os.path.join(folder, 'AnimData.xml')):
         raise RuntimeError('sin AnimData.xml')
     anims = load_animdata(folder)
@@ -147,8 +156,10 @@ def pack(dexnum, shiny=False):
     if not any(p[0] == 0 for p in packed):
         raise RuntimeError('sin Idle')
 
-    os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, f'p{"s" if shiny else ""}{dexnum:03d}.bin')
+    out_dir = out_dir or OUT
+    os.makedirs(out_dir, exist_ok=True)
+    out_name = out_name or f'p{"s" if shiny else ""}{dexnum:03d}.bin'
+    path = os.path.join(out_dir, out_name)
     with open(path, 'wb') as f:
         f.write(b'TPK2')
         f.write(struct.pack('<BH', len(packed), len(pal)))
@@ -159,7 +170,7 @@ def pack(dexnum, shiny=False):
             f.write(struct.pack(f'<{nf}H', *ms))
             f.write(data)
     kb = os.path.getsize(path) / 1024
-    print(f"  -> p{'s' if shiny else ''}{dexnum:03d}.bin: {len(packed)} acciones, "
+    print(f"  -> {out_name}: {len(packed)} acciones, "
           f"{len(pal)} colores, {kb:.0f} KB")
 
 

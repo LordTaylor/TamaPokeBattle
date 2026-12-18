@@ -83,6 +83,7 @@ enum StrId : uint16_t {
   S_RANK_TRAINER, S_RANK_SCOUT, S_RANK_COLLECTOR, S_RANK_RESEARCHER, S_RANK_MASTER,
   S_RANK_KANTO, S_RANK_JOHTO, S_RANK_JOHTO_MASTER, S_RANK_COMPLETE,
   S_RANK_HOENN, S_RANK_COMPLETE_ALL,
+  S_REGION_KALOS,  // region label (starter choice, gallery); not a collection rank
   S_MEMO_WATCH, S_MEMO_TURN_FMT, S_MEMO_WRONG,
   // kurze UI-Texte, die vorher als englische Literale im Sketch standen
   S_PLAY, S_LEVEL_SHORT_FMT, S_ROUND_SHORT_FMT, S_RAISED_CAUGHT_FMT,
