@@ -220,3 +220,19 @@ Znane ograniczenia, świadomie zostawione:
   nieaktualne `orig`/`uid` po ponownym upgrade. Bez utraty danych.
 - Przy podpinaniu w `TamaPoke.ino` wołać `team.begin()` zaraz po `pet.begin()` (przed `syncClock` i innymi `save()`).
 - Wyniki `put*` w `Pet::save()` nadal nie są sprawdzane (poza dziennikiem i slotami drużyny).
+
+## Po review integracji w grze (etap 1)
+
+Poprawione: dialog decyzji/potwierdzenie otwarte dla starego stworka nie może zadziałać na nowym (po wymianie
+zerujemy `choiceKind`, `confirmUntil`, `feedMenuUntil`, `petEventUntil`, `wildPromptUntil`; `busy` liczy te stany
+oraz `pvpAppRadioOn()`, `kbOpen`, `battleOpen`; swipe w górę i HUD wyprawy/kroków nie otwierają karty przy
+otwartym dialogu), komunikat o drużynie nie nachodzi na linię obrażeń, nagroda nie nachodzi na wynik łapania,
+brak informacji przy nieudanym zapisie slotu, jedno źródło wzoru na poziom (`levelForAgeMinutes`), nick w pytaniu
+o zwolnienie, komunikat przy nieudanym zwolnieniu.
+
+Nadal otwarte:
+- `Pet::startFarewell()` nie sprawdza `canFarewellNow()` (istniejące zachowanie): dialog pożegnania może zostać
+  potwierdzony, gdy stan już się zmienił. Poza zakresem tego PR.
+- brak porównania przed/po (`ui-before-after`) i testu ekranu na płytce poza uruchomieniem;
+- `AI_HANDOFF.md`, `progress.md`, `README.md`, `web/README.md` nieaktualizowane (krok 6);
+- `CARD_COUNT` wynosi teraz 11; Pokebox (etap 2) podbije go do 12.

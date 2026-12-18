@@ -118,6 +118,12 @@ struct BattleReward {
 // Nick jest poprawny, gdy zawiera co najmniej jedna litere A-Z (nie same '.' i '-').
 bool trainerNameHasLetter(const char *name);
 
+// jedno zrodlo wzoru na poziom: aktywny stworek i sloty druzyny
+inline uint8_t levelForAgeMinutes(uint32_t ageMinutes) {
+  uint32_t raw = 1UL + ageMinutes / MINUTES_PER_LEVEL;
+  return raw > 100UL ? 100 : (uint8_t)raw;
+}
+
 class Pet {
 public:
   // Estadisticas 0..100
@@ -305,10 +311,7 @@ public:
   void chooseStarter(int16_t dex) { eggTarget = dex; starterPick = false; save(); }
   void factoryReset() { prefs.clear(); }  // borra la NVS (test: comando serie WIPE)
   void dbgRunawayReady() { fullness = joy = energy = hygiene = 0; neglectTicks = RUNAWAY_TICKS; }  // test
-  uint8_t level() const {
-    uint32_t raw = 1UL + ageMinutes / MINUTES_PER_LEVEL;
-    return raw > 100UL ? 100 : (uint8_t)raw;
-  }
+  uint8_t level() const { return levelForAgeMinutes(ageMinutes); }
   bool isRegistered(int16_t dex) const {
     return dex >= 1 && dex <= DEX_COUNT && (dexReg[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
   }
