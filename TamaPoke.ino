@@ -54,7 +54,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.37.0-world"
+#define FW_VERSION "1.37.1-world"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -736,6 +736,21 @@ void handleSerial() {
   line.trim();
   if (line.length() == 0) return;
 #ifdef TAMAPOKE_SCREEN_CAPTURE
+  if(line=="TRADECHECK") {
+    // Preflight only. No tick, packets, confirmation or writes.
+    bool ok=false;
+    if(!exchangeGame.active() && !exchangeGame.pending() && !pvpAppActive() &&
+       !pvpAppRadioOn() && !battleOpen && !catchRing.active && !wildPromptUntil) {
+      for(int i=0;i<TEAM_SIZE;++i) if(petTeam.occupied(i)) {
+        ok=exchangeGame.begin(i,esp_random(),millis());
+        if(ok) exchangeGame.close();
+        break;
+      }
+    }
+    Serial.printf("ready=%d sleeping=%d pending=%d\n",ok,pet.sleeping,exchangeGame.pending());
+    Serial.println("DONE");
+    return;
+  }
   if(line=="TRADETEST A" || line=="TRADETEST B") {
     bool idle=!battleOpen && !pvpAppActive() && !pvpAppRadioOn() && !catchRing.active &&
         !exchangeGame.active() && !exchangeGame.pending() && (cardOpen || !strcmp(screenName(),"main"));
@@ -4803,7 +4818,8 @@ bool teamCardTap(int16_t x, int16_t y) {
   if(resume || (!teamConfirmRelease && petTeam.occupied(teamSel) && tradeMember.hit(x,y))) {
     if(!resume || resumeTrade.hit(x,y)) {
       if(pvpAppActive() || pvpAppRadioOn() || battleOpen || wildPromptUntil ||
-         !exchangeGame.begin(teamSel,esp_random(),millis())) teamMsg=S_SWAP_NO;
+         !exchangeGame.begin(teamSel,esp_random(),millis()))
+        teamMsg=swapBlockText(petTeam.swapBlock(teamSel,false));
       cardDirty=true;
       lockTouchBrief(350);
     }

@@ -508,6 +508,10 @@ static void tradeTests() {
     EXPECT_TRUE(tb.put(2,s));
     Wire x,y; x.other=&y; y.other=&x;
     Trade left(ta,x),right(tb,y);
+    b.sleeping=true;
+    EXPECT_EQ(tb.swapBlock(2,false),SWAP_SLEEPING);
+    EXPECT_TRUE(!tb.swapWith(2));
+    EXPECT_TRUE(!right.begin(0,456,0));
     EXPECT_TRUE(!left.begin(0,123,0));
     EXPECT_TRUE(left.begin(1,123,0));
     EXPECT_TRUE(right.begin(2,456,0));
@@ -570,6 +574,7 @@ static void tradeTests() {
     }
     EXPECT_EQ(left.state(),Trade::Success);
     EXPECT_EQ(right.state(),Trade::Success);
+    EXPECT_TRUE(b.sleeping);
     EXPECT_EQ(ta.slot(1).uid,s.uid);
     EXPECT_EQ(tb.slot(2).uid,UID_P);
     EXPECT_TRUE(a.isCaught(DEX_COUNT));

@@ -44,7 +44,11 @@ bool Trade::begin(uint8_t index,uint32_t nonce,uint32_t now,int16_t sample) {
        !valid(j.mine) || !valid(j.other) || j.vote<Vote || j.vote>Done) return false;
     phase=j.vote;
   } else {
-    if(!trial && team.swapBlock(index,false)!=SWAP_OK) return false;
+    if(!trial) {
+      // Only a reserve changes hands. The active companion can keep sleeping.
+      auto block=team.swapBlock(index,false);
+      if(block!=SWAP_OK && block!=SWAP_SLEEPING) return false;
+    }
     j.index=index;
     j.local=nonce;
     j.mine=trial?makeFreshSlot(sample,false,true,nonce,5,6,7):team.slot(index);
