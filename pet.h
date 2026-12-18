@@ -201,7 +201,6 @@ public:
   PetSlot snapshot() const;               // tylko dla !isEgg()
   bool restore(const PetSlot &slot);      // false = slot pusty/niepoprawny, nic nie zmieniono
   SwapBlock swapBlock() const;            // stan samego stworka; modale i PvP sprawdza wywolujacy
-  Preferences &storage() { return prefs; }
   static uint32_t makeUid();
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
@@ -380,6 +379,7 @@ public:
   bool importBackup(const uint8_t *data, size_t length);
 
 private:
+  friend class PetTeam;         // druzyna pokeboli zapisuje swoje klucze w tym samym NVS
   friend struct PetTestAccess;  // tylko tests/pet_tests.cpp
   Preferences prefs;
   uint32_t lastTick = 0;

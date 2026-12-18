@@ -77,6 +77,8 @@ void Pet::newEgg() {
   weight = 0;
   speciesId = -1;
   prevSpeciesId = -1;
+  uid = 0;
+  caughtOrigin = false;
   eggTarget = pickEggSpecies();  // especie oculta segun rareza y pokedex
   starterPick = (registeredCount() == 0);  // primera partida: el jugador elige inicial
   // sorteo shiny: 1/48 base, mejor con despedida y con racha/vinculo altos
@@ -1772,10 +1774,10 @@ void Pet::loadTrainerStats() {
 }
 
 void Pet::load() {
-  fullness = prefs.getUChar("full", 80);
-  joy = prefs.getUChar("joy", 80);
-  energy = prefs.getUChar("ene", 80);
-  hygiene = prefs.getUChar("hyg", 100);
+  fullness = prefs.getUChar("full", PET_FRESH_FULLNESS);
+  joy = prefs.getUChar("joy", PET_FRESH_JOY);
+  energy = prefs.getUChar("ene", PET_FRESH_ENERGY);
+  hygiene = prefs.getUChar("hyg", PET_FRESH_HYGIENE);
   poops = prefs.getUChar("poop", 0);
   weight = prefs.getUChar("wgt", 0);
   geneAtk = prefs.getUChar("gatk", 0);
@@ -1896,7 +1898,9 @@ void Pet::load() {
     uid = makeUid();
     prefs.putUInt("uid", uid);
   }
-  if (speciesId >= 1 && !caughtOrigin) registerSpecies(speciesId);
+  // przy niedokonczonej wymianie druzyny (dziennik teamsw) pola aktywnego moga byc mieszanka A i P:
+  // dex zostaje nietkniety, bo oba stworki juz w nim sa; wymiane dokonczy PetTeam::begin()
+  if (speciesId >= 1 && !caughtOrigin && !prefs.isKey("teamsw")) registerSpecies(speciesId);
   ceremony = CER_NONE;
   ceremonyUntil = 0;
   if (!isEgg() && pendingCeremony >= CER_FAREWELL && pendingCeremony <= CER_RELEASE) {
@@ -1959,8 +1963,7 @@ bool Pet::restore(const PetSlot &s) {
   lastPetInteractMinute = 0;
   evoDeclinedLv = 0; evoDeclinedAge = 0; farDeclinedAge = 0;
   mistakeCooldown = 0; neglectTicks = 0; goodTicks = 0;
-  bondToday = 0; walkJoyBank = 0; walkBondBank = 0;
-  sleeping = false;
+  sleeping = false;  // bondToday i walk*Bank to dzienne limity GRACZA: wymiana ich nie zeruje
   evolveUntil = 0; eatUntil = 0; heartUntil = 0;
   newMedal = 0; medalUntil = 0;
   ceremony = CER_NONE; ceremonyUntil = 0;

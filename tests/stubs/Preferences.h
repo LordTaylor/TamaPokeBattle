@@ -13,6 +13,7 @@ struct PowerLoss {};
 class Preferences {
 public:
   int crashAfter = -1;
+  bool failWrites = false;  // putBytes zwraca 0 (np. pelne NVS)
 
   void begin(const char *, bool) {}
   void end() {}
@@ -22,8 +23,9 @@ public:
   }
 
   bool remove(const char *key) {
-    tick();
     std::string k(key);
+    if (!values.count(k) && !blobs.count(k)) return false;
+    tick();
     return values.erase(k) + blobs.erase(k) > 0;
   }
 
@@ -69,9 +71,12 @@ public:
     out[len - 1] = '\0';
   }
 
-  void putBytes(const char *key, const void *data, size_t len) { tick();
+  size_t putBytes(const char *key, const void *data, size_t len) {
+    tick();
+    if (failWrites) return 0;  // symulacja pelnego NVS: zapis sie nie udaje, dane bez zmian
     const auto *bytes = static_cast<const uint8_t *>(data);
     blobs[key] = std::vector<uint8_t>(bytes, bytes + len);
+    return len;
   }
 
   size_t getBytesLength(const char *key) const {

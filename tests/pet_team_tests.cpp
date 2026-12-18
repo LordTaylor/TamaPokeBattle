@@ -29,6 +29,8 @@ static int failures = 0;
 struct PetTestAccess {
   static Preferences &prefs(Pet &p) { return p.prefs; }
   static void save(Pet &p) { p.save(); }
+  static uint8_t bondToday(Pet &p) { return p.bondToday; }
+  static void setBondToday(Pet &p, uint8_t v) { p.bondToday = v; }
 };
 
 static const uint32_t UID_A = 0x1111AAAAu;
@@ -156,17 +158,36 @@ static void testSwapBlocks() {
   EXPECT_EQ(team.swapBlock(0, false), SWAP_OK);
 }
 
+static void clearDex(Pet &p, int16_t dex) {
+  p.dexReg[(dex - 1) >> 3] &= (uint8_t)~(1 << ((dex - 1) & 7));
+  p.dexShinyReg[(dex - 1) >> 3] &= (uint8_t)~(1 << ((dex - 1) & 7));
+}
+static void setDex(Pet &p, int16_t dex, bool shiny) {
+  p.dexReg[(dex - 1) >> 3] |= (uint8_t)(1 << ((dex - 1) & 7));
+  if (shiny) p.dexShinyReg[(dex - 1) >> 3] |= (uint8_t)(1 << ((dex - 1) & 7));
+}
+
 // Klucz: zanik zasilania po kazdym zapisie wymiany. Po restarcie dokladnie dwa stworki
-// (A i P), kazdy raz, jeden aktywny, drugi w slocie, a pola aktywnego pasuja do jego uid.
-static void testSwapSurvivesPowerLossAtEveryWrite() {
+// (A i P), kazdy raz, jeden aktywny, drugi w slocie, pola aktywnego pasuja do jego uid,
+// a dex nie dostaje wpisu "wyhodowany" dla stworka zlapanego (takze przy stanie posrednim).
+// activeCaught=false: A wyhodowany (gatunek 4 w dexie), P zlapany (gatunek 7 poza dexem).
+// activeCaught=true: A zlapany (4 poza dexem), P wyhodowany shiny (7 w dexie).
+static void runPowerLossLoop(bool activeCaught) {
   bool completed = false;
   int tested = 0;
   for (int n = 0; n < 1000 && !completed; n++) {
     Pet p;
     makeActive(p);
+    PetSlot pick = makeFreshSlot(7, true, !activeCaught, UID_P, 3, 4, 5);
+    if (activeCaught) {
+      p.caughtOrigin = true;
+      clearDex(p, 4);
+      setDex(p, 7, true);
+    }
+    PetTestAccess::save(p);
     PetTeam team(p);
     team.begin();
-    team.put(2, pickedSlot());
+    team.put(2, pick);
     PetTestAccess::prefs(p).crashAfter = n;
     bool crashed = false;
     try {
@@ -193,15 +214,120 @@ static void testSwapSurvivesPowerLossAtEveryWrite() {
     EXPECT_EQ(q.speciesId, activeIsA ? 4 : 7);
     EXPECT_EQ(q.bond, activeIsA ? 33 : 0);
     EXPECT_EQ(q.shiny, activeIsP);
-    EXPECT_EQ(q.caughtOrigin, activeIsP);
+    EXPECT_EQ(q.caughtOrigin, activeIsA ? activeCaught : !activeCaught);
     EXPECT_EQ(teamQ.slot(2).speciesId, activeIsA ? 7 : 4);
+    // dex: zlapany nigdy nie wpisany jako wyhodowany, wyhodowany zostaje wpisany
+    int16_t caughtDex = activeCaught ? 4 : 7;
+    int16_t bredDex = activeCaught ? 7 : 4;
+    EXPECT_TRUE(!q.isRegistered(caughtDex));
+    EXPECT_TRUE(!q.isShinyRegistered(caughtDex));
+    EXPECT_TRUE(q.isRegistered(bredDex));
     if (completed) {
       EXPECT_TRUE(activeIsP);  // bez zaniku wymiana sie konczy
     }
   }
   EXPECT_TRUE(completed);
-  std::cout << "wymiana: " << tested << " punktow zaniku zasilania sprawdzonych\n";
+  std::cout << "wymiana (" << (activeCaught ? "A zlapany" : "A wyhodowany") << "): " << tested
+            << " punktow zaniku zasilania sprawdzonych\n";
   EXPECT_TRUE(tested > 80);  // Pet::save() to prawie 90 zapisow: kazdy punkt pokryty
+}
+
+static void testSwapSurvivesPowerLossAtEveryWrite() {
+  runPowerLossLoop(false);
+  runPowerLossLoop(true);
+}
+
+static void testFullNvsLeavesEverythingUntouched() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(0, pickedSlot());
+  PetTestAccess::prefs(p).failWrites = true;  // putBytes zwraca 0
+  EXPECT_TRUE(!team.swapWith(0));
+  PetTestAccess::prefs(p).failWrites = false;
+  EXPECT_EQ(p.uid, UID_A);
+  EXPECT_EQ(p.speciesId, 4);
+  EXPECT_EQ(team.slot(0).uid, UID_P);
+  EXPECT_TRUE(!team.journalPending());
+  EXPECT_TRUE(team.swapWith(0));  // po zwolnieniu miejsca dziala
+  EXPECT_EQ(p.uid, UID_P);
+}
+
+static void testUnknownJournalStateResolvesWithoutLoss() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(0, pickedSlot());
+  PetTestAccess::prefs(p).crashAfter = 1;  // dziennik zapisany, nic wiecej
+  try { team.swapWith(0); } catch (const PowerLoss &) {}
+  Pet q;
+  reboot(q, PetTestAccess::prefs(p));
+  // aktywny zmienia sie na stworka spoza dziennika (np. import backupu z nowym uid)
+  q.uid = 0x7777CCCCu;
+  PetTestAccess::save(q);
+  Pet r;
+  reboot(r, PetTestAccess::prefs(q));
+  PetTeam teamR(r);
+  teamR.begin();
+  EXPECT_TRUE(!teamR.journalPending());
+  EXPECT_EQ(r.uid, 0x7777CCCCu);        // aktywny zostaje
+  EXPECT_TRUE(teamR.hasUid(UID_A));     // A i P w druzynie, nic nie zginelo
+  EXPECT_TRUE(teamR.hasUid(UID_P));
+  EXPECT_EQ(teamR.count(), 2);
+}
+
+static void testForeignJournalVersionIsKeptAndBlocks() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(0, pickedSlot());
+  uint8_t junk[5] = { 9, 9, 9, 9, 9 };
+  PetTestAccess::prefs(p).putBytes("teamsw", junk, sizeof(junk));
+  Pet q;
+  reboot(q, PetTestAccess::prefs(p));
+  PetTeam teamQ(q);
+  teamQ.begin();
+  EXPECT_TRUE(teamQ.journalPending());  // nie kasujemy czegos, czego nie rozumiemy
+  EXPECT_EQ(teamQ.swapBlock(0, false), SWAP_JOURNAL);
+  EXPECT_TRUE(!teamQ.swapWith(0));
+}
+
+static void testDuplicateUidIsRejected() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  PetSlot same = pickedSlot();
+  same.uid = UID_A;  // ten sam osobnik co aktywny
+  EXPECT_TRUE(!team.put(0, same));
+  EXPECT_TRUE(team.put(0, pickedSlot()));
+  EXPECT_TRUE(!team.put(1, pickedSlot()));  // ten sam uid juz w druzynie
+}
+
+static void testNewEggClearsIdentity() {
+  Pet p;
+  makeActive(p);
+  p.caughtOrigin = true;
+  p.newEgg();
+  EXPECT_TRUE(p.isEgg());
+  EXPECT_EQ(p.uid, 0u);
+  EXPECT_TRUE(!p.caughtOrigin);
+}
+
+static void testRestoreKeepsPlayerDailyLimits() {
+  Pet p;
+  makeActive(p);
+  PetTeam team(p);
+  team.begin();
+  team.put(0, pickedSlot());
+  PetTestAccess::setBondToday(p, 6);  // dzienny limit wiezi jest limitem gracza
+  uint8_t before = PetTestAccess::bondToday(p);
+  EXPECT_TRUE(before > 0);
+  EXPECT_TRUE(team.swapWith(0));
+  EXPECT_EQ(PetTestAccess::bondToday(p), before);  // wymiana nie zeruje limitu
 }
 
 static void testSwapAfterRecoveryStillWorks() {
@@ -293,7 +419,7 @@ static void testImportBackupGivesNewUid() {
   uint32_t before = p.uid;
   EXPECT_TRUE(p.importBackup(buf, n));
   EXPECT_TRUE(p.uid != 0);
-  (void)before;  // klon dozwolony z zalozenia; uid jest swiezy (w testach makeUid() daje 1)
+  EXPECT_TRUE(p.uid != before);  // klon dozwolony z zalozenia, ale z nowym uid
   EXPECT_TRUE(!p.caughtOrigin);
 }
 
@@ -305,6 +431,12 @@ int main() {
   testSwapBlocks();
   testSwapSurvivesPowerLossAtEveryWrite();
   testSwapAfterRecoveryStillWorks();
+  testFullNvsLeavesEverythingUntouched();
+  testUnknownJournalStateResolvesWithoutLoss();
+  testForeignJournalVersionIsKeptAndBlocks();
+  testDuplicateUidIsRejected();
+  testNewEggClearsIdentity();
+  testRestoreKeepsPlayerDailyLimits();
   testCaughtOriginIsNotRegisteredAsBred();
   testLegacySaveGetsUidLazily();
   testCorruptSlotIsIgnoredNotFatal();

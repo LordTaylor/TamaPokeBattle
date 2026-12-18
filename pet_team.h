@@ -29,8 +29,10 @@ private:
   Pet &pet;
   PetSlot slots[TEAM_SIZE] = {};
 
-  bool writeSlot(uint8_t i, const PetSlot &s);
+  Preferences &store() const { return pet.prefs; }
+  bool writeSlot(uint8_t i, const PetSlot &s);  // false = zapis do NVS sie nie udal
   void loadSlot(uint8_t i);
-  void finishSwap(uint8_t i, const PetSlot &active, const PetSlot &picked);
+  bool finishSwap(uint8_t i, const PetSlot &active, const PetSlot &picked);
   void recoverJournal();
+  void resolveUnknownState(uint8_t index, const PetSlot &active, const PetSlot &picked);
 };

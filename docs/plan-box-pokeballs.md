@@ -199,3 +199,24 @@ aktywny śpi (**decyzja UX do potwierdzenia: w nocy wymiana niemożliwa**). Wymi
 
 - Blokada wymiany podczas snu aktywnego (w nocy niemożliwa). Przyjęte domyślnie: **blokada zostaje**, bo to
   najbezpieczniejsze; zmiana to jedna linia w warunku blokady.
+
+## Po review kodu (etap 1, rdzeń)
+
+Poprawione: dex przy stanie pośrednim wymiany (`load()` nie rejestruje, gdy jest dziennik), sprawdzanie wyniku
+zapisu dziennika i slotów (pełne NVS nic nie zmienia), deterministyczne wyjście z „nieznanego stanu” dziennika
+(aktywny zostaje, A i P do wolnych slotów), odrzucanie kolizji `uid`, `newEgg()` zeruje `uid`/`caughtOrigin`,
+dzienne limity gracza (`bondToday`, `walk*Bank`) nie są zerowane przez `restore()`, `Pet::storage()` zastąpione
+`friend class PetTeam`, dziennik o nieznanej wersji/rozmiarze jest zostawiany (blokuje wymiany), nie kasowany.
+
+Znane ograniczenia, świadomie zostawione:
+- `restore()` zeruje odroczenia ewolucji i pożegnania (`evoDeclinedLv/Age`, `farDeclinedAge`): stworek, którego
+  gracz celowo trzymał bez ewolucji, dostaje pytanie ponownie po wymianie. Slot nie ma na to miejsca (40 B);
+  zmiana to `PET_SLOT_VERSION = 2`.
+- `restore()` zeruje `neglectTicks`, więc wymiana zaniedbanego stworka resetuje licznik ucieczki. Licznik nie jest
+  dziś zapisywany w NVS nawet dla aktywnego.
+- `importBackup` ustawia `caughtOrigin = false` (kopia nie ma tego pola): złapany stworek po imporcie i restarcie
+  wpisze się do dexu jako wyhodowany. Backup nie obejmuje drużyny.
+- Downgrade firmware'u: stary `save()` nie zna `uid`/`orig`, więc stworek wykluty na starym firmware dziedziczy
+  nieaktualne `orig`/`uid` po ponownym upgrade. Bez utraty danych.
+- Przy podpinaniu w `TamaPoke.ino` wołać `team.begin()` zaraz po `pet.begin()` (przed `syncClock` i innymi `save()`).
+- Wyniki `put*` w `Pet::save()` nadal nie są sprawdzane (poza dziennikiem i slotami drużyny).

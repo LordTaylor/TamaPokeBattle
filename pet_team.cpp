@@ -28,7 +28,7 @@ uint32_t journalCrc(const Journal &j) { return petSlotCrc(&j, offsetof(Journal, 
 
 void PetTeam::loadSlot(uint8_t i) {
   memset(&slots[i], 0, sizeof(PetSlot));
-  Preferences &prefs = pet.storage();
+  Preferences &prefs = store();
   if (!prefs.isKey(SLOT_KEYS[i])) return;
   StoredSlot stored;
   if (prefs.getBytesLength(SLOT_KEYS[i]) != sizeof(stored)) {
@@ -46,16 +46,16 @@ void PetTeam::loadSlot(uint8_t i) {
 
 bool PetTeam::writeSlot(uint8_t i, const PetSlot &s) {
   if (i >= TEAM_SIZE) return false;
-  Preferences &prefs = pet.storage();
+  Preferences &prefs = store();
   if (petSlotEmpty(s)) {
-    prefs.remove(SLOT_KEYS[i]);
+    if (prefs.isKey(SLOT_KEYS[i]) && !prefs.remove(SLOT_KEYS[i])) return false;
     memset(&slots[i], 0, sizeof(PetSlot));
     return true;
   }
   StoredSlot stored;
   stored.slot = s;
   stored.crc = petSlotCrc(&stored.slot, sizeof(stored.slot));
-  prefs.putBytes(SLOT_KEYS[i], &stored, sizeof(stored));
+  if (prefs.putBytes(SLOT_KEYS[i], &stored, sizeof(stored)) != sizeof(stored)) return false;
   slots[i] = s;
   return true;
 }
@@ -65,7 +65,7 @@ void PetTeam::begin() {
   recoverJournal();
 }
 
-bool PetTeam::journalPending() const { return pet.storage().isKey(JOURNAL_KEY); }
+bool PetTeam::journalPending() const { return store().isKey(JOURNAL_KEY); }
 
 uint8_t PetTeam::count() const {
   uint8_t n = 0;
@@ -95,11 +95,13 @@ SwapBlock PetTeam::swapBlock(uint8_t i, bool externalBusy) const {
 }
 
 // Kroki dziennika po jego zapisie: team{i} = A, aktywny = P (z Pet::save()), usuniecie dziennika.
-// Wszystkie sa idempotentne, wiec recoverJournal() moze je powtorzyc od poczatku.
-void PetTeam::finishSwap(uint8_t i, const PetSlot &active, const PetSlot &picked) {
-  writeSlot(i, active);
-  pet.restore(picked);  // konczy sie Pet::save(), ktory zapisuje uid jako ostatni
-  pet.storage().remove(JOURNAL_KEY);
+// Wszystkie sa idempotentne, wiec recoverJournal() moze je powtorzyc od poczatku. Blad zapisu
+// przerywa bez kasowania dziennika: oba stworki zostaja w nim bezpieczne do nastepnego startu.
+bool PetTeam::finishSwap(uint8_t i, const PetSlot &active, const PetSlot &picked) {
+  if (!writeSlot(i, active)) return false;
+  if (!pet.restore(picked)) return false;  // konczy sie Pet::save(), ktory zapisuje uid jako ostatni
+  store().remove(JOURNAL_KEY);
+  return true;
 }
 
 bool PetTeam::swapWith(uint8_t i, bool externalBusy) {
@@ -110,41 +112,63 @@ bool PetTeam::swapWith(uint8_t i, bool externalBusy) {
   j.index = i;
   j.active = pet.snapshot();
   j.picked = slots[i];
-  if (!slotValid(j.active) || !slotValid(j.picked)) return false;
+  if (!slotValid(j.active) || !slotValid(j.picked) || j.active.uid == j.picked.uid) return false;
   j.crc = journalCrc(j);
-  pet.storage().putBytes(JOURNAL_KEY, &j, sizeof(j));  // od tej chwili A i P sa bezpieczne
-  finishSwap(i, j.active, j.picked);
-  return true;
+  // bez zapisanego dziennika nie ruszamy niczego: nic sie nie zmienia, gdy NVS jest pelne
+  if (store().putBytes(JOURNAL_KEY, &j, sizeof(j)) != sizeof(j)) return false;
+  return finishSwap(i, j.active, j.picked);
+}
+
+// Nieznany stan (aktywny to ani A, ani P): dziennik przetrwal, a potem aktywny sie zmienil
+// (np. nowe jajko po nieudanym remove, albo import backupu). Aktywny zostaje, A i P trafiaja do
+// wolnych slotow (pomijamy tych, ktorzy juz tam sa), potem dziennik znika. Najgorszy wynik to klon.
+void PetTeam::resolveUnknownState(uint8_t index, const PetSlot &active, const PetSlot &picked) {
+  const PetSlot *both[2] = { &active, &picked };
+  for (const PetSlot *s : both) {
+    if (s->uid == pet.uid || hasUid(s->uid)) continue;
+    int8_t target = -1;
+    if (!occupied(index)) target = (int8_t)index;
+    else target = firstFree();
+    if (target < 0 || !writeSlot((uint8_t)target, *s)) {
+      Serial.printf("TEAM dziennik: brak miejsca na stworka, zostawiam dziennik\n");
+      return;  // dziennik trzyma stworka, wymiany zablokowane do zwolnienia slotu
+    }
+  }
+  store().remove(JOURNAL_KEY);
 }
 
 void PetTeam::recoverJournal() {
-  Preferences &prefs = pet.storage();
+  Preferences &prefs = store();
   if (!prefs.isKey(JOURNAL_KEY)) return;
   Journal j;
   if (prefs.getBytesLength(JOURNAL_KEY) != sizeof(j)) {
-    prefs.remove(JOURNAL_KEY);  // nie zdazyl sie zapisac w calosci: nic sie nie zmienilo
+    // inna wersja firmware (downgrade/upgrade): nie wiemy, co jest w srodku, wiec nie kasujemy
+    Serial.printf("TEAM dziennik wymiany: nieznany rozmiar, zostawiam\n");
     return;
   }
   prefs.getBytes(JOURNAL_KEY, &j, sizeof(j));
-  if (j.version != PET_SLOT_VERSION || j.index >= TEAM_SIZE || j.crc != journalCrc(j) ||
-      !slotValid(j.active) || !slotValid(j.picked)) {
+  if (j.version != PET_SLOT_VERSION) {
+    Serial.printf("TEAM dziennik wymiany: nieznana wersja, zostawiam\n");
+    return;
+  }
+  if (j.index >= TEAM_SIZE || j.crc != journalCrc(j) || !slotValid(j.active) || !slotValid(j.picked)) {
+    Serial.printf("TEAM dziennik wymiany: uszkodzony, usuwam\n");
     prefs.remove(JOURNAL_KEY);
     return;
   }
   if (pet.uid == j.picked.uid) {
     // krok 3 sie skonczyl (uid to ostatni zapis w Pet::save()); wystarczy domknac dziennik
-    writeSlot(j.index, j.active);
-    prefs.remove(JOURNAL_KEY);
+    if (writeSlot(j.index, j.active)) prefs.remove(JOURNAL_KEY);
   } else if (pet.uid == j.active.uid) {
     finishSwap(j.index, j.active, j.picked);
   } else {
-    // nieznany stan: nie ruszamy aktywnego, dziennik zostaje (trzyma obu stworkow) i blokuje wymiany
-    Serial.printf("TEAM dziennik wymiany: aktywny nie pasuje, zostawiam\n");
+    resolveUnknownState(j.index, j.active, j.picked);
   }
 }
 
 bool PetTeam::put(uint8_t i, const PetSlot &s) {
   if (i >= TEAM_SIZE || occupied(i) || !slotValid(s) || journalPending()) return false;
+  if (s.uid == pet.uid || hasUid(s.uid)) return false;  // ten sam osobnik juz jest w druzynie lub aktywny
   return writeSlot(i, s);
 }
 
