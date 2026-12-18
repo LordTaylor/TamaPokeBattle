@@ -479,7 +479,43 @@ static void testTurnBattleEndsAtRoundLimitByRemainingHp() {
   EXPECT_EQ(battle.round, 20);
 }
 
+static void testCatalogTurns() {
+  int dual = 0, moves = 0, turns = 0;
+  bool seen[TYPE_FAIRY + 1] = {};
+  bool used[TYPE_FAIRY + 1] = {};
+  for (int id = 1; id <= DEX_COUNT; ++id) {
+    const auto &entry = DEX_TBL[id];
+    EXPECT_TRUE(entry.type1 >= TYPE_NORMAL && entry.type1 <= TYPE_FAIRY);
+    EXPECT_TRUE(entry.type2 <= TYPE_FAIRY && entry.type2 != entry.type1);
+    if (entry.type1 > TYPE_FAIRY || entry.type2 > TYPE_FAIRY) continue;
+    seen[entry.type1] = seen[entry.type2] = true;
+    if (entry.type2) ++dual;
+    BattleStats mine = typed(entry.type1, entry.type2, entry.bAtk, entry.bSpe);
+    EXPECT_TRUE(battleTypeMove(mine, 0) != TYPE_NONE);
+    for (auto action : {BATTLE_ATTACK, BATTLE_ATTACK_TYPE_A, BATTLE_ATTACK_TYPE_B}) {
+      auto type = battleMoveType(mine, action);
+      if (!type) continue;
+      EXPECT_TRUE(type <= TYPE_FAIRY);
+      if (type > TYPE_FAIRY) continue;
+      used[type] = true;
+      if (action != BATTLE_ATTACK) ++moves;
+      for (int foe = 1; foe <= DEX_COUNT; ++foe) {
+        const auto &d = DEX_TBL[foe];
+        auto run = beginBattleRuntime(mine, typed(d.type1, d.type2));
+        auto turn = stepBattle(run, action, 50);
+        EXPECT_EQ(turn.playerMoveType, type);
+        EXPECT_EQ(turn.playerTypePct, battleTypeEffectPct(type, d.type1, d.type2));
+        ++turns;
+      }
+    }
+  }
+  for (int i = TYPE_NORMAL; i <= TYPE_FAIRY; ++i) EXPECT_TRUE(seen[i] && used[i]);
+  std::cout << DEX_COUNT << " species, " << dual << " dual, " << moves
+            << " type moves, " << turns << " turns\n";
+}
+
 int main() {
+  testCatalogTurns();
   testStrongerPlayerWins();
   testStrongerEnemyWins();
   testFasterPokemonHitsFirst();

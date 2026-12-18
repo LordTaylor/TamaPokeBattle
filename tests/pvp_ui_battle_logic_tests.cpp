@@ -129,6 +129,17 @@ static void testAltLayout() {
   grassPoison.type1 = TYPE_GRASS;
   grassPoison.type2 = TYPE_POISON;
   BattleAltButton row[BATTLE_ALT_MAX];
+  BattleStats water = {};
+  water.type1 = TYPE_WATER;
+  expectInt(battleAltLayout(water, row), 4, "water: two type buttons");
+  BattleAction action = BATTLE_ATTACK;
+  for (int i = 2; i < 4; ++i) {
+    int x = row[i].x + row[i].w / 2;
+    expectInt(battleExtraTap(water, x, 327, action), true, "direct type tap");
+    expectInt(battleMoveType(water, action), i == 2 ? TYPE_WATER : TYPE_ICE, "water moves");
+    expectInt(battleExtraTap(water, x, 358, action), false, "main row excluded");
+    expectInt(battleExtraTap(water, row[i].x - 1, 327, action), false, "gap excluded");
+  }
   expectInt(battleAltLayout(fire, row), 3, "fire: quick, heavy, one type attack");
   expectInt(row[2].action, BATTLE_ATTACK_TYPE_A, "fire third button");
   expectInt(battleAltLayout(grassPoison, row), 4, "dual type: four buttons");

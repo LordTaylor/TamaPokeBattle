@@ -89,9 +89,15 @@ static ExpeditionItem stepRewardItemFor(uint8_t index) {
   }
 }
 
+void Pet::maintainCare() {
+  if (statsLocked()) fullness = joy = energy = hygiene = bond = 100;
+}
+
 void Pet::begin() {
   prefs.begin("tamapoke", false);
   bool hadSave = prefs.getBool("init", false);
+  lockedUid = hadSave ? prefs.getUInt("fixedPet", 0) : 0;
+  if (!hadSave && prefs.isKey("fixedPet")) prefs.remove("fixedPet");
   saveLoadedFromNvs = hadSave;
   saveCreatedThisBoot = !hadSave;
   if (!hadSave) {
@@ -100,6 +106,7 @@ void Pet::begin() {
   } else {
     load();
   }
+  maintainCare();
   applyPendingBattleQuit();
   ensureStepDay();
   lastTick = millis();
@@ -234,6 +241,7 @@ void Pet::tick() {
       joy = dropTo(joy, 1, 35);
     }
     if (ageMinutes % 3 == 0) hygiene = dropTo(hygiene, 1, 45);
+    maintainCare();
     checkMedals();  // aun puede cruzar un nivel por edad mientras duerme
     if (++ticksSinceSave >= 5) pendingSave = true;
     return;
@@ -265,6 +273,7 @@ void Pet::tick() {
   if (hygiene < 30) dJoy -= 2;
   joy = clamp100(joy + dJoy);
 
+  maintainCare();
   // Descuido: dejar una estadistica por los suelos cuenta como error de
   // cuidado (con enfriamiento para no contar el mismo descuido cada minuto)
   if (mistakeCooldown > 0) mistakeCooldown--;
@@ -631,13 +640,13 @@ static uint16_t calcStat(uint8_t base, uint8_t gene, uint8_t lvl, uint8_t tr) {
   return (uint16_t)base * gene / 100 + lvl + tr;
 }
 
-uint16_t Pet::atkStat() const {
+uint16_t Pet::naturalAtk() const {
   return isEgg() ? 0 : calcStat(DEX_TBL[speciesId].bAtk, geneAtk, level(), trAtk);
 }
-uint16_t Pet::defStat() const {
+uint16_t Pet::naturalDef() const {
   return isEgg() ? 0 : calcStat(DEX_TBL[speciesId].bDef, geneDef, level(), trDef);
 }
-uint16_t Pet::speStat() const {
+uint16_t Pet::naturalSpe() const {
   return isEgg() ? 0 : calcStat(DEX_TBL[speciesId].bSpe, geneSpe, level(), trSpe);
 }
 
@@ -1692,6 +1701,7 @@ PetMood Pet::mood() const {
 }
 
 void Pet::save() {
+  maintainCare();
   ticksSinceSave = 0;
   pendingSave = false;
   prefs.putUChar("full", fullness);

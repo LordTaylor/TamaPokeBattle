@@ -1556,7 +1556,41 @@ static void testPvpBadgesPersistAndStayOutsideBackup() {
   EXPECT_EQ(keeper.pvpBadges[0].deviceId, 0x77u);             // import backupu nie kasuje odznak
 }
 
+static void testFixedPet() {
+  Pet p;
+  p.begin();
+  PetSlot a = makeFreshSlot(387, false, false, 41, 10, 10, 10);
+  a.weight = 37;
+  a.ageMinutes = 87;
+  p.restore(a);
+  PetTestAccess::prefs(p).putUInt("fixedPet", 41);
+  p.begin();
+  EXPECT_TRUE(p.statsLocked());
+  EXPECT_EQ(p.weight, 37);
+  EXPECT_EQ(p.level(), 2);
+  EXPECT_EQ(p.naturalAtk(), 58);
+  p.setClock(1700000000);
+  p.syncClock(1700007200);
+  EXPECT_EQ(p.level(), 4);
+  EXPECT_EQ(p.atkStat(), 200);
+  EXPECT_EQ(p.defStat(), 200);
+  EXPECT_EQ(p.speStat(), 200);
+  EXPECT_EQ(p.fullness + p.energy + p.joy + p.hygiene + p.bond, 500);
+  PetSlot other = a;
+  other.uid++;
+  p.restore(other);
+  EXPECT_TRUE(!p.statsLocked());
+  EXPECT_EQ(p.fullness, 80);
+  p.restore(a);
+  EXPECT_TRUE(p.statsLocked());
+  PetTestAccess::prefs(p).clear();
+  p.begin();
+  p.restore(a);
+  EXPECT_TRUE(!p.statsLocked());
+}
+
 int main() {
+  testFixedPet();
   testPvpStatRangeCoversPetStats();
   testPvpBadgesPersistAndStayOutsideBackup();
   testPvpQuitFlagPenalizesAfterRestart();

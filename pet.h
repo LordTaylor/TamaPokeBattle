@@ -263,9 +263,14 @@ public:
   bool hasHoennSeal(ExpeditionSite site) const;
 
   // stats de combate: base real de gen 1 x genes + nivel + entrenamiento
-  uint16_t atkStat() const;
-  uint16_t defStat() const;
-  uint16_t speStat() const;
+  bool statsLocked() const { return uid && uid == lockedUid && !isEgg(); }
+  void maintainCare();
+  uint16_t atkStat() const { return statsLocked() ? 200 : naturalAtk(); }
+  uint16_t naturalAtk() const;
+  uint16_t defStat() const { return statsLocked() ? 200 : naturalDef(); }
+  uint16_t naturalDef() const;
+  uint16_t speStat() const { return statsLocked() ? 200 : naturalSpe(); }
+  uint16_t naturalSpe() const;
   void play();
   void toggleLight();  // dormir / despertar
   void clean();
@@ -384,6 +389,7 @@ public:
   bool importBackup(const uint8_t *data, size_t length);
 
 private:
+  uint32_t lockedUid = 0;
   friend class PetTeam;         // druzyna pokeboli zapisuje swoje klucze w tym samym NVS
   friend struct PetTestAccess;  // tylko tests/pet_tests.cpp
   Preferences prefs;

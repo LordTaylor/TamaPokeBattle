@@ -33,3 +33,19 @@ inline uint8_t battleAltLayout(const BattleStats &stats, BattleAltButton out[BAT
   }
   return n;
 }
+
+// PvE keeps the extra row active between turns. Leave the gaps inert.
+constexpr int BATTLE_EXTRA_Y = 304;
+constexpr int BATTLE_EXTRA_H = 46;
+inline bool battleExtraTap(const BattleStats &stats, int x, int y, BattleAction &action) {
+  if (y < BATTLE_EXTRA_Y || y >= BATTLE_EXTRA_Y + BATTLE_EXTRA_H) return false;
+  BattleAltButton row[BATTLE_ALT_MAX];
+  const uint8_t count = battleAltLayout(stats, row);
+  for (uint8_t i = 0; i < count; ++i) {
+    if (x >= row[i].x && x < row[i].x + row[i].w) {
+      action = row[i].action;
+      return true;
+    }
+  }
+  return false;
+}

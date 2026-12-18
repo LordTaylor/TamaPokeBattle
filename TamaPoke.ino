@@ -48,7 +48,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.36.2"
+#define FW_VERSION "1.36.2-types"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -183,7 +183,6 @@ BattleTurnResult battleTurn = {};
 BattleAction battleLastAction = BATTLE_ATTACK;
 BattleReward battleReward = {};
 char battleMsg[28] = "";
-uint32_t battleAttackMenuUntil = 0;
 bool battleCatchOffered = false;
 bool battleCatchTried = false;
 bool battleCatchDone = false;
@@ -561,6 +560,7 @@ void loop() {
 
   maybeAskTrainerName();
   handleTouch();
+  pet.maintainCare();
   handleSerial();
   pvpAppUpdate(now);
   if (pvpAppActive()) {
@@ -683,6 +683,7 @@ void loop() {
   // Juego/combate usan intervalos conservadores para que el redibujado no pise
   // el envio DMA del frame anterior; las pantallas estaticas se saltan si no
   // estan "dirty".
+  pet.maintainCare();
   if (now - lastRender >= renderIntervalMs()) {
     lastRender = now;
     uint32_t rt0 = millis();
@@ -933,6 +934,16 @@ void handleSerial() {
                   FW_VERSION, pet.saveLoadedFromNvs ? "loaded" : "created",
                   pet.saveCreatedThisBoot, pet.speciesId, pet.level(), pet.isEgg(),
                   pet.awaitingStarter(), (unsigned long)pet.ageMinutes);
+    Serial.printf("care=%u/%u/%u/%u bond=%u weight=%u atk=%u def=%u spe=%u hat=%d fixed=%d\n",
+                  pet.fullness, pet.joy, pet.energy, pet.hygiene, pet.bond, pet.weight,
+                  pet.atkStat(), pet.defStat(), pet.speStat(), pet.hat, pet.statsLocked());
+    Serial.printf("dex=%u thumbs=%u pmd=%d team=%u/%u caught=%u\n",
+                  DEX_COUNT, thumbs.count, pmd.loaded, petTeam.count(), TEAM_SIZE, pet.caughtCount());
+    if (!pet.isEgg() && pet.speciesId >= 1 && pet.speciesId <= DEX_COUNT) {
+      BattleStats mine = petBattleStats();
+      Serial.printf("pve=%u/%u/%u moves=%u/%u\n", mine.atk, mine.def, mine.spe,
+                    battleTypeMove(mine, 0), battleTypeMove(mine, 1));
+    }
     Serial.printf("battle wins=%u losses=%u streak=%u best=%u nick=%s\n",
                   pet.battleWins, pet.battleLosses, pet.battleStreak,
                   pet.bestBattleStreak, pet.nick);
@@ -3095,7 +3106,6 @@ void maybeOfferMorning(uint32_t now) {
 void closeBattle() {
   battleOpen = false;
   battleResolved = false;
-  battleAttackMenuUntil = 0;
   battleCatchOffered = false;
   battleCatchTried = false;
   battleCatchDone = false;
@@ -3132,7 +3142,6 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
   battleTurn = {};
   battleReward = {};
   battleMsg[0] = 0;
-  battleAttackMenuUntil = 0;
   battleLowHpWarned = false;
   battleCatchOffered = false;
   battleCatchTried = false;
@@ -3180,7 +3189,6 @@ void finishBattle() {
 
 void performBattleAction(BattleAction action) {
   if (battleResolved) return;
-  battleAttackMenuUntil = 0;
   battleLastAction = action;
   battleTurn = stepBattle(battleRun, action, (uint8_t)random(100));
   if (battleTurn.restFailed) {
@@ -3275,18 +3283,9 @@ void battleTap(int16_t x, int16_t y) {
     if (x >= 118 && x <= 348 && y >= 392 && y <= 454) closeBattle();
     return;
   }
-  if (battleAttackMenuUntil) {
-    BattleAltButton alt[BATTLE_ALT_MAX];
-    uint8_t altCount = battleAltLayout(battleRun.player, alt);
-    for (uint8_t i = 0; i < altCount; i++) {
-      if (x >= alt[i].x - 4 && x <= alt[i].x + alt[i].w + 4 && y >= 292 && y <= 352) {
-        performBattleAction(alt[i].action);
-        return;
-      }
-    }
-    battleAttackMenuUntil = 0;
-    battleDirty = true;
-    sfxPlay(SFX_TAP);
+  BattleAction action;
+  if (battleExtraTap(battleRun.player, x, y, action)) {
+    performBattleAction(action);
     return;
   }
   if (x >= 184 && x <= 282 && y >= 100 && y <= 136) {
@@ -3294,12 +3293,11 @@ void battleTap(int16_t x, int16_t y) {
     sfxPlay(SFX_TAP);
     return;
   }
-  if (x >= 46 && x <= 174 && y >= 344 && y <= 428) {
-    battleAttackMenuUntil = 1;
-    sfxPlay(SFX_TAP);
-  } else if (x >= 169 && x <= 297 && y >= 344 && y <= 428) {
+  if (x >= 46 && x <= 174 && y >= 354 && y <= 428) {
+    performBattleAction(BATTLE_ATTACK);
+  } else if (x >= 169 && x <= 297 && y >= 354 && y <= 428) {
     performBattleAction(BATTLE_DODGE);
-  } else if (x >= 292 && x <= 420 && y >= 344 && y <= 428) {
+  } else if (x >= 292 && x <= 420 && y >= 354 && y <= 428) {
     performBattleAction(BATTLE_REST);
   }
 }
@@ -3640,21 +3638,24 @@ void renderBattle() {
     snprintf(roundBuf, sizeof(roundBuf), T(S_ROUND_SHORT_FMT), battleRun.round + 1);
     gfx->setTextColor(ink);
     gfx->setTextSize(2);
-    gfx->setCursor(32, 318);
+    gfx->setCursor(28, 286);
     gfx->print(roundBuf);
     if (battleMsg[0]) {
-      gfx->setCursor(CX - strlen(battleMsg) * 6, 318);
+      int scale = strlen(battleMsg) <= 21 ? 2 : 1;
+      gfx->setTextSize(scale);
+      gfx->setCursor(CX - strlen(battleMsg) * 3 * scale, 286);
       gfx->print(battleMsg);
       if (battleTurn.enemyDamage > 0) {
         char eb[16];
         snprintf(eb, sizeof(eb), "-%u", battleTurn.enemyDamage);
+        gfx->setTextSize(2);
         gfx->setTextColor(UI_BAR_BAD);
-        gfx->setCursor(CX - strlen(eb) * 6, 340);
+        gfx->setCursor(438 - strlen(eb) * 12, 286);
         gfx->print(eb);
       }
     }
 
-    if (battleAttackMenuUntil) {
+    {
       BattleAltButton alt[BATTLE_ALT_MAX];
       uint8_t altCount = battleAltLayout(battleRun.player, alt);
       for (uint8_t i = 0; i < altCount; i++) {
@@ -3672,9 +3673,9 @@ void renderBattle() {
           color = battleTypeColor(moveType);
           label = battleTypeName(moveType);
         }
-        gfx->fillRoundRect(b.x, 298, b.w, 46, 12, color);
+        gfx->fillRoundRect(b.x, BATTLE_EXTRA_Y, b.w, BATTLE_EXTRA_H, 12, color);
         gfx->setTextColor(UI_BG_DAY);
-        drawBattleButtonLabel(b.x, 312, b.w, label);
+        drawBattleButtonLabel(b.x, BATTLE_EXTRA_Y + 15, b.w, label);
       }
     }
 

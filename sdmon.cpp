@@ -130,7 +130,7 @@ const uint8_t *SdThumbs::get(int16_t dex) const {
 
 bool sdBegin() {
   SD_MMC.setPins(SDMMC_CLK, SDMMC_CMD, SDMMC_DATA);
-  sdReady = SD_MMC.begin("/sdcard", true /* modo 1-bit */, true /* formatea si no monta */);
+  sdReady = SD_MMC.begin("/sdcard", true /* modo 1-bit */, false /* preserve existing assets on mount failure */);
   if (sdReady) {
     Serial.printf("SD montada: %llu MB\n", SD_MMC.cardSize() / (1024ULL * 1024ULL));
     SD_MMC.mkdir("/mons");
@@ -252,6 +252,7 @@ bool sdSerialCommand(const String &line) {
     Serial.println(remaining == 0 ? "DONE" : "ERR");
     return true;
   } else if (line == "LS") {
+    Serial.setTxTimeoutMs(1500);
     File dir = SD_MMC.open("/mons");
     if (dir) {
       File e;
@@ -262,6 +263,8 @@ bool sdSerialCommand(const String &line) {
       dir.close();
     }
     Serial.println("DONE");
+    Serial.flush();
+    Serial.setTxTimeoutMs(0);
     return true;
   }
   return false;
