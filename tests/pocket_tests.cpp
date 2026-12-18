@@ -1,6 +1,7 @@
 #include "pocket_ui.h"
 #include "wardrobe.h"
 #include "ball_picker.h"
+#include "pocket_pages.h"
 #include "catch_screen.h"
 #include <cassert>
 #include <cstdio>
@@ -151,7 +152,46 @@ static void testBallPicker() {
   assert(frame[0]==12345 && frame[466*466+1]==12345);
 }
 
+static void testPages() {
+  for(Rect r:{pages::catchNow,pages::leave,pages::closeResult,pages::left,pages::right,pages::back,pages::details,pages::help,pages::save,
+              pages::region,pages::filter,pages::bag,pages::claim}) bounds(r);
+  auto grid=[](int n,Rect (*layout)(int)) {
+    for(int i=0;i<n;++i) {
+      Rect r=layout(i);
+      bounds(r);
+      for(int y=r.y;y<r.y+r.h;++y) for(int x=r.x;x<r.x+r.w;++x)
+        assert(pages::hit(x,y,n,layout)==i);
+      assert(r.y+r.h<398);
+    }
+    assert(pages::hit(233,415,n,layout)==-1);
+  };
+  grid(30,pages::key);
+  grid(16,pages::cell);
+  grid(3,pages::site);
+  grid(3,pages::trip);
+  grid(4,pages::food);
+  grid(4,pages::item);
+  assert(pages::hit(0,100,30,pages::key)==-1);
+  static uint16_t frame[466*466+2];
+  frame[0]=frame[466*466+1]=12345;
+  View v{frame+1};
+  pages::Typography pen{frame+1};
+  const char *lines[]={"Żywioły","Szybkość","Złap","Wróć","Czapki","Wybieram"};
+  for(int l=0;l<LANG_COUNT;l++) {
+    gLang=(Lang)l;
+    pages::helpPage(v,T(S_EXPEDITION),lines,1,8);
+    pages::keyboard(v,T(S_TRAINER_NAME),"TEST","ABCDEFGHIJKLMNOPQRSTUVWXYZ.-");
+    for(int y=0;y<466;++y) {
+      pen.setCursor(y-45,y);
+      pen.setTextSize(y%6+1);
+      pen.print("Szybkość 200");
+    }
+  }
+  assert(frame[0]==12345 && frame[466*466+1]==12345);
+}
+
 int main() {
+  testPages();
   testBallPicker();
   testTouch();
   testPaint();

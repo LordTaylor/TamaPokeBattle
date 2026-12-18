@@ -34,7 +34,7 @@ inline void ball(View &v,int x,int y,int r,uint16_t cap,bool selected=false) {
   v.oval(x,y,r/3-3,r/3-3,selected?gold:cream);
 }
 // The SD gallery stores indexed pixels with 0xff as its transparent index.
-inline void portrait(View &v,const uint8_t *b,int cx,int cy,int size) {
+inline void portrait(View &v,const uint8_t *b,int cx,int cy,int size,bool silhouette=false) {
   if(!b || !b[0] || !b[1]) { v.label(cx,cy,size,24,"?",ink); return; }
   int w=b[0],h=b[1];
   const uint8_t *pal=b+3,*data=pal+2*b[2];
@@ -49,7 +49,7 @@ inline void portrait(View &v,const uint8_t *b,int cx,int cy,int size) {
   for(int y=0;y<dh;++y) for(int x=0;x<dw;++x) {
     int k=data[(t+y*sh/dh)*w+l+x*sw/dw];
     if(k==255 || k>=b[2]) continue;
-    v.span(cx-dw/2+x,cy-dh/2+y,1,pal[2*k]|(pal[2*k+1]<<8));
+    v.span(cx-dw/2+x,cy-dh/2+y,1,silhouette?ink:(pal[2*k]|(pal[2*k+1]<<8)));
   }
 }
 inline void stage(View &v,const char *title,const char *name,const uint8_t *thumb) {

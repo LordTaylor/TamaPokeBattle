@@ -2,6 +2,7 @@
 #include "pvp_app.h"
 #include "pvp_ui.h"
 #include "pvp_ui_bridge.h"
+#include "pocket_pages.h"
 #include "pvp_ui_screens.h"
 
 namespace {
@@ -26,7 +27,8 @@ void drawPhase(const PvpApp &app, uint32_t now) {
 
 void renderPvpApp() {
   cardDirty = false;
-  gfx->fillScreen(COL_BG);
+  pocket::View v{gfx->getFramebuffer()};
+  pages::paper(v);
   drawPhase(pvpAppInstance(), millis());
   flushStampedFrame();
 }

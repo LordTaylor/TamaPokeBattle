@@ -30,6 +30,7 @@
 #include "battle.h"
 #include "pocket_ui.h"
 #include "ball_picker.h"
+#include "pocket_pages.h"
 #include "wardrobe.h"
 #include "catch_screen.h"
 #include "battle_moves.h"
@@ -51,7 +52,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.36.2-balls"
+#define FW_VERSION "1.36.2-pages"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -63,6 +64,8 @@ Arduino_DataBus *bus = new Arduino_ESP32QSPI(
 Arduino_CO5300 *panel = new Arduino_CO5300(
   bus, LCD_RESET, 0 /*rotation*/, LCD_WIDTH, LCD_HEIGHT, 6, 0, 0, 0);
 // Framebuffer completo en PSRAM: dibujamos todo y hacemos flush() (sin parpadeo)
+pages::Typography pen;
+bool deviceDetails=false, bagOpen=false;
 Arduino_Canvas *gfx = new Arduino_Canvas(LCD_WIDTH, LCD_HEIGHT, panel);
 
 TouchDrvCST92xx touch;
@@ -90,15 +93,13 @@ PmdMon galleryPmd;  // sprite grande de la vista detalle de la galeria (PMD/TPK2
 
 // galeria pokedex
 bool galleryOpen = false;
+bool galleryFromBox = false;
 bool galleryDirty = false;
 int galleryPage = 0;        // 10 paginas de 16
 int16_t galleryDetail = 0;  // dex en vista detalle, 0 = rejilla
 uint8_t galleryFilter = 0;  // 0 todos, 1 criados, 2 capturados
 uint8_t galleryRegion = 0;  // 0 all, 1 Kanto, 2 Johto, 3 Hoenn, 4 Kalos (#387+)
 #define GALLERY_REGION_COUNT 5
-#define GALLERY_REGION_X 73
-#define GALLERY_REGION_STEP 64
-#define GALLERY_REGION_W 60
 
 bool screenOff = false;       // pulsacion corta del boton PWR
 bool cardOpen = false;        // ficha del bicho (deslizar vertical)
@@ -389,6 +390,7 @@ void setup() {
   // QSPI a 80MHz (por defecto 40): el flush del framebuffer es el cuello de
   // botella del fps (~56ms a 40MHz). Si el panel mostrara basura, bajar a 40M.
   if (!gfx->begin(80000000)) Serial.println("gfx->begin() fallo");
+  pen.pixels=gfx->getFramebuffer();
   panel->setBrightness(180);
 
   touch.setPins(TP_RESET, TP_INT);
@@ -815,6 +817,7 @@ void handleSerial() {
     Serial.printf("rtc=%u\n", rtcEpoch());
     Serial.println("DONE");
   } else if (line == "GAL") {
+    galleryFromBox=false;
     galleryOpen = !galleryOpen;
     galleryDetail = 0;
     galleryDirty = true;
@@ -1188,6 +1191,18 @@ void onSwipeV(int dir) {
 }
 
 // deslizar: dir +1 = hacia la derecha
+void closeGalleryDetail() {
+  galleryDetail=0;
+  galleryPmd.unload();
+  galleryDirty=true;
+  if(galleryFromBox) {
+    galleryFromBox=galleryOpen=false;
+    cardOpen=cardDirty=true;
+    cardPage=3;
+  }
+  lockTouchBrief();
+}
+
 void onSwipe(int dir) {
   if (cardOpen && hats.active) {
     hats.step(-dir);
@@ -1211,7 +1226,7 @@ void onSwipe(int dir) {
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
     uint8_t old = cardPage;
     cardPage = (uint8_t)((p + CARD_COUNT) % CARD_COUNT);  // wraps in both directions
-    if (cardPage != old) { pvpCardResetSub(); teamCardReset(); expeditionTrainChoiceOpen = false; cardDirty = true; sfxPlay(SFX_MENU); }
+    if (cardPage != old) { pvpCardResetSub(); teamCardReset(); bagOpen=false; expeditionTrainChoiceOpen = false; cardDirty = true; sfxPlay(SFX_MENU); }
     return;
   }
   if (!galleryOpen) {
@@ -1225,13 +1240,7 @@ void onSwipe(int dir) {
     }
     return;
   }
-  if (galleryDetail) {  // en detalle: volver a la rejilla
-    galleryDetail = 0;
-    galleryPmd.unload();
-    galleryDirty = true;
-    lockTouchBrief();
-    return;
-  }
+  if (galleryDetail) { closeGalleryDetail(); return; }
   int np = galleryPage - dir;  // deslizar a la izquierda avanza pagina
   int maxPage = galleryPageCount() - 1;
   if (np < 0) {                // retroceder desde la primera = salir
@@ -1250,29 +1259,17 @@ void onSwipe(int dir) {
   }
 }
 
-struct GameMenuTile {
-  int16_t x, y, w, h;
-  uint8_t game;
-};
-
-static const GameMenuTile GAME_MENU_TILES[5] = {
-  { 88, 156, 138, 58, 0 },
-  { 240, 156, 138, 58, 1 },
-  { 88, 226, 138, 58, 2 },
-  { 240, 226, 138, 58, 3 },
-  { 94, 296, 278, 62, 4 },
+static constexpr pocket::Rect GAME_MENU_TILES[] = {
+  {68,115,157,72},{241,115,157,72},{68,206,157,72},{241,206,157,72},{91,301,284,62}
 };
 
 int8_t gameMenuHit(int16_t x, int16_t y) {
-  for (uint8_t i = 0; i < 5; i++) {
-    const GameMenuTile &t = GAME_MENU_TILES[i];
-    if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) return i;
-  }
+  for(int i=0;i<5;i++) if(GAME_MENU_TILES[i].hit(x,y)) return i;
   return -1;
 }
 
 void startGameMenuChoice(uint8_t idx) {
-  switch (GAME_MENU_TILES[idx].game) {
+  switch (idx) {
     case 0: startGame(); break;
     case 1: startCatchGame(); break;
     case 2: startMemoGame(); break;
@@ -1342,6 +1339,20 @@ void onTap(int16_t x, int16_t y) {
       lockTouchBrief(140);
       return;
     }
+    if (cardPage==7 && expeditionTrainChoiceOpen) { expeditionCardTap(x,y); return; }
+    if (pages::left.hit(x,y) || pages::right.hit(x,y)) {
+      onSwipe(x<CX?1:-1);
+      lockTouchBrief();
+      return;
+    }
+    if (pages::back.hit(x,y)) {
+      if(cardPage==9 && pvpCardTap(x,400)) return;
+      if(cardPage==7 && bagOpen) { bagOpen=false; cardDirty=true; }
+      else { cardOpen=false; teamCardReset(); pvpCardResetSub(); markUiDirty(); }
+      lockTouchBrief();
+      sfxPlay(SFX_TAP);
+      return;
+    }
     if (cardPage == 0 && wardrobe::open.hit(x,y)) {
       if (!pet.isEgg()) {
         hats.begin(pet.hat);
@@ -1354,7 +1365,7 @@ void onTap(int16_t x, int16_t y) {
       speciesChirpPlay(pet.speciesId, true);
     }
     else if (cardPage == 0 && y < 84) openKeyboard(0);  // tocar el nombre = renombrar
-    else if (cardPage == 0 && y >= 366 && y <= 398) {
+    else if (cardPage == 0 && y >= 354 && y < 390) {
       uint8_t count = pet.unlockedCollectionFrameCount();
       uint8_t next = pet.collectionFrame;
       if (x >= 62 && x <= 146) next = pet.collectionFrame == 0 ? count - 1 : pet.collectionFrame - 1;
@@ -1385,6 +1396,7 @@ void onTap(int16_t x, int16_t y) {
           int16_t dex = boxDexAt((uint16_t)boxPage * 5 + row);
           if (dex > 0) {
             cardOpen = false;
+            galleryFromBox = true;
             galleryOpen = true;
             galleryDetail = dex;
             galleryDirty = true;
@@ -1512,8 +1524,8 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
   if (feedMenuUntil) {       // selector de comida
-    if (deadlineActive(millis(), feedMenuUntil) && y >= 288 && y <= 352 && x >= 101 && x <= 365) {
-      int item = (x - 101) / 66;
+    int item=pages::hit(x,y,4,pages::food);
+    if (deadlineActive(millis(), feedMenuUntil) && item>=0) {
       if (item == 3) pet.feedCandy();
       else pet.feedBerry(item);
       sfxPlay(SFX_EAT);
@@ -1696,10 +1708,10 @@ static void drawPowerChip() {
   if (fw > 0) gfx->fillRect(ix + 2, iy + 2, fw, POWER_ICON_H - 4, col);
   char label[16];
   snprintf(label, sizeof(label), "%d%% %s", pc, T(labelId));
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(1);
-  gfx->setCursor(ix + POWER_ICON_W + 8, y + 4);
-  gfx->print(label);
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(1);
+  pen.setCursor(ix + POWER_ICON_W + 8, y + 4);
+  pen.print(label);
 }
 
 void flushStampedFrame() {
@@ -1908,6 +1920,7 @@ void render() {
     renderCard();
     return;
   }
+  if(gameMenuOpen) { drawGameMenu(); flushStampedFrame(); return; }
   int h = sceneHour();
   gNight = isVisualNight(h, pet.sleeping);
   if (pet.isEgg() || pet.ceremony)
@@ -1935,20 +1948,20 @@ void render() {
       for (auto &c : CRACK1) gfx->fillRect(x + c[0] * s, y + c[1] * s, s, s, INK_K);
     if (pet.eggCracks() >= 2)
       for (auto &c : CRACK2) gfx->fillRect(x + c[0] * s, y + c[1] * s, s, s, INK_K);
+    gfx->fillRect(0, 312, 466, 154, gNight ? UI_BG_NIGHT : pocket::cream);
     if (pet.eggRarity() >= R_RARO) {
       const char *rar = (pet.eggRarity() == R_LEGENDARIO) ? T(S_EGG_LEGEND) : T(S_EGG_RARE);
-      gfx->setTextColor(pet.eggRarity() == R_LEGENDARIO ? UI_BAR_WARN : 0x4C98);
-      gfx->setTextSize(2);
-      gfx->setCursor(CX - strlen(rar) * 6, 316);
-      gfx->print(rar);
+      pen.setTextColor(pet.eggRarity() == R_LEGENDARIO ? UI_BAR_WARN : 0x4C98);
+      pen.setTextSize(2);
+      pen.setCursor(CX - strlen(rar) * 6, 316);
+      pen.print(rar);
     }
     char reg[24];
     snprintf(reg, sizeof(reg), T(S_POKEDEX_FMT), pet.registeredCount(), DEX_COUNT);
-    gfx->fillRect(0, 312, 466, 154, gNight ? UI_BG_NIGHT : UI_BG_DAY);
-    gfx->setTextColor(inkColor());
-    gfx->setTextSize(2);
-    gfx->setCursor(CX - strlen(reg) * 6, 348);
-    gfx->print(reg);
+    pen.setTextColor(inkColor());
+    pen.setTextSize(2);
+    pen.setCursor(CX - strlen(reg) * 6, 348);
+    pen.print(reg);
     drawStepsHud();
   } else {
     pocket::View view{gfx->getFramebuffer()};
@@ -1968,7 +1981,7 @@ void render() {
     }
     drawCelebration();
     drawPetEvent();
-    if (gameMenuOpen) drawGameMenu();
+
     if (pet.wantEvolveButton()) drawEvolveButton();        // CTA rojo: evolucionar
     else if (pet.canRunawayNow()) drawRunawayButton();     // CTA sombrio: escapada (abandono)
     else if (pet.wantFarewellButton()) drawFarewellButton();  // CTA dorado: despedida
@@ -1980,10 +1993,10 @@ void render() {
       const char *hello = T(S_GOOD_MORNING);
       gfx->fillRoundRect(90, 78, 286, 44, 14, UI_WHITE);
       gfx->drawRoundRect(90, 78, 286, 44, 14, inkColor());
-      gfx->setTextColor(inkColor());
-      gfx->setTextSize(2);
-      gfx->setCursor(CX - strlen(hello) * 6, 92);
-      gfx->print(hello);
+      pen.setTextColor(inkColor());
+      pen.setTextSize(2);
+      pen.setCursor(CX - strlen(hello) * 6, 92);
+      pen.print(hello);
     }
   }
 
@@ -1997,12 +2010,17 @@ void render() {
     if (deadlineReached(millis(), feedMenuUntil)) {
       feedMenuUntil = 0;
     } else {
-      gfx->fillRoundRect(101, 288, 264, 64, 14, UI_WHITE);
-      gfx->drawRoundRect(101, 288, 264, 64, 14, inkColor());
-      drawMap(SPR_ICON_FOOD, 16, 110, 296, 3, false);
-      drawMap(SPR_ICON_BERRY_B, 16, 176, 296, 3, false);
-      drawMap(SPR_ICON_BERRY_G, 16, 242, 296, 3, false);
-      drawMap(SPR_ICON_CANDY, 16, 308, 296, 3, false);
+      pocket::View v{gfx->getFramebuffer()};
+      v.panel({36,236,394,145},25,pocket::ink);
+      v.label(CX,251,314,18,gLang==LANG_PL?"Co podać?":pocket::caption(pocket::Feed));
+      const char *labels[]={"Czerwona","Niebieska","Zielona","Cukierek"};
+      for(int i=0;i<4;i++) {
+        auto r=pages::food(i);
+        v.panel(r,15,pocket::cream);
+        drawMap(i==0?SPR_ICON_FOOD:i==1?SPR_ICON_BERRY_B:i==2?SPR_ICON_BERRY_G:SPR_ICON_CANDY,
+                16,r.cx()-24,r.y+6,3,false);
+        if(gLang==LANG_PL) v.label(r.cx(),r.y+64,71,14,labels[i],pocket::ink);
+      }
     }
   }
 
@@ -2011,21 +2029,14 @@ void render() {
     if (deadlineReached(millis(), confirmUntil)) {
       confirmUntil = 0;
     } else {
-      gfx->fillRoundRect(94, 168, 278, 152, 16, UI_WHITE);
-      gfx->drawRoundRect(94, 168, 278, 152, 16, UI_INK);
-      char q[28];
-      snprintf(q, sizeof(q), T(S_RELEASE_FMT), dexName(pet.speciesId));
-      gfx->setTextColor(UI_INK);
-      gfx->setTextSize(2);
-      gfx->setCursor(CX - strlen(q) * 6, 196);
-      gfx->print(q);
-      gfx->fillRoundRect(118, 252, 100, 52, 12, UI_BAR_OK);
-      gfx->setTextColor(UI_WHITE);
-      gfx->setCursor(118 + (100 - (int)strlen(T(S_YES)) * 12) / 2, 270);
-      gfx->print(T(S_YES));
-      gfx->fillRoundRect(248, 252, 100, 52, 12, UI_BAR_BAD);
-      gfx->setCursor(248 + (100 - (int)strlen(T(S_NO)) * 12) / 2, 270);
-      gfx->print(T(S_NO));
+      pocket::View v{gfx->getFramebuffer()};
+      v.panel({63,149,340,178},23,pocket::ink);
+      char q[56];
+      snprintf(q,sizeof q,gLang==LANG_PL?"Wypuścić %s?":T(S_RELEASE_FMT),dexName(pet.speciesId));
+      v.label(CX,184,307,21,q);
+      if(gLang==LANG_PL) v.label(CX,218,292,17,"Nie wróci do drużyny.",pocket::gold);
+      v.button({118,252,100,52},T(S_YES),0xfacf);
+      v.button({248,252,100,52},T(S_NO),pocket::mint);
     }
   }
 
@@ -2041,25 +2052,10 @@ void render() {
 // ---------- minijuego: toques con la pokeball ----------
 
 void drawGameMenu() {
-  gameMenuDirty = false;
-  gfx->fillRoundRect(78, 112, 310, 266, 18, UI_WHITE);
-  gfx->drawRoundRect(78, 112, 310, 266, 18, UI_INK);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  const char *title = T(S_PLAY);
-  gfx->setCursor(CX - strlen(title) * 9, 124);
-  gfx->print(title);
-  const char *labels[5] = { T(S_GAME_BALL), T(S_GAME_CATCH), T(S_GAME_MEMO), T(S_GAME_CLEAN), T(S_GAME_TYPE) };
-  uint16_t cols[5] = { UI_BAR_BAD, UI_BAR_WARN, 0x4C98, UI_BAR_OK, 0xF3B7 };
-  for (int i = 0; i < 5; i++) {
-    const GameMenuTile &t = GAME_MENU_TILES[i];
-    gfx->fillRoundRect(t.x, t.y, t.w, t.h, 14, cols[i]);
-    gfx->drawRoundRect(t.x, t.y, t.w, t.h, 14, UI_INK);
-    gfx->setTextColor(i == 1 ? UI_INK : UI_BG_DAY);
-    gfx->setTextSize(2);
-    gfx->setCursor(t.x + (t.w - (int)strlen(labels[i]) * 12) / 2, t.y + (t.h - 16) / 2);
-    gfx->print(labels[i]);
-  }
+  gameMenuDirty=false;
+  pocket::View v{gfx->getFramebuffer()};
+  const char *names[]={T(S_GAME_BALL),T(S_GAME_CATCH),T(S_GAME_MEMO),T(S_GAME_CLEAN),T(S_GAME_TYPE)};
+  pages::games(v,names,GAME_MENU_TILES);
 }
 
 void startGame() {
@@ -2477,27 +2473,27 @@ void renderSack() {
     if (deadlineReached(now, sackOverUntil)) { sackOpen = false; return; }
     char b[20];
     snprintf(b, sizeof(b), T(S_HITS_FMT), sackHits);
-    gfx->setTextColor(ink);
-    gfx->setTextSize(4);
-    gfx->setCursor(CX - strlen(b) * 12, 150);
-    gfx->print(b);
+    pen.setTextColor(ink);
+    pen.setTextSize(4);
+    pen.setCursor(CX - strlen(b) * 12, 150);
+    pen.print(b);
     char g[18];
     snprintf(g, sizeof(g), T(S_STR_GAIN_FMT), sackGain);
-    gfx->setTextColor(UI_BAR_BAD);
-    gfx->setTextSize(3);
-    gfx->setCursor(CX - strlen(g) * 9, 210);
-    gfx->print(g);
-    gfx->setTextSize(2);
+    pen.setTextColor(UI_BAR_BAD);
+    pen.setTextSize(3);
+    pen.setCursor(CX - strlen(g) * 9, 210);
+    pen.print(g);
+    pen.setTextSize(2);
     if (sackNewHi && sackHits > 0) {
-      gfx->setTextColor(UI_BAR_WARN);
-      gfx->setCursor(CX - strlen(T(S_NEW_RECORD)) * 6, 256);
-      gfx->print(T(S_NEW_RECORD));
+      pen.setTextColor(UI_BAR_WARN);
+      pen.setCursor(CX - strlen(T(S_NEW_RECORD)) * 6, 256);
+      pen.print(T(S_NEW_RECORD));
     } else {
       char r[18];
       snprintf(r, sizeof(r), T(S_RECORD_FMT), pet.strHi);
-      gfx->setTextColor(ink);
-      gfx->setCursor(CX - strlen(r) * 6, 256);
-      gfx->print(r);
+      pen.setTextColor(ink);
+      pen.setCursor(CX - strlen(r) * 6, 256);
+      pen.print(r);
     }
     flushStampedFrame();
     return;
@@ -2527,14 +2523,14 @@ void renderSack() {
   // contador de golpes
   char buf[8];
   snprintf(buf, sizeof(buf), "%u", sackHits);
-  gfx->setTextColor(ink);
-  gfx->setTextSize(6);
-  gfx->setCursor(CX - strlen(buf) * 18, 268);
-  gfx->print(buf);
+  pen.setTextColor(ink);
+  pen.setTextSize(6);
+  pen.setCursor(CX - strlen(buf) * 18, 268);
+  pen.print(buf);
 
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(T(S_HIT_FAST)) * 6, 322);
-  gfx->print(T(S_HIT_FAST));
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(T(S_HIT_FAST)) * 6, 322);
+  pen.print(T(S_HIT_FAST));
 
   // barra de tiempo
   uint32_t left = sackUntil - now;
@@ -2557,6 +2553,14 @@ void drawGameScene() {
   int hor = 376;
   for (int y = 0; y < hor; y += 8)
     gfx->fillRect(0, y, 466, 8, lerp565(top, bot, y, hor));
+  if(!night) {
+    pocket::View sky{gfx->getFramebuffer()};
+    for(int x:{61,353}) {
+      sky.oval(x,137,30,10,0xffdb);
+      sky.oval(x+21,130,21,15,0xffdb);
+      sky.oval(x+43,137,20,10,0xffdb);
+    }
+  }
   if (night)
     for (auto &st : STARS) gfx->fillRect(st[0], st[1], 4, 4, UI_WHITE);
   uint8_t bio = pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome;
@@ -2571,32 +2575,16 @@ void drawGameResult(const char *recordFmt, uint16_t record, StrId gainFmt) {
     gameOpen = false;
     return;
   }
-  bool night = sceneHour() < 6 || sceneHour() >= 20;
-  uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
-  char buf[22];
-  snprintf(buf, sizeof(buf), T(S_SCORE_FMT), gameScore);
-  gfx->setTextColor(ink);
-  gfx->setTextSize(4);
-  gfx->setCursor(CX - strlen(buf) * 12, 148);
-  gfx->print(buf);
-  char gain[18];
-  snprintf(gain, sizeof(gain), T(gainFmt), gameGain);
-  gfx->setTextColor(gainFmt == S_DEF_GAIN_FMT ? 0x4C98 : (gainFmt == S_HYG_GAIN_FMT ? UI_BAR_OK : UI_BAR_WARN));
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(gain) * 9, 204);
-  gfx->print(gain);
-  gfx->setTextSize(2);
-  if (gameNewHi && gameScore > 0) {
-    gfx->setTextColor(UI_BAR_WARN);
-    gfx->setCursor(CX - strlen(T(S_NEW_RECORD)) * 6, 256);
-    gfx->print(T(S_NEW_RECORD));
-  } else {
-    char rec[20];
-    snprintf(rec, sizeof(rec), recordFmt, record);
-    gfx->setTextColor(ink);
-    gfx->setCursor(CX - strlen(rec) * 6, 256);
-    gfx->print(rec);
-  }
+  pocket::View v{gfx->getFramebuffer()};
+  v.panel({56,108,354,215},28,pocket::ink);
+  char score[36],gain[40],recordText[36];
+  snprintf(score,sizeof score,T(S_SCORE_FMT),gameScore);
+  if(gameMode==0) snprintf(gain,sizeof gain,"%s",T(gameScore>=10?S_GREAT_JOY:S_PLUS_JOY));
+  else snprintf(gain,sizeof gain,T(gainFmt),gameGain);
+  snprintf(recordText,sizeof recordText,recordFmt,record);
+  v.label(CX,162,315,32,score,pocket::cream);
+  v.label(CX,221,310,25,gain,pocket::mint);
+  v.label(CX,276,310,22,gameNewHi && gameScore>0?T(S_NEW_RECORD):recordText,pocket::gold);
   flushStampedFrame();
 }
 
@@ -2620,18 +2608,18 @@ void renderCatchGame() {
   drawGameScene();
   bool night = sceneHour() < 6 || sceneHour() >= 20;
   uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
-  gfx->setTextColor(ink);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_CATCH_TITLE)) * 9, 32);
-  gfx->print(T(S_CATCH_TITLE));
+  pen.setTextColor(ink);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(T(S_CATCH_TITLE)) * 9, 32);
+  pen.print(T(S_CATCH_TITLE));
   char score[16], rec[16];
   snprintf(score, sizeof(score), T(S_SCORE_FMT), gameScore);
   snprintf(rec, sizeof(rec), T(S_REC_FMT), pet.catchHi);
-  gfx->setTextSize(2);
-  gfx->setCursor(50, 78);
-  gfx->print(score);
-  gfx->setCursor(294, 78);
-  gfx->print(rec);
+  pen.setTextSize(2);
+  pen.setCursor(50, 78);
+  pen.print(score);
+  pen.setCursor(294, 78);
+  pen.print(rec);
   for (int i = 0; i < 3; i++) {
     if (i < 3 - gameMisses) gfx->fillCircle(180 + i * 28, 104, 6, UI_BAR_BAD);
     else gfx->drawCircle(180 + i * 28, 104, 6, UI_TRACK);
@@ -2690,15 +2678,15 @@ void renderMemoGame() {
   char roundBuf[18], rec[16];
   snprintf(roundBuf, sizeof(roundBuf), T(S_ROUND_FMT), memoRounds + 1);
   snprintf(rec, sizeof(rec), T(S_REC_FMT), pet.memoHi);
-  gfx->setTextColor(ink);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_GAME_MEMO)) * 9, 34);
-  gfx->print(T(S_GAME_MEMO));
-  gfx->setTextSize(2);
-  gfx->setCursor(60, 82);
-  gfx->print(roundBuf);
-  gfx->setCursor(310, 82);
-  gfx->print(rec);
+  pen.setTextColor(ink);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(T(S_GAME_MEMO)) * 9, 34);
+  pen.print(T(S_GAME_MEMO));
+  pen.setTextSize(2);
+  pen.setCursor(60, 82);
+  pen.print(roundBuf);
+  pen.setCursor(310, 82);
+  pen.print(rec);
   const int16_t px[4] = { 142, 324, 142, 324 };
   const int16_t py[4] = { 164, 164, 318, 318 };
   const uint16_t col[4] = { UI_BAR_BAD, UI_BAR_WARN, 0x4C98, UI_BAR_OK };
@@ -2724,10 +2712,10 @@ void renderMemoGame() {
   // Anleitung auf dem runden Display klar lesbar und liegt nicht auf Farben.
   gfx->fillRoundRect(78, 230, 310, 24, 7, night ? UI_BG_NIGHT : UI_BG_DAY);
   gfx->drawRoundRect(78, 230, 310, 24, 7, ink);
-  gfx->setTextColor(memoFailUntil ? UI_BAR_BAD : (memoShowing ? UI_BAR_WARN : UI_BAR_OK));
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - (int)strlen(phase) * 6, 234);
-  gfx->print(phase);
+  pen.setTextColor(memoFailUntil ? UI_BAR_BAD : (memoShowing ? UI_BAR_WARN : UI_BAR_OK));
+  pen.setTextSize(2);
+  pen.setCursor(CX - (int)strlen(phase) * 6, 234);
+  pen.print(phase);
   flushStampedFrame();
 }
 
@@ -2748,18 +2736,18 @@ void renderCleanGame() {
   drawGameScene();
   bool night = sceneHour() < 6 || sceneHour() >= 20;
   uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
-  gfx->setTextColor(ink);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_CLEAN_TITLE)) * 9, 32);
-  gfx->print(T(S_CLEAN_TITLE));
+  pen.setTextColor(ink);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(T(S_CLEAN_TITLE)) * 9, 32);
+  pen.print(T(S_CLEAN_TITLE));
   char score[16], rec[16];
   snprintf(score, sizeof(score), T(S_SCORE_FMT), gameScore);
   snprintf(rec, sizeof(rec), T(S_REC_FMT), pet.cleanHi);
-  gfx->setTextSize(2);
-  gfx->setCursor(50, 78);
-  gfx->print(score);
-  gfx->setCursor(294, 78);
-  gfx->print(rec);
+  pen.setTextSize(2);
+  pen.setCursor(50, 78);
+  pen.print(score);
+  pen.setCursor(294, 78);
+  pen.print(rec);
   for (int i = 0; i < 3; i++) {
     if (i < 3 - gameMisses) gfx->fillCircle(180 + i * 28, 104, 6, UI_BAR_BAD);
     else gfx->drawCircle(180 + i * 28, 104, 6, UI_TRACK);
@@ -2798,18 +2786,18 @@ void renderTypeGame() {
   drawGameScene();
   bool night = sceneHour() < 6 || sceneHour() >= 20;
   uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
-  gfx->setTextColor(ink);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_TYPE_TITLE)) * 9, 32);
-  gfx->print(T(S_TYPE_TITLE));
+  pen.setTextColor(ink);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(T(S_TYPE_TITLE)) * 9, 32);
+  pen.print(T(S_TYPE_TITLE));
   char score[16], rec[16];
   snprintf(score, sizeof(score), T(S_SCORE_FMT), gameScore);
   snprintf(rec, sizeof(rec), T(S_REC_FMT), pet.typeHi);
-  gfx->setTextSize(2);
-  gfx->setCursor(50, 78);
-  gfx->print(score);
-  gfx->setCursor(294, 78);
-  gfx->print(rec);
+  pen.setTextSize(2);
+  pen.setCursor(50, 78);
+  pen.print(score);
+  pen.setCursor(294, 78);
+  pen.print(rec);
   for (int i = 0; i < 3; i++) {
     if (i < 3 - gameMisses) gfx->fillCircle(180 + i * 28, 104, 6, UI_BAR_BAD);
     else gfx->drawCircle(180 + i * 28, 104, 6, UI_TRACK);
@@ -2818,10 +2806,10 @@ void renderTypeGame() {
   const char *enemy = battleTypeName(typeEnemy);
   gfx->fillRoundRect(118, 126, 230, 54, 14, lerp565(battleTypeColor(typeEnemy), UI_WHITE, 4, 8));
   gfx->drawRoundRect(118, 126, 230, 54, 14, ink);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(enemy) * 9, 143);
-  gfx->print(enemy);
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(enemy) * 9, 143);
+  pen.print(enemy);
 
   for (int i = 0; i < 3; i++) {
     int bx = 88;
@@ -2829,10 +2817,10 @@ void renderTypeGame() {
     const char *label = battleTypeName(typeChoice[i]);
     gfx->fillRoundRect(bx, by, 290, 48, 12, lerp565(battleTypeColor(typeChoice[i]), UI_WHITE, 5, 8));
     gfx->drawRoundRect(bx, by, 290, 48, 12, ink);
-    gfx->setTextColor(UI_INK);
-    gfx->setTextSize(2);
-    gfx->setCursor(bx + (290 - (int)strlen(label) * 12) / 2, by + 17);
-    gfx->print(label);
+    pen.setTextColor(UI_INK);
+    pen.setTextSize(2);
+    pen.setCursor(bx + (290 - (int)strlen(label) * 12) / 2, by + 17);
+    pen.print(label);
   }
   int bw = 280;
   int fw = (int)((uint32_t)bw * (typeUntil - now) / 4200);
@@ -2867,34 +2855,7 @@ void renderGame() {
   }
 
   if (gameOverUntil) {
-    drawGameScene();
-    if (deadlineReached(millis(), gameOverUntil)) {
-      gameOpen = false;
-      return;
-    }
-    char buf[22];
-    snprintf(buf, sizeof(buf), T(S_SCORE_FMT), gameScore);
-    gfx->setTextColor(ink);
-    gfx->setTextSize(4);
-    gfx->setCursor(CX - strlen(buf) * 12, 160);
-    gfx->print(buf);
-    gfx->setTextSize(2);
-    if (gameNewHi && gameScore > 0) {
-      gfx->setTextColor(UI_BAR_WARN);
-      gfx->setCursor(CX - strlen(T(S_NEW_RECORD)) * 6, 214);
-      gfx->print(T(S_NEW_RECORD));
-    } else {
-      char rec[20];
-      snprintf(rec, sizeof(rec), T(S_RECORD_FMT), pet.gameHi);
-      gfx->setTextColor(ink);
-      gfx->setCursor(CX - strlen(rec) * 6, 214);
-      gfx->print(rec);
-    }
-    const char *msg = gameScore >= 10 ? T(S_GREAT_JOY) : T(S_PLUS_JOY);
-    gfx->setTextColor(ink);
-    gfx->setCursor(CX - strlen(msg) * 6, 250);
-    gfx->print(msg);
-    flushStampedFrame();
+    drawGameResult(T(S_RECORD_FMT),pet.gameHi,S_PLUS_JOY);
     return;
   }
 
@@ -2904,15 +2865,15 @@ void renderGame() {
   // marcador, record y vidas
   char buf[8];
   snprintf(buf, sizeof(buf), "%u", gameScore);
-  gfx->setTextColor(ink);
-  gfx->setTextSize(4);
-  gfx->setCursor(CX - strlen(buf) * 12, 30);
-  gfx->print(buf);
+  pen.setTextColor(ink);
+  pen.setTextSize(4);
+  pocket::View v{gfx->getFramebuffer()};
+  pages::heading(v,buf);
   char rec[12];
   snprintf(rec, sizeof(rec), T(S_REC_FMT), pet.gameHi);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(rec) * 6, 76);
-  gfx->print(rec);
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(rec) * 6, 76);
+  pen.print(rec);
   for (int i = 0; i < 3; i++) {
     if (i < 3 - gameMisses) gfx->fillCircle(180 + i * 28, 104, 6, UI_BAR_BAD);
     else gfx->drawCircle(180 + i * 28, 104, 6, UI_TRACK);
@@ -3282,7 +3243,7 @@ void battleTap(int16_t x, int16_t y) {
       return;
     }
     if (battleCatchOffered && !battleCatchDone) {
-      if (x >= 76 && x <= 224 && y >= 392 && y <= 448) {
+      if (pages::catchNow.hit(x,y)) {
         if (catchRing.begin(battleDex,pet.stepCatchBonus(),millis())) {
           battleCatchTried=true;
           battleDirty=true;
@@ -3290,7 +3251,7 @@ void battleTap(int16_t x, int16_t y) {
         }
         return;
       }
-      if (x >= 242 && x <= 390 && y >= 392 && y <= 448) {
+      if (pages::leave.hit(x,y)) {
         battleCatchDone = true;
         battleCatchTried = false;
         battleDirty = true;
@@ -3299,7 +3260,7 @@ void battleTap(int16_t x, int16_t y) {
       }
       return;
     }
-    if (x >= 118 && x <= 348 && y >= 392 && y <= 454) closeBattle();
+    if (pages::closeResult.hit(x,y)) closeBattle();
     return;
   }
   BattleAction action;
@@ -3314,35 +3275,12 @@ void battleTap(int16_t x, int16_t y) {
   }
 }
 
-void drawBattleHpBar(int x, int y, uint16_t cur, uint16_t maxHp, uint16_t color) {
-  if (maxHp == 0) maxHp = 1;
-  int w = 150;
-  int fw = (int)((uint32_t)cur * w / maxHp);
-  if (fw > w) fw = w;
-  gfx->fillRoundRect(x, y, w, 14, 4, UI_TRACK);
-  if (fw > 2) gfx->fillRoundRect(x, y, fw, 14, 4, color);
-}
-
 void battleRewardText(char *buf, size_t len) {
   if (battleReward.amount == 0) { buf[0] = 0; return; }
   StrId fmt = S_SPD_GAIN_FMT;
   if (battleReward.stat == BATTLE_REWARD_ATK) fmt = S_ATK_GAIN_FMT;
   else if (battleReward.stat == BATTLE_REWARD_DEF) fmt = S_DEF_GAIN_FMT;
   snprintf(buf, len, T(fmt), battleReward.amount);
-}
-
-void drawBattleButtonLabel(int x, int y, int w, const char *label) {
-  int px = (int)strlen(label) * 12;
-  if (px <= w - 8) {
-    gfx->setTextSize(2);
-    gfx->setCursor(x + (w - px) / 2, y);
-    gfx->print(label);
-  } else {
-    gfx->setTextSize(1);
-    gfx->setCursor(x + (w - (int)strlen(label) * 6) / 2, y + 3);
-    gfx->print(label);
-    gfx->setTextSize(2);
-  }
 }
 
 const char *battleTypeName(uint8_t type) {
@@ -3418,10 +3356,10 @@ void drawTypeChip(int x, int y, uint8_t type) {
   int w = typeChipWidth(type);
   gfx->fillRoundRect(x, y, w, 16, 5, lerp565(battleTypeColor(type), UI_WHITE, 5, 8));
   gfx->drawRoundRect(x, y, w, 16, 5, UI_INK);
-  gfx->setTextSize(1);
-  gfx->setTextColor(UI_INK);
-  gfx->setCursor(x + 7, y + 5);
-  gfx->print(label);
+  pen.setTextSize(1);
+  pen.setTextColor(UI_INK);
+  pen.setCursor(x + 7, y + 5);
+  pen.print(label);
 }
 
 int drawTypeChips(int x, int y, const DexEntry &d, bool alignRight) {
@@ -3431,7 +3369,7 @@ int drawTypeChips(int x, int y, const DexEntry &d, bool alignRight) {
   int sx = alignRight ? x - total : x;
   drawTypeChip(sx, y, d.type1);
   if (d.type2 != TYPE_NONE) drawTypeChip(sx + w1 + 4, y, d.type2);
-  gfx->setTextSize(2);
+  pen.setTextSize(2);
   return sx;
 }
 
@@ -3449,41 +3387,30 @@ void drawMatchupRow(int y, const DexEntry &d, bool weak) {
   }
   if (shown == 0) return;
   int x = CX - total / 2;
-  gfx->setTextSize(1);
-  gfx->setTextColor(weak ? UI_BAR_BAD : UI_BAR_OK);
-  gfx->setCursor(x, y + 5);
-  gfx->print(weak ? "x2" : "/2");
+  pen.setTextSize(1);
+  pen.setTextColor(weak ? UI_BAR_BAD : UI_BAR_OK);
+  pen.setCursor(x, y + 5);
+  pen.print(weak ? "x2" : "/2");
   x += mark;
   for (uint8_t i = 0; i < shown; i++) {
     x += 4;
     drawTypeChip(x, y, list[i]);
     x += typeChipWidth(list[i]);
   }
-  gfx->setTextSize(2);
+  pen.setTextSize(2);
 }
 
 void drawWildPrompt() {
-  gfx->fillRoundRect(82, 156, 302, 178, 18, UI_WHITE);
-  gfx->drawRoundRect(82, 156, 302, 178, 18, UI_INK);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_WILD_Q)) * 9, 176);
-  gfx->print(T(S_WILD_Q));
-  char name[28];
-  snprintf(name, sizeof(name), "%s%s Lv.%u", wildPromptShiny ? "*" : "",
-           dexName(wildPromptDex), wildPromptLevel);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(name) * 6, 206);
-  gfx->print(name);
-
-  gfx->fillRoundRect(93, 226, 280, 44, 12, UI_BAR_BAD);
-  gfx->fillRoundRect(93, 278, 280, 44, 12, UI_TRACK);
-  gfx->setTextColor(UI_WHITE);
-  gfx->setCursor(CX - strlen(T(S_FIGHT)) * 6, 240);
-  gfx->print(T(S_FIGHT));
-  gfx->setTextColor(UI_BG_DAY);
-  gfx->setCursor(CX - strlen(T(S_LATER)) * 6, 292);
-  gfx->print(T(S_LATER));
+  pocket::View v{gfx->getFramebuffer()};
+  v.panel({59,77,348,273},28,pocket::ink);
+  v.label(CX,102,307,21,T(S_WILD_Q),pocket::gold);
+  balls::portrait(v,thumbs.get(wildPromptDex),CX,155,72);
+  char name[44];
+  snprintf(name,sizeof name,"%s%s  %s %u",wildPromptShiny?"*":"",dexName(wildPromptDex),
+           gLang==LANG_PL?"Poz.":"Lv.",wildPromptLevel);
+  v.label(CX,207,306,19,name);
+  v.button({93,226,280,44},T(S_FIGHT),pocket::gold);
+  v.button({93,278,280,44},T(S_LATER),pocket::ice);
 }
 
 void drawPetEvent() {
@@ -3500,17 +3427,17 @@ void drawPetEvent() {
     } else if (petEventType == PET_EVENT_HEART) {
       drawMap(SPR_HEART, 32, ex - 32, ey - 32, 2, false);
     } else {
-      gfx->setTextColor(UI_BAR_WARN);
-      gfx->setTextSize(4);
-      gfx->setCursor(ex - 12, ey - 18);
-      gfx->print("*");
+      pen.setTextColor(UI_BAR_WARN);
+      pen.setTextSize(4);
+      pen.setCursor(ex - 12, ey - 18);
+      pen.print("*");
       gfx->fillCircle(ex - 14, ey + 12, 4, UI_WHITE);
       gfx->fillCircle(ex + 16, ey + 10, 4, UI_WHITE);
     }
   }
   if (petEventFeedbackUntil && deadlineActive(now, petEventFeedbackUntil)) {
-    gfx->setTextColor(UI_BAR_WARN);
-    gfx->setTextSize(2);
+    pen.setTextColor(UI_BAR_WARN);
+    pen.setTextSize(2);
     pocket::View feedback{gfx->getFramebuffer()};
     feedback.panel({122,224,222,32},14,pocket::ink);
     feedback.label(CX,240,210,16,petEventMsg,pocket::gold);
@@ -3552,7 +3479,7 @@ void renderBattle() {
     flushStampedFrame();
     return;
   }
-  if (!battleResolved) {
+  {
     view.scene(true);
     char types[36],foe[28];
     typeText(types,sizeof types,DEX_TBL[pet.speciesId]);
@@ -3563,152 +3490,46 @@ void renderBattle() {
     view.fighter(333,foe,battleLevel,battleRun.enemyHp,battleRun.enemyMaxHp,types,pet.isCaught(battleDex));
     drawPocketMon(pmd,pet.speciesId,127,249,110,pet.hat?85:98,pet.hat);
     drawPocketMon(wildPmd,battleDex,339,249,110,98,false);
-    view.battleControls(battleRun,battlePlainMoves,
-      battleTypeName(battleTypeMove(battleRun.player,0)),battleTypeName(battleTypeMove(battleRun.player,1)),
-      battleMsg,battleTurn.enemyDamage);
-    flushStampedFrame();
-    return;
-  }
-  drawGameScene();
-  bool night = sceneHour() < 6 || sceneHour() >= 20;
-  uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
-  const DexEntry &mine = DEX_TBL[pet.speciesId];
-  const DexEntry &wild = DEX_TBL[battleDex];
-
-  gfx->setTextColor(ink);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_WILD_BATTLE)) * 9, 34);
-  gfx->print(T(S_WILD_BATTLE));
-
-  char left[24], right[24];
-  snprintf(left, sizeof(left), "%s Lv.%u", pet.nick[0] ? pet.nick : dexName(pet.speciesId), battlePlayer.level);
-  snprintf(right, sizeof(right), "%s%s Lv.%u", battleShiny ? "*" : "",
-           dexName(battleDex), battleLevel);
-  gfx->setTextSize(2);
-  gfx->setCursor(28, 82);
-  gfx->print(left);
-  int rightLen = strlen(right);
-  int rightTextSize = rightLen <= 12 ? 2 : 1;
-  int rightTextW = rightLen * (rightTextSize == 2 ? 12 : 6);
-  int rightX = 408 - rightTextW;
-  if (rightX < 246) rightX = 246;
-  gfx->setTextSize(rightTextSize);
-  gfx->setCursor(rightX, rightTextSize == 2 ? 82 : 88);
-  gfx->print(right);
-  gfx->setTextSize(2);
-
-  uint16_t playerMax = battleRun.playerMaxHp;
-  uint16_t enemyMax = battleRun.enemyMaxHp;
-  uint16_t playerCur = battleRun.playerHp;
-  uint16_t enemyCur = battleRun.enemyHp;
-  drawBattleHpBar(28, 110, playerCur, playerMax, UI_BAR_OK);
-  drawBattleHpBar(288, 110, enemyCur, enemyMax, UI_BAR_BAD);
-  drawTypeChips(28, 130, mine, false);
-  int wildChipLeft = drawTypeChips(438, 130, wild, true);
-
-  // Links neben den Typ-Chips des Gegners (Gift/Flug usw.). Oben rechts
-  // neben dem Namen liegt der Marker ausserhalb des runden Displays.
-  if (pet.isCaught(battleDex))
-    drawCaughtBattleMarker(wildChipLeft - 36, 122);
-
-  if (pmd.loaded) drawPmdAct(PMD_IDLE, 142, 286, millis(), true, false, 3);
-  else {
-    const uint8_t *th = thumbs.get(pet.speciesId);
-    if (th) drawThumb(th, 94, 166, 3, false);
-  }
-  if (wildPmd.loaded) drawPmdActM(wildPmd, PMD_IDLE, 328, 286, millis(), true, false, 3, false);
-  else {
-    const uint8_t *th = thumbs.get(battleDex);
-    if (th) drawThumb(th, 280, 166, 3, false);
-  }
-
-  if (battleResolved) {
-    const char *res = battleTurn.playerWon ? T(S_WIN) : T(S_LOSS);
-    gfx->setTextColor(battleTurn.playerWon ? UI_BAR_OK : UI_BAR_BAD);
-    gfx->setTextSize(4);
-    gfx->setCursor(CX - strlen(res) * 12, 300);
-    gfx->print(res);
-    char rounds[20], damage[28];
-    snprintf(rounds, sizeof(rounds), T(S_ROUNDS_FMT), battleRun.round);
-    snprintf(damage, sizeof(damage), T(S_DAMAGE_FMT), battleRun.playerDamageTotal, battleRun.enemyDamageTotal);
-    gfx->setTextColor(ink);
-    gfx->setTextSize(2);
-    gfx->setCursor(CX - strlen(rounds) * 6, 334);
-    gfx->print(rounds);
-    bool keepLineShown = battleCatchDone && battleCatchSuccess;
-    if (!keepLineShown) {  // y=356 zajmuje wtedy komunikat o druzynie
-      gfx->setCursor(CX - strlen(damage) * 6, 356);
-      gfx->print(damage);
-    }
-    if (battleTurn.playerWon && !(battleCatchDone && battleCatchTried)) {
-      char reward[20];
-      battleRewardText(reward, sizeof(reward));
-      if (reward[0]) {
-        gfx->setTextColor(UI_BAR_WARN);
-        gfx->setCursor(CX - strlen(reward) * 6, 378);
-        gfx->print(reward);
-      }
-    } else if (battleRespectCatch && battleCatchOffered && !battleCatchDone) {
-      gfx->setTextColor(UI_BAR_WARN);
-      gfx->setTextSize(2);
-      gfx->setCursor(CX - strlen(T(S_CLOSE_CHANCE)) * 6, 378);
-      gfx->print(T(S_CLOSE_CHANCE));
-    }
-    if (battleCatchOffered && !battleCatchDone) {
-      gfx->fillRoundRect(76, 396, 148, 52, 14, UI_BAR_OK);
-      gfx->fillRoundRect(242, 396, 148, 52, 14, UI_TRACK);
-      gfx->setTextColor(UI_BG_DAY);
-      drawBattleButtonLabel(76, 414, 148, T(S_CATCH_WILD));
-      drawBattleButtonLabel(242, 414, 148, T(S_LEAVE_WILD));
+    if(!battleResolved) {
+      view.battleControls(battleRun,battlePlainMoves,
+        battleTypeName(battleTypeMove(battleRun.player,0)),battleTypeName(battleTypeMove(battleRun.player,1)),
+        battleMsg,battleTurn.enemyDamage);
     } else {
-      if (battleCatchDone && battleCatchTried) {
-        const char *catchMsg = battleCatchSuccess ? T(S_CAUGHT_OK) : T(S_ESCAPED);
-        gfx->setTextColor(battleCatchSuccess ? UI_BAR_OK : UI_BAR_BAD);
-        gfx->setTextSize(2);
-        gfx->setCursor(CX - strlen(catchMsg) * 6, 378);
-        gfx->print(catchMsg);
-        const char *keepMsg = !battleCatchSuccess ? nullptr : battleKept ? T(S_KEPT)
-                              : battleTeamFull ? T(S_TEAM_FULL) : T(S_BOX);
-        if (keepMsg) {
-          gfx->setTextColor(UI_BAR_WARN);
-          gfx->setCursor(CX - strlen(keepMsg) * 6, 356);
-          gfx->print(keepMsg);
-        }
-      }
-      gfx->fillRoundRect(118, 396, 230, 52, 14, UI_BAR_OK);
-      gfx->setTextColor(UI_BG_DAY);
-      gfx->setTextSize(3);
-      gfx->setCursor(CX - strlen(T(S_OK)) * 9, 413);
-      gfx->print(T(S_OK));
+      view.label(CX,43,243,25,battleTurn.playerWon?T(S_WIN):T(S_LOSS),pocket::ink);
+      char rounds[36],damage[48],reward[28]={};
+      snprintf(rounds,sizeof rounds,T(S_ROUNDS_FMT),battleRun.round);
+      snprintf(damage,sizeof damage,T(S_DAMAGE_FMT),battleRun.playerDamageTotal,battleRun.enemyDamageTotal);
+      view.label(CX,306,330,19,rounds,pocket::ice);
+      const char *line=damage,*message=reward;
+      if(battleCatchDone && battleCatchTried) {
+        message=battleCatchSuccess?T(S_CAUGHT_OK):T(S_ESCAPED);
+        if(battleCatchSuccess) line=battleKept?T(S_KEPT):battleTeamFull?T(S_TEAM_FULL):T(S_BOX);
+      } else if(battleTurn.playerWon) battleRewardText(reward,sizeof reward);
+      else if(battleRespectCatch && battleCatchOffered && !battleCatchDone) message=T(S_CLOSE_CHANCE);
+      view.label(CX,335,342,18,line);
+      view.label(CX,365,301,19,message,pocket::gold);
+      if(battleCatchOffered && !battleCatchDone) {
+        view.button(pages::catchNow,gLang==LANG_PL?"ZŁAP":T(S_CATCH_WILD),pocket::gold);
+        view.button(pages::leave,T(S_LEAVE_WILD),pocket::ice);
+      } else view.button(pages::closeResult,T(S_OK),pocket::mint);
     }
   }
-
   flushStampedFrame();
 }
 
 // ---------- ficha del bicho (deslizar vertical) ----------
 
-void drawCardStat(int y, const char *label, uint16_t val, uint16_t maxBar, uint16_t color) {
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(96, y);
-  gfx->print(label);
-  char num[8];
-  snprintf(num, sizeof(num), "%u", val);
-  gfx->setCursor(330, y);
-  gfx->print(num);
-  int bw = 160;
-  int fw = (int)val * bw / maxBar;
-  if (fw > bw) fw = bw;
-  gfx->fillRoundRect(150, y + 2, bw, 11, 3, UI_TRACK);
-  if (fw > 2) gfx->fillRoundRect(150, y + 2, fw, 11, 3, color);
+void drawCardStat(int y,const char *label,uint16_t val,uint16_t maxBar,uint16_t color) {
+  pocket::View v{gfx->getFramebuffer()};
+  char num[10];
+  snprintf(num,sizeof num,"%u",val);
+  v.label(103,y+8,102,18,label,pocket::ink);
+  v.meter(238,y+4,151,val,maxBar,color);
+  v.label(355,y+8,64,20,num,pocket::ink);
 }
 
-// ---------- ajuste de hora en pantalla (deslizar abajo) ----------
-// El usuario pone su hora LOCAL a ojo; el firmware la usa tal cual, asi que
-// no hay que gestionar zona horaria. Preserva el dia (no rompe racha/edad).
-
 void openClock() {
+  deviceDetails=false;
   uint32_t e = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
   clockH = (e / 3600) % 24;
   clockM = (e / 60) % 60;
@@ -3728,24 +3549,14 @@ void applyClock() {
   lockTouchBrief();
 }
 
-void drawClockBtn(int x, int y, const char *l) {
-  gfx->fillRoundRect(x, y, 58, 58, 12, UI_WHITE);
-  gfx->drawRoundRect(x, y, 58, 58, 12, UI_INK);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(4);
-  gfx->setCursor(x + 17, y + 15);
-  gfx->print(l);
-}
-
-// pildoras de idioma centradas en y; rellena la activa
-#define LANG_PILL_Y 296
-#define LANG_PILL_H 30
-#define LANG_PILL_X 336          // pildora de idioma (cicla los idiomas al tocar)
-#define LANG_PILL_W 96
-#define SOUND_PILL_X 24
-#define SOUND_PILL_W 116
-#define PSAVE_PILL_X 150
-#define PSAVE_PILL_W 176
+#define LANG_PILL_Y 264
+#define LANG_PILL_H 49
+#define LANG_PILL_X 332
+#define LANG_PILL_W 84
+#define SOUND_PILL_X 50
+#define SOUND_PILL_W 125
+#define PSAVE_PILL_X 183
+#define PSAVE_PILL_W 141
 
 const char *soundModeLabel() {
   switch (audioMode()) {
@@ -3772,20 +3583,14 @@ const char *powerSaveLabel() {
 }
 
 void drawStatusLine(int y, const char *label, const char *value, uint16_t valueColor) {
-  gfx->setTextSize(1);
-  gfx->setTextColor(UI_TRACK);
-  gfx->setCursor(94, y);
-  gfx->print(label);
-  gfx->setTextColor(valueColor);
-  gfx->setCursor(172, y);
-  gfx->print(value);
+  pocket::View v{gfx->getFramebuffer()};
+  v.panel({66,y,334,43},13,pocket::cream);
+  v.label(123,y+21,95,17,label,pocket::track);
+  v.label(277,y+21,196,18,value,valueColor==UI_BAR_OK?0x03c9:valueColor==UI_BAR_WARN?0x9900:pocket::ink);
 }
 
 static const char *const HELP_WORD[] = { "AYUDA", "HELP", "AIDE", "HILFE", "AIUTO", "AJUDA", "POMOC" };
 static_assert(sizeof(HELP_WORD) / sizeof(HELP_WORD[0]) == LANG_COUNT, "HELP_WORD: one row per language");
-static const char *const HELP_OK[] = { "OK", "OK", "OK", "OK", "OK", "OK", "OK" };
-static_assert(sizeof(HELP_OK) / sizeof(HELP_OK[0]) == LANG_COUNT, "HELP_OK: one row per language");
-
 static const char *const HELP_TITLES[][HELP_PAGE_COUNT] = {
   { "CUIDADO", "SUENO/ENERGIA", "MINIJUEGOS", "COMBATE 1", "COMBATE 2", "COLECCION", "EXTRAS", "EXPEDICION" },
   { "CARE", "SLEEP/ENERGY", "MINIGAMES", "BATTLE 1", "BATTLE 2", "COLLECTION", "EXTRAS", "EXPEDITION" },
@@ -3793,7 +3598,7 @@ static const char *const HELP_TITLES[][HELP_PAGE_COUNT] = {
   { "PFLEGE", "SCHLAF/ENERGIE", "MINISPIELE", "KAMPF 1", "KAMPF 2", "SAMMLUNG", "EXTRAS", "EXPEDITION" },
   { "CURA", "SONNO/ENERGIA", "MINIGIOCHI", "LOTTA 1", "LOTTA 2", "COLLEZIONE", "EXTRA", "SPEDIZIONE" },
   { "CUIDADO", "SONO/ENERGIA", "MINIJOGOS", "BATALHA 1", "BATALHA 2", "COLECAO", "EXTRAS", "EXPEDICAO" },
-  { "OPIEKA", "SEN/ENERGIA", "MINIGRY", "WALKA 1", "WALKA 2", "KOLEKCJA", "EXTRA", "WYPRAWA" },
+  { "Opieka", "Sen i energia", "Zabawy", "Walka", "Łapanie", "Kolekcja", "Drużyna", "Wyprawa" },
 };
 static_assert(sizeof(HELP_TITLES) / sizeof(HELP_TITLES[0]) == LANG_COUNT, "HELP_TITLES: one row per language");
 
@@ -3859,70 +3664,23 @@ static const char *const HELP_LINES[][HELP_PAGE_COUNT][HELP_LINE_COUNT] = {
     { "Expedicao: 15/30/60 min.", "Energia gasta ao sair.", "Pet fica disponivel.", "Cuidado/laco melhora premio.", "Recolhe 1 item ao voltar.", "Chip abre este cartao." },
   },
   {
-    { "Glod = wpadka.", "Zabawa dodaje radosc.", "Kapiel czysci brud.", "Glaskanie: radosc/wiez.", "Duza waga zwalnia.", "Cukierek cieszy, tuczy." },
-    { "Sen daje energie.", "Przez sen wolniej spada.", "Swiatlo: spij/wstan.", "Krotki PWR gasi ekran.", "Oszcz. uzywa light sleep.", "Bez erase save zostaje." },
-    { "Pilka: dotknij pilki.", "Zlap: dotykaj ikony.", "Memo: powtorz sekwencje.", "Czysc: dotykaj plam.", "Typ: wybierz przewage.", "Daja rekordy i trening." },
-    { "Szybki: mniej obrazen.", "Wrog rzadziej unika.", "Dostajesz mniej obrazen.", "Mocny: wiecej obrazen.", "Wieksze ryzyko.", "Nie zawsze najlepszy." },
-    { "Unik chroni przed ciosem.", "Udany: Kontra gotowa.", "Nast. atak mocniejszy.", "Odpoczynek leczy 2 razy.", "Odpoczynek daje Gard.", "Typy zmieniaja obrazenia." },
-    { "Pokedex: przesun w bok.", "Wychowane/zlapane licza sie.", "10/25/50/100/151/160/200/251/300/386: ramki.", "Profil: wybierz ramke.", "Znany opis: odglos.", "DZW MAX: dotknij stworka." },
-    { "DZIENNE: male cele.", "Wydarzenia sa rzadkie.", "Dzikie walki opcjonalne.", "Lap po wygranej.", "Serie/medale zostaja.", "Potrzasnij: gra. Marsz=RADO." },
-    { "Wyprawa: 15/30/60 min.", "Energia schodzi na starcie.", "Stworek jest dostepny.", "Opieka/wiez poprawia lup.", "Odbierz 1 przedmiot.", "Chip otwiera te karte." },
+    { "Spójrz na cztery paski.", "Głód? Naciśnij Karm.", "Wybierz owoc.", "Smutno? Pobawcie się!", "Brud? Naciśnij Myj.", "Pogłaszcz przyjaciela." },
+    { "Mało energii?", "Naciśnij Śpij.", "Daj stworkowi odpocząć.", "Sen dodaje energii.", "Żeby znów się bawić,", "naciśnij Obudź." },
+    { "Naciśnij Baw się.", "Piłka: dotykaj piłki.", "Łap owoce, zanim znikną.", "Zapamiętaj kolejność.", "Sprzątaj, dotykając plam.", "Wybierz silniejszy żywioł." },
+    { "Naciśnij Walka.", "Sprawdź żywioł rywala.", "Szukaj napisu Silny.", "Dotknij wybranego ataku.", "Unik pomaga się obronić.", "Odpoczynek przywraca siły." },
+    { "Po walce wybierz ZŁAP.", "Kółko rośnie i maleje.", "Masz cztery sekundy.", "Patrz na jasny pas.", "Gdy zobaczysz TERAZ!", "dotknij raz w dowolnym miejscu." },
+    { "Pudełko pokazuje zdobycze.", "Dotknij obrazka.", "Zobaczysz żywioły.", "Przesuń ekran domu w bok,", "żeby otworzyć Pokédex.", "Strzałki zmieniają stronę." },
+    { "Po złapaniu wybierz drużynę.", "Otwórz Drużynę w domu.", "Dotknij kulki ze stworkiem.", "Sprawdź, kto się pokazał.", "Naciśnij Wybieram.", "Wypuść oddaje go na zawsze." },
+    { "W profilu znajdź Wyprawę.", "Wybierz miejsce i czas.", "Sprawdź koszt energii.", "Spacer daje dodatkową szansę.", "Po powrocie odbierz skarb.", "Znajdziesz go w plecaku." },
   },
 };
 static_assert(sizeof(HELP_LINES) / sizeof(HELP_LINES[0]) == LANG_COUNT, "HELP_LINES: one row per language");
 
 void renderHelp() {
-  helpDirty = false;
-  gfx->fillScreen(UI_BG_DAY);
-  uint8_t lang = (gLang < LANG_COUNT) ? (uint8_t)gLang : (uint8_t)LANG_EN;
-  if (helpPage >= HELP_PAGE_COUNT) helpPage = 0;
-
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  const char *h = HELP_WORD[lang];
-  gfx->setCursor(CX - strlen(h) * 9, 36);
-  gfx->print(h);
-
-  gfx->setTextSize(2);
-  gfx->setTextColor(UI_BAR_BAD);
-  const char *title = HELP_TITLES[lang][helpPage];
-  gfx->setCursor(CX - strlen(title) * 6, 76);
-  gfx->print(title);
-
-  gfx->setTextColor(UI_INK);
-  for (uint8_t i = 0; i < HELP_LINE_COUNT; i++) {
-    const char *line = HELP_LINES[lang][helpPage][i];
-    gfx->setCursor(CX - strlen(line) * 6, 116 + i * 34);
-    gfx->print(line);
-  }
-
-  char pg[12];
-  snprintf(pg, sizeof(pg), "%u/%u", helpPage + 1, HELP_PAGE_COUNT);
-  gfx->setTextColor(UI_TRACK);
-  gfx->setCursor(CX - strlen(pg) * 6, 340);
-  gfx->print(pg);
-
-  if (helpPage > 0) {
-    gfx->fillRoundRect(48, 398, 82, 42, 12, UI_WHITE);
-    gfx->drawRoundRect(48, 398, 82, 42, 12, UI_INK);
-    gfx->setTextColor(UI_INK);
-    gfx->setTextSize(2);
-    gfx->setCursor(72, 412);
-    gfx->print("<<");
-  }
-  gfx->fillRoundRect(154, 398, 158, 42, 12, UI_BAR_OK);
-  gfx->setTextColor(UI_BG_DAY);
-  gfx->setTextSize(2);
-  const char *ok = HELP_OK[lang];
-  gfx->setCursor(154 + (158 - (int)strlen(ok) * 12) / 2, 412);
-  gfx->print(ok);
-  if (helpPage + 1 < HELP_PAGE_COUNT) {
-    gfx->fillRoundRect(336, 398, 82, 42, 12, UI_WHITE);
-    gfx->drawRoundRect(336, 398, 82, 42, 12, UI_INK);
-    gfx->setTextColor(UI_INK);
-    gfx->setCursor(360, 412);
-    gfx->print(">>");
-  }
+  helpDirty=false;
+  if(helpPage>=HELP_PAGE_COUNT) helpPage=0;
+  pocket::View v{gfx->getFramebuffer()};
+  pages::helpPage(v,HELP_TITLES[gLang][helpPage],HELP_LINES[gLang][helpPage],helpPage,HELP_PAGE_COUNT);
   flushStampedFrame();
 }
 
@@ -3936,92 +3694,44 @@ void openHelp() {
 }
 
 void helpTap(int16_t x, int16_t y) {
-  if (y >= 392 && y <= 448) {
-    if (x >= 48 && x <= 130 && helpPage > 0) {
-      helpPage--;
-      helpDirty = true;
-      sfxPlay(SFX_MENU);
-      return;
-    }
-    if (x >= 336 && x <= 418 && helpPage + 1 < HELP_PAGE_COUNT) {
-      helpPage++;
-      helpDirty = true;
-      sfxPlay(SFX_MENU);
-      return;
-    }
-    if (x >= 154 && x <= 312) {
-      helpOpen = false;
-      clockOpen = true;
-      clockDirty = true;
-      lockTouchBrief();
-      sfxPlay(SFX_TAP);
-      return;
-    }
-  }
-  if (x > CX && helpPage + 1 < HELP_PAGE_COUNT) { helpPage++; helpDirty = true; sfxPlay(SFX_MENU); return; }
-  if (x < CX && helpPage > 0) { helpPage--; helpDirty = true; sfxPlay(SFX_MENU); return; }
+  if(pages::back.hit(x,y)) {
+    helpOpen=false;
+    clockOpen=true;
+    clockDirty=true;
+    lockTouchBrief();
+    sfxPlay(SFX_TAP);
+  } else if(pages::left.hit(x,y) || (y<396 && x<CX)) onSwipe(1);
+  else if(pages::right.hit(x,y) || (y<396 && x>CX)) onSwipe(-1);
 }
 
 void renderClock() {
-  clockDirty = false;
-  gfx->fillScreen(UI_BG_DAY);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_SET_TIME)) * 9, 44);
-  gfx->print(T(S_SET_TIME));
-
-  char t[8];
-  snprintf(t, sizeof(t), "%02d:%02d", clockH, clockM);
-  gfx->setTextSize(7);
-  gfx->setCursor(CX - 105, 108);
-  gfx->print(t);
-
-  drawClockBtn(104, 190, "-");  // hora -
-  drawClockBtn(170, 190, "+");  // hora +
-  drawClockBtn(252, 190, "-");  // min -
-  drawClockBtn(318, 190, "+");  // min +
-  gfx->setTextSize(2);
-  gfx->setTextColor(UI_TRACK);
-  gfx->setCursor(120, 256);
-  gfx->print(T(S_HOUR));
-  gfx->setCursor(276, 256);
-  gfx->print(T(S_MIN));
-
-  // selector de sonido: mucho / medio / poco / apagado
-  uint8_t sndMode = audioMode();
-  const char *sl = soundModeLabel();
-  gfx->fillRoundRect(SOUND_PILL_X, LANG_PILL_Y, SOUND_PILL_W, LANG_PILL_H, 8, sndMode ? UI_BAR_OK : UI_WHITE);
-  gfx->drawRoundRect(SOUND_PILL_X, LANG_PILL_Y, SOUND_PILL_W, LANG_PILL_H, 8, UI_INK);
-  gfx->setTextColor(sndMode ? UI_BG_DAY : UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(SOUND_PILL_X + (SOUND_PILL_W - (int)strlen(sl) * 12) / 2, LANG_PILL_Y + 8);
-  gfx->print(sl);
-
-  // selector de ahorro opcional: apagado por defecto, persistente
-  const char *pl = powerSaveLabel();
-  gfx->fillRoundRect(PSAVE_PILL_X, LANG_PILL_Y, PSAVE_PILL_W, LANG_PILL_H, 8, powerSave ? UI_BAR_WARN : UI_WHITE);
-  gfx->drawRoundRect(PSAVE_PILL_X, LANG_PILL_Y, PSAVE_PILL_W, LANG_PILL_H, 8, UI_INK);
-  gfx->setTextColor(powerSave ? UI_BG_DAY : UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(PSAVE_PILL_X + (PSAVE_PILL_W - (int)strlen(pl) * 12) / 2, LANG_PILL_Y + 8);
-  gfx->print(pl);
-
-  // selector de idioma: una pildora que cicla los idiomas al tocar
-  gfx->fillRoundRect(LANG_PILL_X, LANG_PILL_Y, LANG_PILL_W, LANG_PILL_H, 8, UI_WHITE);
-  gfx->drawRoundRect(LANG_PILL_X, LANG_PILL_Y, LANG_PILL_W, LANG_PILL_H, 8, UI_INK);
-  char lp[10];
-  snprintf(lp, sizeof(lp), "%s >", LANG_CODES[gLang]);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(LANG_PILL_X + (LANG_PILL_W - (int)strlen(lp) * 12) / 2, LANG_PILL_Y + 8);
-  gfx->print(lp);
-
+  clockDirty=false;
+  pocket::View v{gfx->getFramebuffer()};
+  bool pl=gLang==LANG_PL;
+  v.scene(false,true);
+  pages::heading(v,deviceDetails?(pl?"Urządzenie":"Info"):T(S_SET_TIME));
+  if(!deviceDetails) {
+    char t[10];
+    snprintf(t,sizeof t,"%02d:%02d",clockH,clockM);
+    v.label(CX,119,256,57,t,pocket::gold);
+    v.label(166,165,120,18,T(S_HOUR));
+    v.label(314,165,120,18,T(S_MIN));
+    for(int i=0;i<4;i++) v.button({104+i*66+(i>=2?16:0),190,58,56},i%2?"+":"-",pocket::cream,27);
+    v.button({SOUND_PILL_X,LANG_PILL_Y,SOUND_PILL_W,LANG_PILL_H},soundModeLabel(),audioMode()?pocket::mint:pocket::cream,17);
+    v.button({PSAVE_PILL_X,LANG_PILL_Y,PSAVE_PILL_W,LANG_PILL_H},powerSaveLabel(),powerSave?pocket::gold:pocket::cream,17);
+    v.button({LANG_PILL_X,LANG_PILL_Y,LANG_PILL_W,LANG_PILL_H},LANG_CODES[gLang],pocket::ice);
+    v.button(pages::details,pl?"O urządzeniu":"Info",pocket::ice);
+    v.button(pages::help,pl?"Pomoc":HELP_WORD[gLang],pocket::cream,17);
+    v.button(pages::save,T(S_OK),pocket::mint);
+    flushStampedFrame();
+    return;
+  }
   char fwLine[34];
   snprintf(fwLine, sizeof(fwLine), "v%s", FW_VERSION);
-  drawStatusLine(334, "FW", fwLine, UI_INK);
-  drawStatusLine(348, "SAVE", pet.saveLoadedFromNvs ? T(S_OK) : T(S_STATUS_NEW), pet.saveLoadedFromNvs ? UI_BAR_OK : UI_BAR_WARN);
-  drawStatusLine(362, "SD", sdReady ? "OK" : "NO", sdReady ? UI_BAR_OK : UI_BAR_WARN);
-  drawStatusLine(376, "SPR", (pmd.loaded || mon.loaded) ? T(S_OK) : T(S_STATUS_FLASH_NO), (pmd.loaded || mon.loaded) ? UI_BAR_OK : UI_BAR_WARN);
+  drawStatusLine(96, "FW", fwLine, UI_INK);
+  drawStatusLine(149, "SAVE", pet.saveLoadedFromNvs ? T(S_OK) : T(S_STATUS_NEW), pet.saveLoadedFromNvs ? UI_BAR_OK : UI_BAR_WARN);
+  drawStatusLine(202, "SD", sdReady ? "OK" : "NO", sdReady ? UI_BAR_OK : UI_BAR_WARN);
+  drawStatusLine(255, "SPR", (pmd.loaded || mon.loaded) ? T(S_OK) : T(S_STATUS_FLASH_NO), (pmd.loaded || mon.loaded) ? UI_BAR_OK : UI_BAR_WARN);
   char petLine[32];
   if (pet.isEgg()) snprintf(petLine, sizeof(petLine), "%s", T(S_EGG_HDR));
   else {
@@ -4029,25 +3739,22 @@ void renderClock() {
     snprintf(level, sizeof(level), T(S_LEVEL_SHORT_FMT), pet.level());
     snprintf(petLine, sizeof(petLine), "#%d %s", pet.speciesId, level);
   }
-  drawStatusLine(390, "PET", petLine, UI_INK);
+  drawStatusLine(308, "PET", petLine, UI_INK);
 
-  gfx->fillRoundRect(96, 404, 110, 40, 13, UI_WHITE);
-  gfx->drawRoundRect(96, 404, 110, 40, 13, UI_INK);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  const char *hw = HELP_WORD[gLang];
-  gfx->setCursor(96 + (110 - (int)strlen(hw) * 12) / 2, 417);
-  gfx->print(hw);
-
-  gfx->fillRoundRect(230, 404, 156, 40, 13, UI_BAR_OK);
-  gfx->setTextColor(UI_BG_DAY);
-  gfx->setTextSize(3);
-  gfx->setCursor(230 + (156 - 36) / 2, 414);
-  gfx->print(T(S_OK));
+  pages::nav(v,false,false);
   flushStampedFrame();
 }
 
 void clockTap(int16_t x, int16_t y) {
+  if(deviceDetails || pages::details.hit(x,y)) {
+    if(!deviceDetails || pages::back.hit(x,y)) {
+      deviceDetails=!deviceDetails;
+      clockDirty=true;
+      lockTouchBrief();
+      sfxPlay(SFX_MENU);
+    }
+    return;
+  }
   if (y >= 190 && y <= 248) {  // fila de botones +/-
     if (x >= 104 && x < 162) clockH = (clockH + 23) % 24;
     else if (x >= 170 && x < 228) clockH = (clockH + 1) % 24;
@@ -4076,8 +3783,8 @@ void clockTap(int16_t x, int16_t y) {
       return;
     }
   }
-  if (y >= 404 && y <= 444 && x >= 96 && x <= 206) { openHelp(); return; }
-  if (y >= 404 && y <= 444 && x >= 230 && x <= 386) { applyClock(); return; }
+  if (pages::help.hit(x,y)) { openHelp(); return; }
+  if (pages::save.hit(x,y)) { applyClock(); return; }
 }
 
 // llama + numero de racha arriba a la izquierda
@@ -4088,10 +3795,10 @@ void drawStreakBadge() {
   gfx->fillTriangle(x + 8, y + 7, x + 4, y + 17, x + 12, y + 17, UI_BAR_WARN);
   char s[6];
   snprintf(s, sizeof(s), "%u", pet.streak);
-  gfx->setTextColor(inkColor());
-  gfx->setTextSize(2);
-  gfx->setCursor(x + 22, y + 2);
-  gfx->print(s);
+  pen.setTextColor(inkColor());
+  pen.setTextSize(2);
+  pen.setCursor(x + 22, y + 2);
+  pen.print(s);
 }
 
 // banner temporal: medalla nueva o hito de racha
@@ -4125,13 +3832,13 @@ void drawCelebration() {
   if (!l1) return;
   gfx->fillRoundRect(73, 150, 320, 96, 16, UI_BAR_WARN);
   gfx->drawRoundRect(73, 150, 320, 96, 16, UI_INK);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(l1) * 9, 176);
-  gfx->print(l1);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(l2) * 6, 212);
-  gfx->print(l2);
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(l1) * 9, 176);
+  pen.print(l1);
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(l2) * 6, 212);
+  pen.print(l2);
 }
 
 uint16_t collectionFrameColor(uint8_t frame) {
@@ -4140,11 +3847,6 @@ uint16_t collectionFrameColor(uint8_t frame) {
     0x7BEF, 0xD452, 0xFD20, 0x051D,
   };
   return COLORS[frame < sizeof(COLORS) / sizeof(COLORS[0]) ? frame : 0];
-}
-
-void drawCaughtBattleMarker(int x, int y) {
-  // Gleicher 16er-Pokeball wie im Minispiel, 2x neben den Typ-Chips (32 px).
-  drawMap(SPR_ICON_PLAY, 16, x, y, 2, false);
 }
 
 static void drawFrameCorner(int x, int y, int sx, int sy, uint16_t color, uint8_t len) {
@@ -4201,33 +3903,20 @@ void drawMedalBadge(int x, int y, int i) {
   bool got = pet.hasMedal(1 << i);
   gfx->fillRoundRect(x, y, 100, 24, 6, got ? UI_BAR_OK : UI_TRACK);
   if (!got) gfx->drawRoundRect(x, y, 100, 24, 6, UI_TRACK);
-  gfx->setTextColor(got ? UI_BG_DAY : 0x9492);
-  gfx->setTextSize(2);
-  gfx->setCursor(x + (100 - (int)strlen(medalLabel(i)) * 12) / 2, y + 5);
-  gfx->print(medalLabel(i));
+  pen.setTextColor(got ? UI_BG_DAY : 0x9492);
+  pen.setTextSize(2);
+  pen.setCursor(x + (100 - (int)strlen(medalLabel(i)) * 12) / 2, y + 5);
+  pen.print(medalLabel(i));
 }
 
 // pagina 0: perfil (retrato grande, identidad, racha, vinculo, baya)
 void renderCardProfile() {
-  const DexEntry &d = DEX_TBL[pet.speciesId];
   const char *nm = pet.nick[0] ? pet.nick : dexName(pet.speciesId);
   char head[26];
   snprintf(head, sizeof(head), T(S_NAME_FMT), pet.shiny ? "*" : "", nm, pet.level());
-  gfx->setTextColor(d.accent);
-  // auto-encoge: a tamano 3 los nombres largos no caben en la franja estrecha de
-  // arriba de la pantalla redonda, asi que se cortaban por el borde
-  int hlen = strlen(head);
-  int hts = (hlen <= 11) ? 3 : 2;
-  gfx->setTextSize(hts);
-  gfx->setCursor(CX - hlen * (hts == 3 ? 9 : 6), hts == 3 ? 34 : 40);
-  gfx->print(head);
-  if (pet.nick[0]) {  // especie real bajo el apodo
-    gfx->setTextColor(UI_TRACK);
-    gfx->setTextSize(2);
-    const char *speciesName = dexName(pet.speciesId);
-    gfx->setCursor(CX - (strlen(speciesName) + 2) * 6, 64);
-    gfx->printf("(%s)", speciesName);
-  }
+  pocket::View header{gfx->getFramebuffer()};
+  pages::heading(header,head);
+  if(pet.nick[0]) header.label(CX,84,252,16,dexName(pet.speciesId),pocket::ink);
 
   drawCollectionFrame(pet.collectionFrame);
   drawPocketMon(pmd,pet.speciesId,CX,206,125,pet.hat?89:114,pet.hat);
@@ -4235,17 +3924,14 @@ void renderCardProfile() {
   wardrobe::profileButton(view,pet.hat);
 
   // racha con llama
-  int sx = 138, sy = 224;
-  gfx->fillTriangle(sx + 8, sy, sx + 1, sy + 18, sx + 15, sy + 18, UI_BAR_BAD);
-  gfx->fillTriangle(sx + 8, sy + 7, sx + 4, sy + 18, sx + 12, sy + 18, UI_BAR_WARN);
-  char rl[30];
-  snprintf(rl, sizeof(rl), T(S_STREAK_FMT), pet.streak, pet.bestStreak);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(sx + 24, sy + 2);
-  gfx->print(rl);
-
-  drawCardStat(258, T(S_VIN), pet.bond, 100, C565(0xd4, 0x52, 0x7e));
+  char rl[40];
+  snprintf(rl,sizeof rl,T(S_STREAK_FMT),pet.streak,pet.bestStreak);
+  view.label(CX,226,220,17,rl,pocket::ink);
+  view.meter(CX,263,168,pet.bond,100,0xd28f);
+  view.label(108,267,75,17,gLang==LANG_PL?"Więź":T(S_VIN),pocket::ink);
+  char bond[8];
+  snprintf(bond,sizeof bond,"%u",pet.bond);
+  view.label(351,267,57,18,bond,pocket::ink);
 
   const char *berry = !pet.berryKnown ? T(S_BERRY_UNK)
                       : pet.lovesBerry(0) ? T(S_BERRY_RED)
@@ -4254,44 +3940,16 @@ void renderCardProfile() {
   char info[40];
   snprintf(info, sizeof(info), T(S_INFO_FMT), berry,
            (unsigned long)(pet.ageMinutes / 1440));
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(info) * 6, 296);
-  gfx->print(info);
-
-  gfx->setTextColor(UI_TRACK);
-  gfx->setCursor(CX - strlen(T(S_RENAME_HINT)) * 6, 326);
-  gfx->print(T(S_RENAME_HINT));
-
-  const char *rank = T((StrId)(S_RANK_TRAINER + pet.collectionRank()));
-  char known[22], frame[22];
-  snprintf(known, sizeof(known), T(S_KNOWN_FMT), pet.knownDexCount(), DEX_COUNT);
-  snprintf(frame, sizeof(frame), T(S_FRAME_FMT), pet.collectionFrame + 1, pet.unlockedCollectionFrameCount());
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(1);
-  gfx->setCursor(CX - (int)strlen(T(S_COLLECTION)) * 3, 344);
-  gfx->print(T(S_COLLECTION));
-  gfx->setTextColor(collectionFrameColor(pet.collectionFrame));
-  gfx->setCursor(CX - (int)strlen(rank) * 3, 356);
-  gfx->print(rank);
-  gfx->setTextColor(UI_TRACK);
-  gfx->setCursor(CX - (int)strlen(known) * 3, 368);
-  gfx->print(known);
-
-  gfx->fillRoundRect(74, 374, 52, 18, 6, UI_WHITE);
-  gfx->drawRoundRect(74, 374, 52, 18, 6, UI_INK);
-  gfx->fillRoundRect(340, 374, 52, 18, 6, UI_WHITE);
-  gfx->drawRoundRect(340, 374, 52, 18, 6, UI_INK);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(94, 376);
-  gfx->print("<");
-  gfx->setCursor(360, 376);
-  gfx->print(">");
-  gfx->setTextSize(1);
-  gfx->setCursor(CX - (int)strlen(frame) * 3, 380);
-  gfx->print(frame);
-  gfx->setTextSize(2);
+  view.label(CX,288,350,16,info,pocket::ink);
+  view.label(CX,317,361,16,gLang==LANG_PL?"Dotknij imienia, żeby je zmienić":T(S_RENAME_HINT),pocket::track);
+  char known[56],frame[32],count[28];
+  snprintf(count,sizeof count,T(S_KNOWN_FMT),pet.knownDexCount(),DEX_COUNT);
+  snprintf(known,sizeof known,"%s   %s",T((StrId)(S_RANK_TRAINER+pet.collectionRank())),count);
+  snprintf(frame,sizeof frame,T(S_FRAME_FMT),pet.collectionFrame+1,pet.unlockedCollectionFrameCount());
+  view.label(CX,342,334,16,known,pocket::ink);
+  view.button({84,354,56,36},"<",pocket::ice);
+  view.button({326,354,56,36},">",pocket::ice);
+  view.label(CX,372,179,17,frame,pocket::ink);
 }
 
 StrId personalityNameId(PetPersonality p) {
@@ -4325,18 +3983,13 @@ uint16_t personalityColor(PetPersonality p) {
 }
 
 void drawPersonalityRecord(int x, int y, const char *label, uint16_t val, uint16_t color) {
-  gfx->fillRoundRect(x, y, 118, 34, 8, UI_WHITE);
-  gfx->drawRoundRect(x, y, 118, 34, 8, color);
-  gfx->setTextColor(color);
-  gfx->setTextSize(1);
-  gfx->setCursor(x + 10, y + 6);
-  gfx->print(label);
+  pocket::View v{gfx->getFramebuffer()};
+  v.panel({x,y,111,39},12,pocket::ice);
+  v.panel({x+5,y+9,5,21},2,color);
   char num[8];
-  snprintf(num, sizeof(num), "%u", val);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(x + 118 - 12 - (int)strlen(num) * 12, y + 14);
-  gfx->print(num);
+  snprintf(num,sizeof num,"%u",val);
+  v.label(x+42,y+20,60,15,label,pocket::ink);
+  v.label(x+91,y+20,34,17,num,pocket::ink);
 }
 
 // pagina 1: personalidad calculada + records largos, sin tocar balance
@@ -4347,41 +4000,42 @@ void renderCardPersonality() {
   const char *hint = T(personalityHintId(pers));
   uint16_t col = personalityColor(pers);
 
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(title) * 9, 44);
-  gfx->print(title);
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(title) * 9, 44);
+  pen.print(title);
 
-  gfx->fillRoundRect(62, 86, 342, 70, 16, col);
-  gfx->setTextColor(UI_BG_DAY);
+  gfx->fillRoundRect(62, 86, 342, 70, 16, pocket::ink);
+  gfx->fillCircle(88,112,9,col);
+  pen.setTextColor(UI_BG_DAY);
   int nts = (strlen(name) <= 10) ? 3 : 2;
-  gfx->setTextSize(nts);
-  gfx->setCursor(CX - strlen(name) * (nts == 3 ? 9 : 6), nts == 3 ? 104 : 111);
-  gfx->print(name);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(hint) * 6, 136);
-  gfx->print(hint);
+  pen.setTextSize(nts);
+  pen.setCursor(CX - strlen(name) * (nts == 3 ? 9 : 6), nts == 3 ? 104 : 111);
+  pen.print(name);
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(hint) * 6, 136);
+  pen.print(hint);
 
   drawCardStat(182, T(S_VIN), pet.bond, 100, C565(0xd4, 0x52, 0x7e));
   drawCardStat(220, T(S_BAR_JOY), pet.joy, 100, UI_BAR_WARN);
 
   char age[20];
   snprintf(age, sizeof(age), T(S_AGE_DAYS_FMT), (unsigned long)(pet.ageMinutes / 1440));
-  gfx->setTextColor(UI_TRACK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(age) * 6, 258);
-  gfx->print(age);
+  pen.setTextColor(UI_TRACK);
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(age) * 6, 245);
+  pen.print(age);
 
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(T(S_RECORDS)) * 6, 270);
-  gfx->print(T(S_RECORDS));
-  drawPersonalityRecord(52, 294, T(S_GAME_BALL), pet.gameHi, UI_BAR_OK);
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(T(S_RECORDS)) * 6, 270);
+  pen.print(T(S_RECORDS));
+  drawPersonalityRecord(61, 294, T(S_GAME_BALL), pet.gameHi, UI_BAR_OK);
   drawPersonalityRecord(178, 294, T(S_GAME_CATCH), pet.catchHi, UI_BAR_WARN);
-  drawPersonalityRecord(304, 294, T(S_GAME_MEMO), pet.memoHi, 0x4C98);
-  drawPersonalityRecord(52, 334, T(S_GAME_CLEAN), pet.cleanHi, UI_BAR_OK);
-  drawPersonalityRecord(178, 334, T(S_GAME_TYPE), pet.typeHi, 0xF3B7);
-  drawPersonalityRecord(304, 334, T(S_BATTLE), pet.bestBattleStreak, UI_BAR_BAD);
+  drawPersonalityRecord(295, 294, T(S_GAME_MEMO), pet.memoHi, 0x4C98);
+  drawPersonalityRecord(61, 340, T(S_GAME_CLEAN), pet.cleanHi, UI_BAR_OK);
+  drawPersonalityRecord(178, 340, T(S_GAME_TYPE), pet.typeHi, 0xF3B7);
+  drawPersonalityRecord(295, 340, T(S_BATTLE), pet.bestBattleStreak, UI_BAR_BAD);
 }
 
 StrId dailyGoalLabelId(uint8_t goalType) {
@@ -4411,38 +4065,26 @@ void drawDailyGoalRow(int y, uint8_t idx) {
   uint8_t target = pet.dailyGoalTarget(type);
   uint8_t progress = pet.dailyGoalProgress[idx] > target ? target : pet.dailyGoalProgress[idx];
   bool done = pet.dailyGoalComplete(idx);
-  uint16_t col = dailyGoalColor(type);
-  gfx->fillRoundRect(58, y, 350, 52, 12, done ? col : UI_WHITE);
-  gfx->drawRoundRect(58, y, 350, 52, 12, col);
-  gfx->setTextSize(2);
-  gfx->setTextColor(done ? UI_BG_DAY : UI_INK);
-  gfx->setCursor(82, y + 18);
-  gfx->print(T(dailyGoalLabelId(type)));
-
-  char prog[12];
-  snprintf(prog, sizeof(prog), "%u/%u", progress, target);
-  gfx->setCursor(286, y + 18);
-  gfx->print(done ? T(S_DONE) : prog);
-  if (done) {
-    gfx->fillCircle(374, y + 26, 12, UI_BG_DAY);
-    gfx->setTextColor(col);
-    gfx->setCursor(368, y + 18);
-    gfx->print("v");
-  }
+  pocket::View v{gfx->getFramebuffer()};
+  v.panel({61,y,344,60},16,done?pocket::mint:pocket::ice);
+  v.label(183,y+21,223,18,T(dailyGoalLabelId(type)),pocket::ink);
+  char prog[14];
+  snprintf(prog,sizeof prog,"%u/%u",progress,target);
+  v.label(349,y+21,90,17,done?T(S_DONE):prog,pocket::ink);
+  v.meter(CX,y+39,290,progress,target,dailyGoalColor(type));
 }
 
-// pagina 2: objetivos diarios
 void renderCardDaily() {
   pet.ensureDailyGoals();
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_DAILY)) * 9, 44);
-  gfx->print(T(S_DAILY));
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(T(S_DAILY)) * 9, 44);
+  pen.print(T(S_DAILY));
   const char *phase = T(dayPhaseTextId(currentDayPhase()));
-  gfx->setTextColor(UI_TRACK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(phase) * 6, 74);
-  gfx->print(phase);
+  pen.setTextColor(UI_TRACK);
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(phase) * 6, 74);
+  pen.print(phase);
 
   uint8_t done = 0;
   for (uint8_t i = 0; i < DAILY_GOAL_COUNT; i++) {
@@ -4452,10 +4094,10 @@ void renderCardDaily() {
 
   char bonus[24];
   snprintf(bonus, sizeof(bonus), "%s %u/%u", T(S_REWARD), done, DAILY_GOAL_COUNT);
-  gfx->setTextColor(done == DAILY_GOAL_COUNT ? UI_BAR_OK : UI_TRACK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(bonus) * 6, 324);
-  gfx->print(bonus);
+  pen.setTextColor(done == DAILY_GOAL_COUNT ? UI_BAR_OK : UI_TRACK);
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(bonus) * 6, 324);
+  pen.print(bonus);
 }
 
 #define BOX_ROWS 5
@@ -4551,41 +4193,24 @@ void renderCardBox() {
 
 // pagina 3: combate (4 barras + botones)
 void renderCardStats() {
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_BATTLE)) * 9, 48);
-  gfx->print(T(S_BATTLE));
+  pocket::View stats{gfx->getFramebuffer()};
+  pages::heading(stats,gLang==LANG_PL?"Moja siła":T(S_BATTLE));
 
-  drawCardStat(112, T(S_STAT_ATK), pet.atkStat(), 260, UI_BAR_BAD);
-  drawCardStat(150, T(S_STAT_DEF), pet.defStat(), 260, 0x4C98);
-  drawCardStat(188, T(S_STAT_SPE), pet.speStat(), 260, UI_BAR_WARN);
-  drawCardStat(226, T(S_STAT_WGT), pet.weight, 100, 0xB3C8);
+  drawCardStat(112, gLang==LANG_PL?"Atak":T(S_STAT_ATK), pet.atkStat(), 260, UI_BAR_BAD);
+  drawCardStat(150, gLang==LANG_PL?"Obrona":T(S_STAT_DEF), pet.defStat(), 260, 0x4C98);
+  drawCardStat(188, gLang==LANG_PL?"Szybkość":T(S_STAT_SPE), pet.speStat(), 260, UI_BAR_WARN);
+  drawCardStat(226, gLang==LANG_PL?"Waga":T(S_STAT_WGT), pet.weight, 100, 0xB3C8);
 
   char wl[20], bs[18], bb[16];
   snprintf(wl, sizeof(wl), T(S_WL_FMT), pet.battleWins, pet.battleLosses);
   snprintf(bs, sizeof(bs), T(S_BSTREAK_FMT), pet.battleStreak);
   snprintf(bb, sizeof(bb), T(S_BBEST_FMT), pet.bestBattleStreak);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(74, 266);
-  gfx->print(wl);
-  gfx->setCursor(210, 266);
-  gfx->print(bs);
-  gfx->setCursor(334, 266);
-  gfx->print(bb);
-
-  gfx->fillRoundRect(96, 294, 274, 36, 11, 0x4C98);
-  gfx->setTextColor(UI_BG_DAY);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(T(S_WILD_BATTLE)) * 6, 305);
-  gfx->print(T(S_WILD_BATTLE));
-
-  // boton: saco de entrenamiento de fuerza
-  gfx->fillRoundRect(96, 338, 274, 36, 11, UI_BAR_BAD);
-  gfx->setTextColor(UI_BG_DAY);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(T(S_TRAIN_STR)) * 6, 349);
-  gfx->print(T(S_TRAIN_STR));
+  pocket::View v{gfx->getFramebuffer()};
+  v.label(134,266,145,17,wl,pocket::ink);
+  v.label(258,266,100,17,bs,pocket::ink);
+  v.label(359,266,92,17,bb,pocket::ink);
+  v.button({96,290,274,42},gLang==LANG_PL?"Walka":T(S_WILD_BATTLE),pocket::gold);
+  v.button({96,339,274,42},gLang==LANG_PL?"Trenuj siłę":T(S_TRAIN_STR),pocket::mint);
 }
 
 // pagina 2: medallas con etiqueta descriptiva
@@ -4595,43 +4220,34 @@ void renderCardMedals() {
     if (pet.hasMedal(1 << i)) got++;
   char head[20];
   snprintf(head, sizeof(head), T(S_MEDALS_FMT), got, MED_COUNT);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(head) * 9, 48);
-  gfx->print(head);
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(head) * 9, 48);
+  pen.print(head);
 
   for (int i = 0; i < MED_COUNT; i++) {
-    int x = 28 + (i % 2) * 206, y = 104 + (i / 2) * 54;
-    bool g = pet.hasMedal(1 << i);
-    gfx->fillRoundRect(x, y, 196, 44, 10, g ? UI_BAR_OK : UI_TRACK);
-    if (g) {  // marca de conseguida
-      gfx->fillCircle(x + 22, y + 22, 11, UI_BG_DAY);
-      gfx->setTextColor(UI_BAR_OK);
-      gfx->setTextSize(2);
-      gfx->setCursor(x + 16, y + 13);
-      gfx->print("v");
-    }
-    gfx->setTextColor(g ? UI_BG_DAY : 0x8410);
-    gfx->setTextSize(2);
-    gfx->setCursor(x + 44, y + 14);
-    gfx->print(medalDesc(i));
+    int x=i==MED_COUNT-1?145:52+i%2*184,y=93+(i/2)*58;
+    bool got=pet.hasMedal(1<<i);
+    pocket::View v{gfx->getFramebuffer()};
+    v.panel({x,y,176,49},14,got?pocket::mint:pocket::ice);
+    v.oval(x+22,y+24,14,14,got?pocket::gold:pocket::track);
+    v.label(x+22,y+24,22,17,got?"*":"-",got?pocket::ink:pocket::cream);
+    v.label(x+105,y+24,128,16,medalDesc(i),pocket::ink);
   }
 }
 
-// pagina 3: progreso (nivel, evolucion, descuidos) — saca a la luz mecanicas
-// que antes eran invisibles (cuanto falta para subir/evolucionar y por que)
 void renderCardProgress() {
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_PROGRESS)) * 9, 44);
-  gfx->print(T(S_PROGRESS));
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(T(S_PROGRESS)) * 9, 44);
+  pen.print(T(S_PROGRESS));
 
   // nivel grande
   char lv[10];
   snprintf(lv, sizeof(lv), T(S_LVL_FMT), pet.level());
-  gfx->setTextSize(5);
-  gfx->setCursor(CX - strlen(lv) * 15, 86);
-  gfx->print(lv);
+  pen.setTextSize(5);
+  pen.setCursor(CX - strlen(lv) * 15, 86);
+  pen.print(lv);
 
   // barra de progreso al siguiente nivel (1 nivel = 60 min de juego)
   uint8_t into = pet.ageMinutes % MINUTES_PER_LEVEL;
@@ -4641,15 +4257,15 @@ void renderCardProgress() {
   if (fw > 0) gfx->fillRoundRect(bx + 2, by + 2, fw, bh - 4, 5, UI_BAR_OK);
   char nx[26];
   snprintf(nx, sizeof(nx), T(S_NEXT_LVL_FMT), MINUTES_PER_LEVEL - into, pet.level() + 1);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(nx) * 6, by + 32);
-  gfx->print(nx);
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(nx) * 6, by + 32);
+  pen.print(nx);
 
   // estado de evolucion
-  gfx->setTextColor(UI_TRACK);
-  gfx->setCursor(CX - strlen(T(S_EVO_LABEL)) * 6, 230);
-  gfx->print(T(S_EVO_LABEL));
+  pen.setTextColor(UI_TRACK);
+  pen.setCursor(CX - strlen(T(S_EVO_LABEL)) * 6, 230);
+  pen.print(T(S_EVO_LABEL));
   char evoBuf[28];
   const char *evo;
   uint16_t evoCol = UI_INK;
@@ -4668,16 +4284,16 @@ void renderCardProgress() {
       evo = evoBuf;
     }
   }
-  gfx->setTextColor(evoCol);
-  gfx->setCursor(CX - strlen(evo) * 6, 256);
-  gfx->print(evo);
+  pen.setTextColor(evoCol);
+  pen.setCursor(CX - strlen(evo) * 6, 256);
+  pen.print(evo);
 
   // descuidos (retrasan la evolucion)
   char ms[24];
   snprintf(ms, sizeof(ms), T(S_MISTAKES_FMT), pet.careMistakes);
-  gfx->setTextColor(pet.careMistakes > 0 ? UI_BAR_BAD : UI_INK);
-  gfx->setCursor(CX - strlen(ms) * 6, 312);
-  gfx->print(ms);
+  pen.setTextColor(pet.careMistakes > 0 ? UI_BAR_BAD : UI_INK);
+  pen.setCursor(CX - strlen(ms) * 6, 312);
+  pen.print(ms);
 }
 
 StrId stepRewardTextId(uint8_t index) {
@@ -4687,24 +4303,19 @@ StrId stepRewardTextId(uint8_t index) {
 }
 
 void renderCardSteps() {
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_STEPS)) * 9, 44);
-  gfx->print(T(S_STEPS));
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(T(S_STEPS)) * 9, 44);
+  pen.print(T(S_STEPS));
 
   char today[28], total[28];
   snprintf(today, sizeof(today), T(S_STEPS_TODAY_FMT), (unsigned long)pet.stepsToday);
   snprintf(total, sizeof(total), T(S_STEPS_TOTAL_FMT), (unsigned long)pet.stepsTotal);
-  gfx->fillRoundRect(42, 76, 184, 58, 14, UI_WHITE);
-  gfx->drawRoundRect(42, 76, 184, 58, 14, UI_BAR_OK);
-  gfx->fillRoundRect(240, 76, 184, 58, 14, UI_WHITE);
-  gfx->drawRoundRect(240, 76, 184, 58, 14, UI_BAR_WARN);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(42 + (184 - (int)strlen(today) * 12) / 2, 99);
-  gfx->print(today);
-  gfx->setCursor(240 + (184 - (int)strlen(total) * 12) / 2, 99);
-  gfx->print(total);
+  pocket::View v{gfx->getFramebuffer()};
+  v.panel({64,89,164,50},16,pocket::mint);
+  v.panel({238,89,164,50},16,pocket::ice);
+  v.label(146,114,151,19,today,pocket::ink);
+  v.label(320,114,151,19,total,pocket::ink);
 
   char rank[24], shiny[24], catchBuf[24];
   snprintf(rank, sizeof(rank), T(S_TRAIL_RANK_FMT), pet.stepTrailRank());
@@ -4712,39 +4323,22 @@ void renderCardSteps() {
   uint16_t denominator = units ? (uint16_t)((4096U + units / 2U) / units) : 0;
   snprintf(shiny, sizeof(shiny), T(S_SHINY_LUCK_FMT), denominator);
   snprintf(catchBuf, sizeof(catchBuf), T(S_CATCH_BONUS_FMT), pet.stepCatchBonus());
-  gfx->setTextColor(UI_BAR_WARN);
-  gfx->setCursor(CX - (int)strlen(rank) * 6, 158);
-  gfx->print(rank);
-  gfx->setTextColor(UI_TRACK);
-  gfx->setTextSize(1);
-  gfx->setCursor(76, 184);
-  gfx->print(shiny);
-  gfx->setCursor(300, 184);
-  gfx->print(catchBuf);
-
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(T(S_DAILY)) * 6, 208);
-  gfx->print(T(S_DAILY));
-  for (uint8_t i = 0; i < STEP_DAILY_GOAL_COUNT; i++) {
-    uint32_t goal = pet.stepGoal(i);
-    uint32_t progress = pet.stepsToday < goal ? pet.stepsToday : goal;
-    bool done = pet.stepGoalComplete(i);
-    int y = 224 + i * 48;
-    uint16_t col = i == 0 ? UI_BAR_OK : (i == 1 ? UI_BAR_WARN : UI_BAR_BAD);
-    gfx->fillRoundRect(48, y, 370, 38, 10, done ? col : UI_WHITE);
-    gfx->drawRoundRect(48, y, 370, 38, 10, col);
-    gfx->setTextColor(done ? UI_BG_DAY : UI_INK);
-    gfx->setTextSize(1);
-    char goalText[18], prog[18];
-    snprintf(goalText, sizeof(goalText), T(S_STEP_GOAL_FMT), (unsigned long)goal);
-    snprintf(prog, sizeof(prog), "%lu/%lu", (unsigned long)progress, (unsigned long)goal);
-    gfx->setCursor(66, y + 9);
-    gfx->print(goalText);
-    gfx->setCursor(232, y + 9);
-    gfx->print(T(stepRewardTextId(i)));
-    gfx->setCursor(354, y + 9);
-    gfx->print(done ? T(S_DONE) : prog);
+  pen.setTextColor(UI_BAR_WARN);
+  v.label(CX,156,310,18,rank,pocket::ink);
+  v.label(145,182,167,17,shiny,pocket::track);
+  v.label(321,182,167,17,catchBuf,pocket::track);
+  v.label(CX,209,279,17,T(S_DAILY),pocket::ink);
+  for(int i=0;i<STEP_DAILY_GOAL_COUNT;i++) {
+    uint32_t goal=pet.stepGoal(i);
+    uint32_t progress=pet.stepsToday<goal?pet.stepsToday:goal;
+    int y=225+i*53;
+    bool done=pet.stepGoalComplete(i);
+    char prog[26];
+    snprintf(prog,sizeof prog,"%lu / %lu",(unsigned long)progress,(unsigned long)goal);
+    v.panel({69,y,328,47},14,done?pocket::mint:pocket::ice);
+    v.label(147,y+17,143,17,T(stepRewardTextId(i)),pocket::ink);
+    v.label(303,y+17,159,16,done?T(S_DONE):prog,pocket::ink);
+    v.meter(CX,y+31,277,progress,goal,pocket::gold);
   }
 }
 
@@ -4836,6 +4430,7 @@ bool inExpeditionHudHit(int16_t x, int16_t y) {
 
 void openExpeditionCard() {
   cardOpen = true;
+  bagOpen=false;
   cardPage = 7;
   expeditionTrainChoiceOpen = false;
   cardDirty = true;
@@ -4863,49 +4458,26 @@ void drawExpeditionHud() {
   gfx->fillRoundRect(EXP_HUD_X, EXP_HUD_Y, EXP_HUD_W, EXP_HUD_H, 8, UI_WHITE);
   gfx->drawRoundRect(EXP_HUD_X, EXP_HUD_Y, EXP_HUD_W, EXP_HUD_H, 8, color);
   gfx->fillCircle(EXP_HUD_X + 17, EXP_HUD_Y + 17, 9, color);
-  gfx->setTextColor(UI_WHITE);
-  gfx->setTextSize(1);
-  gfx->setCursor(EXP_HUD_X + 14, EXP_HUD_Y + 12);
-  if (state == EXP_HUD_READY) gfx->print("!");
-  else if (state == EXP_HUD_BAG) gfx->print("+");
-  else gfx->print(">");
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(1);
-  gfx->setCursor(EXP_HUD_X + 31, EXP_HUD_Y + 13);
-  gfx->print(label);
-}
-
-void drawExpeditionItem(int x, int y, ExpeditionItem item) {
-  const int w = 172, h = 54;
-  uint8_t count = pet.itemCounts[item];
-  uint16_t col = expeditionItemColor(item);
-  gfx->fillRoundRect(x, y, w, h, 9, count ? UI_WHITE : C565(0xe4, 0xe8, 0xee));
-  gfx->drawRoundRect(x, y, w, h, 9, count ? col : UI_TRACK);
-  gfx->fillCircle(x + 22, y + 27, 12, count ? col : UI_TRACK);
-  if (item == EXP_ITEM_ENERGY) gfx->fillRect(x + 20, y + 17, 5, 20, UI_WHITE);
-  else if (item == EXP_ITEM_CARE) gfx->fillCircle(x + 22, y + 22, 4, UI_WHITE);
-  else if (item == EXP_ITEM_TRAIN) gfx->fillRect(x + 16, y + 25, 12, 4, UI_WHITE);
-
-  const char *label = T(expeditionItemText(item));
-  gfx->setTextSize(1);
-  gfx->setTextColor(count ? UI_INK : UI_TRACK);
-  gfx->setCursor(x + 42, y + 16);
-  gfx->print(label);
-  char amount[6];
-  snprintf(amount, sizeof(amount), "x%u", count);
-  gfx->setTextSize(2);
-  gfx->setCursor(x + 136, y + 29);
-  gfx->print(amount);
+  pen.setTextColor(UI_WHITE);
+  pen.setTextSize(1);
+  pen.setCursor(EXP_HUD_X + 14, EXP_HUD_Y + 12);
+  if (state == EXP_HUD_READY) pen.print("!");
+  else if (state == EXP_HUD_BAG) pen.print("+");
+  else pen.print(">");
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(1);
+  pen.setCursor(EXP_HUD_X + 31, EXP_HUD_Y + 13);
+  pen.print(label);
 }
 
 void renderExpeditionTrainChoice() {
   gfx->fillRoundRect(58, 118, 350, 190, 14, UI_WHITE);
   gfx->drawRoundRect(58, 118, 350, 190, 14, UI_INK);
   const char *title = T(S_ITEM_TRAIN);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(title) * 6, 136);
-  gfx->print(title);
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(title) * 6, 136);
+  pen.print(title);
 
   const StrId labels[3] = { S_TRAIN_ATK, S_TRAIN_DEF, S_TRAIN_SPE };
   const uint8_t values[3] = { pet.trAtk, pet.trDef, pet.trSpe };
@@ -4914,139 +4486,85 @@ void renderExpeditionTrainChoice() {
     int x = 74 + i * 108;
     bool usable = values[i] < 100;
     gfx->fillRoundRect(x, 172, 102, 66, 9, usable ? cols[i] : UI_TRACK);
-    gfx->setTextColor(UI_BG_DAY);
-    gfx->setTextSize(2);
+    pen.setTextColor(UI_BG_DAY);
+    pen.setTextSize(2);
     const char *label = T(labels[i]);
-    gfx->setCursor(x + (102 - (int)strlen(label) * 12) / 2, 184);
-    gfx->print(label);
+    pen.setCursor(x + (102 - (int)strlen(label) * 12) / 2, 184);
+    pen.print(label);
     if (usable) {
-      gfx->setTextSize(1);
-      gfx->setCursor(x + 37, 210);
-      gfx->print("+2");
+      pen.setTextSize(1);
+      pen.setCursor(x + 37, 210);
+      pen.print("+2");
     } else {
       const char *maxed = T(S_ITEM_MAXED);
-      gfx->setTextSize(1);
-      gfx->setCursor(x + (102 - (int)strlen(maxed) * 6) / 2, 210);
-      gfx->print(maxed);
+      pen.setTextSize(1);
+      pen.setCursor(x + (102 - (int)strlen(maxed) * 6) / 2, 210);
+      pen.print(maxed);
     }
   }
-  gfx->setTextColor(UI_TRACK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(T(S_BACK)) * 6, 268);
-  gfx->print(T(S_BACK));
+  pen.setTextColor(UI_TRACK);
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(T(S_BACK)) * 6, 268);
+  pen.print(T(S_BACK));
 }
 
 void renderCardExpedition() {
-  uint32_t nowEpoch = expeditionNowEpoch();
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(T(S_EXPEDITION)) * 9, 42);
-  gfx->print(T(S_EXPEDITION));
-
-  if (pet.expeditionReady(nowEpoch)) {
-    char found[34];
-    snprintf(found, sizeof(found), T(S_FOUND_ITEM_FMT), T(expeditionItemText((ExpeditionItem)pet.expeditionRewardItem)));
-    gfx->setTextColor(UI_BAR_OK);
-    gfx->setTextSize(2);
-    gfx->setCursor(CX - strlen(found) * 6, 78);
-    gfx->print(found);
-    gfx->setTextColor(expeditionSiteColor((ExpeditionSite)pet.expeditionSite));
-    gfx->setTextSize(1);
-    gfx->setCursor(CX - (int)strlen(T(expeditionSiteText((ExpeditionSite)pet.expeditionSite))) * 3, 92);
-    gfx->print(T(expeditionSiteText((ExpeditionSite)pet.expeditionSite)));
-    gfx->fillRoundRect(98, 98, 270, 48, 11, UI_BAR_OK);
-    gfx->setTextColor(UI_BG_DAY);
-    gfx->setTextSize(2);
-    gfx->setCursor(CX - strlen(T(S_EXP_CLAIM)) * 6, 111);
-    gfx->print(T(S_EXP_CLAIM));
-  } else if (pet.expeditionActive(nowEpoch)) {
-    uint32_t left = (pet.expeditionEndEpoch - nowEpoch + 59UL) / 60UL;
-    char back[28];
-    snprintf(back, sizeof(back), T(S_EXP_IN_FMT), (unsigned)left);
-    gfx->setTextColor(0x4C98);
-    gfx->setTextSize(3);
-    gfx->setCursor(CX - strlen(back) * 9, 86);
-    gfx->print(back);
-    gfx->setTextColor(UI_TRACK);
-    gfx->setTextSize(1);
-    gfx->setCursor(CX - 90, 116);
-    gfx->print(T(S_WAIT));
+  pocket::View v{gfx->getFramebuffer()};
+  bool pl=gLang==LANG_PL;
+  v.scene(false,true);
+  uint32_t now=expeditionNowEpoch();
+  char text[64];
+  if(bagOpen) {
+    pages::heading(v,pl?"Plecak":T(S_INVENTORY));
+    v.label(CX,101,330,17,pl?"Dotknij, żeby użyć":T(S_INVENTORY));
+    for(int i=0;i<4;i++) {
+      auto r=pages::item(i);
+      int n=pet.itemCounts[i];
+      v.panel(r,19,n?pocket::cream:pocket::ice);
+      auto item=(ExpeditionItem)i;
+      v.oval(r.cx()-21,r.y+28,13,13,expeditionItemColor(item));
+      snprintf(text,sizeof text,"x%d",n);
+      v.label(r.cx()+24,r.y+28,65,21,text,pocket::ink);
+      v.label(r.cx(),r.y+62,146,18,T(expeditionItemText(item)),pocket::ink);
+    }
+    if(expeditionTrainChoiceOpen) renderExpeditionTrainChoice();
+    return;
+  }
+  pages::heading(v,pl?"Wyprawa":T(S_EXPEDITION));
+  if(pet.expeditionReady(now) || pet.expeditionActive(now)) {
+    v.panel({53,96,360,122},21,pocket::cream);
+    v.label(CX,119,300,18,T(expeditionSiteText((ExpeditionSite)pet.expeditionSite)),pocket::track);
+    bool ready=pet.expeditionReady(now);
+    if(ready) snprintf(text,sizeof text,T(S_FOUND_ITEM_FMT),T(expeditionItemText((ExpeditionItem)pet.expeditionRewardItem)));
+    else snprintf(text,sizeof text,T(S_EXP_IN_FMT),(unsigned)((pet.expeditionEndEpoch-now+59UL)/60UL));
+    v.label(CX,155,338,23,text,pocket::ink);
+    snprintf(text,sizeof text,T(S_EXP_WALK_PROGRESS),pet.expeditionSteps,Pet::expeditionStepGoal(pet.expeditionMinutes));
+    v.label(CX,192,320,18,pet.expeditionWalkBonusEarned()?T(S_EXP_WALK_EARNED):text,pocket::track);
+    if(ready) v.button(pages::claim,T(S_EXP_CLAIM),pocket::mint);
+    else v.label(CX,263,280,21,T(S_WAIT));
   } else {
-    const ExpeditionSite sites[3] = { EXP_SITE_COAST, EXP_SITE_VOLCANO, EXP_SITE_FOREST };
-    const int siteXs[3] = { 50, 180, 310 };
-    for (uint8_t i = 0; i < 3; i++) {
-      bool selected = expeditionSiteChoice == sites[i];
-      uint16_t col = expeditionSiteColor(sites[i]);
-      gfx->fillRoundRect(siteXs[i], 60, 106, 28, 8, selected ? col : UI_WHITE);
-      gfx->drawRoundRect(siteXs[i], 60, 106, 28, 8, col);
-      gfx->setTextColor(selected ? UI_BG_DAY : UI_INK); gfx->setTextSize(1);
-      const char *name = T(expeditionSiteText(sites[i]));
-      gfx->setCursor(siteXs[i] + (106 - (int)strlen(name) * 6) / 2, 70); gfx->print(name);
+    snprintf(text,sizeof text,T(S_EXP_SEALS_FMT),pet.hoennSealCount());
+    v.label(CX,87,300,16,text);
+    for(int i=0;i<3;i++) {
+      auto site=(ExpeditionSite)i;
+      v.button(pages::site(i),T(expeditionSiteText(site)),expeditionSiteChoice==site?pocket::gold:pocket::cream,17);
+      auto r=pages::trip(i);
+      int mins=pages::minutes[i];
+      bool available=pet.canStartExpedition(mins,now);
+      v.panel(r,18,available?pocket::mint:pocket::ice);
+      snprintf(text,sizeof text,"%d min",mins);
+      v.label(r.cx(),213,104,21,text,pocket::ink);
+      snprintf(text,sizeof text,pl?"-%d energii":"-%d ENE",Pet::expeditionEnergyCost(mins));
+      v.label(r.cx(),241,109,16,text,pocket::ink);
+      snprintf(text,sizeof text,T(S_EXP_WALK_PROGRESS),0,Pet::expeditionStepGoal(mins));
+      v.label(r.cx(),266,108,15,text,pocket::ink);
     }
-    char seals[20]; snprintf(seals, sizeof(seals), T(S_EXP_SEALS_FMT), pet.hoennSealCount());
-    gfx->setTextColor(pet.hoennSealCount() == 3 ? UI_BAR_WARN : UI_TRACK); gfx->setTextSize(1);
-    gfx->setCursor(CX - (int)strlen(seals) * 3, 90); gfx->print(seals);
-    const uint8_t minutes[3] = { 15, 30, 60 };
-    const StrId labels[3] = { S_EXP_15, S_EXP_30, S_EXP_60 };
-    const int xs[3] = { 50, 180, 310 };
-    for (uint8_t i = 0; i < 3; i++) {
-      uint8_t cost = Pet::expeditionEnergyCost(minutes[i]);
-      bool available = pet.canStartExpedition(minutes[i], nowEpoch);
-      uint16_t col = i == 0 ? UI_BAR_OK : i == 1 ? 0x4C98 : UI_BAR_BAD;
-      gfx->fillRoundRect(xs[i], 100, 106, 54, 9, available ? col : UI_TRACK);
-      gfx->setTextColor(UI_BG_DAY);
-      gfx->setTextSize(2);
-      const char *label = T(labels[i]);
-      gfx->setCursor(xs[i] + (106 - (int)strlen(label) * 12) / 2, 110);
-      gfx->print(label);
-      char costText[12];
-      snprintf(costText, sizeof(costText), "-%u ENE", cost);
-      gfx->setTextSize(1);
-      gfx->setCursor(xs[i] + (106 - (int)strlen(costText) * 6) / 2, 136);
-      gfx->print(costText);
-      char goalText[24]; snprintf(goalText, sizeof(goalText), T(S_EXP_WALK_PROGRESS), 0, Pet::expeditionStepGoal(minutes[i]));
-      gfx->setCursor(xs[i] + (106 - (int)strlen(goalText) * 6) / 2, 146); gfx->print(goalText);
-    }
-    if (pet.expeditionInventoryFull()) {
-      gfx->setTextColor(UI_BAR_BAD);
-      gfx->setTextSize(1);
-      gfx->setCursor(CX - strlen(T(S_INV_FULL)) * 3, 164);
-      gfx->print(T(S_INV_FULL));
-    } else if (pet.energy < 12) {
-      char need[24];
-      snprintf(need, sizeof(need), T(S_NEED_ENE_FMT), 12);
-      gfx->setTextColor(UI_BAR_BAD);
-      gfx->setTextSize(1);
-      gfx->setCursor(CX - strlen(need) * 3, 164);
-      gfx->print(need);
-    }
+    v.label(CX,175,343,17,pl?"Wybierz czas, żeby ruszyć":T(S_EXPEDITION));
+    snprintf(text,sizeof text,T(S_NEED_ENE_FMT),12);
+    if(pet.expeditionInventoryFull() || pet.energy<12)
+      v.label(CX,307,340,17,pet.expeditionInventoryFull()?T(S_INV_FULL):text,pocket::gold);
   }
-
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(T(S_INVENTORY)) * 6, 184);
-  gfx->print(T(S_INVENTORY));
-  if (pet.expeditionEndEpoch && pet.expeditionMinutes) {
-    char progress[48];
-    if (pet.expeditionWalkBonusEarned()) snprintf(progress, sizeof(progress), "%s", T(S_EXP_WALK_EARNED));
-    else snprintf(progress, sizeof(progress), T(S_EXP_WALK_PROGRESS), pet.expeditionSteps, Pet::expeditionStepGoal(pet.expeditionMinutes));
-    gfx->setTextSize(1); gfx->setTextColor(pet.expeditionWalkBonusEarned() ? UI_BAR_OK : UI_INK);
-    gfx->setCursor(CX - (int)strlen(progress) * 3, 160); gfx->print(progress);
-  }
-  drawExpeditionItem(50, 200, EXP_ITEM_SNACK);
-  drawExpeditionItem(244, 200, EXP_ITEM_ENERGY);
-  drawExpeditionItem(50, 264, EXP_ITEM_CARE);
-  drawExpeditionItem(244, 264, EXP_ITEM_TRAIN);
-  if (expeditionTrainChoiceOpen) renderExpeditionTrainChoice();
-}
-
-int8_t expeditionItemAt(int16_t x, int16_t y) {
-  if ((y < 200 || y > 254) && (y < 264 || y > 318)) return -1;
-  bool left = x >= 50 && x <= 222;
-  bool right = x >= 244 && x <= 416;
-  if (!left && !right) return -1;
-  uint8_t row = y >= 264 ? 1 : 0;
-  return row * 2 + (right ? 1 : 0);
+  v.button(pages::bag,pl?"Otwórz plecak":T(S_INVENTORY),pocket::ice);
 }
 
 void expeditionCardTap(int16_t x, int16_t y) {
@@ -5065,45 +4583,33 @@ void expeditionCardTap(int16_t x, int16_t y) {
     sfxPlay(SFX_TAP);
     return;
   }
-  if (y >= 396) {
-    cardOpen = false;
-    markUiDirty();
+  if(!bagOpen && pages::bag.hit(x,y)) {
+    bagOpen=true;
+    cardDirty=true;
     lockTouchBrief();
-    sfxPlay(SFX_TAP);
+    sfxPlay(SFX_MENU);
     return;
   }
-
-  uint32_t nowEpoch = expeditionNowEpoch();
-  if (pet.expeditionReady(nowEpoch)) {
-    if (x >= 98 && x <= 368 && y >= 98 && y <= 146) {
-      ExpeditionItem item = pet.claimExpedition(nowEpoch);
-      if (item != EXP_ITEM_NONE) sfxPlay(SFX_EXPEDITION_CLAIM);
-      else sfxPlay(SFX_DENY);
-      cardDirty = true;
-      lockTouchBrief();
-    }
+  if(!bagOpen) {
+    uint32_t now=expeditionNowEpoch();
+    if(pet.expeditionReady(now)) {
+      if(!pages::claim.hit(x,y)) return;
+      sfxPlay(pet.claimExpedition(now)!=EXP_ITEM_NONE?SFX_EXPEDITION_CLAIM:SFX_DENY);
+    } else if(!pet.expeditionActive(now)) {
+      int site=pages::hit(x,y,3,pages::site);
+      int trip=pages::hit(x,y,3,pages::trip);
+      if(site>=0) { expeditionSiteChoice=(ExpeditionSite)site; sfxPlay(SFX_TAP); }
+      else if(trip>=0) {
+        bool started=pet.startExpedition(pages::minutes[trip],now,(uint8_t)random(100),(uint8_t)random(4),expeditionSiteChoice,(uint8_t)random(100));
+        sfxPlay(started?SFX_EXPEDITION_START:SFX_DENY);
+      } else return;
+    } else return;
+    cardDirty=true;
+    lockTouchBrief();
     return;
   }
-  if (!pet.expeditionActive(nowEpoch) && y >= 60 && y <= 88) {
-    int idx = x >= 50 && x <= 156 ? 0 : x >= 180 && x <= 286 ? 1 : x >= 310 && x <= 416 ? 2 : -1;
-    if (idx >= 0) { expeditionSiteChoice = (ExpeditionSite)idx; cardDirty = true; sfxPlay(SFX_TAP); lockTouchBrief(); }
-    return;
-  }
-  if (!pet.expeditionActive(nowEpoch) && y >= 100 && y <= 154) {
-    const uint8_t minutes[3] = { 15, 30, 60 };
-    int idx = x >= 50 && x <= 156 ? 0 : x >= 180 && x <= 286 ? 1 : x >= 310 && x <= 416 ? 2 : -1;
-    if (idx >= 0 && pet.startExpedition(minutes[idx], nowEpoch, (uint8_t)random(100), (uint8_t)random(4), expeditionSiteChoice, (uint8_t)random(100))) {
-      sfxPlay(SFX_EXPEDITION_START);
-      cardDirty = true;
-      lockTouchBrief();
-    } else {
-      sfxPlay(SFX_DENY);
-    }
-    return;
-  }
-
-  int8_t item = expeditionItemAt(x, y);
-  if (item < 0) return;
+  int item=pages::hit(x,y,4,pages::item);
+  if(item<0) return;
   ExpeditionItem selected = (ExpeditionItem)item;
   if (pet.itemCounts[selected] == 0) {
     sfxPlay(SFX_DENY);
@@ -5245,7 +4751,8 @@ void renderCard() {
     return;
   }
   hats.active=false;
-  gfx->fillScreen(UI_BG_DAY);
+  pocket::View v{gfx->getFramebuffer()};
+  if(cardPage!=3 && cardPage!=10 && cardPage!=7) pages::paper(v);
   if (cardPage == 0) renderCardProfile();
   else if (cardPage == 1) renderCardPersonality();
   else if (cardPage == 2) renderCardDaily();
@@ -5258,33 +4765,14 @@ void renderCard() {
   else if (cardPage == 9) renderCardPvp();
   else renderCardTeam();
 
-  if (cardPage==3 || cardPage==10) {
-    pocket::View v{gfx->getFramebuffer()};
-    balls::footer(v);
-    flushStampedFrame();
-    return;
-  }
-  // indicador de paginas + ayuda
-  int dotsX = CX - ((CARD_COUNT - 1) * 24) / 2;
-  for (int i = 0; i < CARD_COUNT; i++) {
-    if (i == cardPage) gfx->fillCircle(dotsX + i * 24, 400, 5, UI_INK);
-    else gfx->drawCircle(dotsX + i * 24, 400, 4, UI_INK);
-  }
-  gfx->setTextColor(UI_TRACK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(T(S_BACK)) * 6, 420);
-  gfx->print(T(S_BACK));
+  pages::nav(v);
   flushStampedFrame();
 }
 
 // ---------- teclado para renombrar ----------
 
 static const char KB_KEYS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ.-";  // 28 + DEL + OK = 30
-#define KB_COLS 6
-#define KB_X 40
-#define KB_Y 150
-#define KB_W 64
-#define KB_H 52
+
 
 void openKeyboard(uint8_t target) {
   kbOpen = true;
@@ -5298,44 +4786,15 @@ void openKeyboard(uint8_t target) {
 }
 
 void renderKeyboard() {
-  keyboardDirty = false;
-  gfx->fillScreen(UI_BG_DAY);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  const char *kbTitle = kbTarget ? T(S_TRAINER_NAME) : T(S_NAME);
-  gfx->setCursor(CX - strlen(kbTitle) * 6, 56);
-  gfx->print(kbTitle);
-  // buffer actual
-  gfx->fillRoundRect(83, 84, 300, 40, 8, UI_WHITE);
-  gfx->drawRoundRect(83, 84, 300, 40, 8, UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(95, 94);
-  gfx->print(nameLen ? nameBuf : "_");
-
-  for (int i = 0; i < 30; i++) {
-    int x = KB_X + (i % KB_COLS) * KB_W, y = KB_Y + (i / KB_COLS) * KB_H;
-    bool special = (i >= 28);
-    gfx->fillRoundRect(x, y, KB_W - 6, KB_H - 6, 6, special ? UI_BAR_WARN : UI_WHITE);
-    gfx->drawRoundRect(x, y, KB_W - 6, KB_H - 6, 6, UI_INK);
-    gfx->setTextColor(UI_INK);
-    gfx->setTextSize(2);
-    if (i < 28) {
-      gfx->setCursor(x + KB_W / 2 - 9, y + KB_H / 2 - 10);
-      gfx->print(KB_KEYS[i]);
-    } else {
-      const char *lab = (i == 28) ? "<-" : "OK";
-      gfx->setCursor(x + KB_W / 2 - 15, y + KB_H / 2 - 10);
-      gfx->print(lab);
-    }
-  }
+  keyboardDirty=false;
+  pocket::View v{gfx->getFramebuffer()};
+  pages::keyboard(v,kbTarget?T(S_TRAINER_NAME):gLang==LANG_PL?"Imię":T(S_NAME),nameLen?nameBuf:"",KB_KEYS);
   flushStampedFrame();
 }
 
 void keyboardTap(int16_t x, int16_t y) {
-  int col = (x - KB_X) / KB_W, row = (y - KB_Y) / KB_H;
-  if (col < 0 || col >= KB_COLS || row < 0 || row >= 5) return;
-  int i = row * KB_COLS + col;
-  if (i >= 30) return;
+  int i=pages::hit(x,y,30,pages::key);
+  if(i<0) return;
   if (i == 28) {  // borrar
     sfxPlay(SFX_TAP);
     if (nameLen) nameBuf[--nameLen] = 0;
@@ -5368,8 +4827,6 @@ void keyboardTap(int16_t x, int16_t y) {
 
 // ---------- galeria pokedex ----------
 
-#define GAL_X 73
-#define GAL_Y 116
 #define GAL_CELL 74
 
 bool galleryDexVisible(int16_t dex) {
@@ -5385,7 +4842,7 @@ bool galleryDexVisible(int16_t dex) {
 }
 
 uint16_t galleryFilteredCount() {
-  if (galleryFilter == 0) return DEX_COUNT;
+  if (galleryFilter == 0 && galleryRegion == 0) return DEX_COUNT;
   uint16_t count = 0;
   for (int16_t dex = 1; dex <= DEX_COUNT; dex++)
     if (galleryDexVisible(dex)) count++;
@@ -5426,7 +4883,8 @@ void drawThumb(const uint8_t *b, int x, int y, int s, bool sil) {
 
 void renderGallery() {
   if (galleryDetail) {  // vista detalle: se redibuja siempre (animada)
-    gfx->fillScreen(UI_BG_DAY);
+    pocket::View v{gfx->getFramebuffer()};
+    pages::paper(v);
     const DexEntry &d = DEX_TBL[galleryDetail];
     bool reg = pet.isRegistered(galleryDetail);
     bool caught = pet.isCaught(galleryDetail);
@@ -5434,19 +4892,15 @@ void renderGallery() {
     char head[24];
     snprintf(head, sizeof(head), "N.%03d %s%s", galleryDetail,
              pet.isShinyRegistered(galleryDetail) ? "*" : "", known ? dexName(galleryDetail) : "???");
-    gfx->setTextColor(known ? d.accent : UI_INK);
-    int glen = strlen(head);
-    int gts = (glen <= 13) ? 3 : 2;  // auto-encoge nombres largos (no caben a t3)
-    gfx->setTextSize(gts);
-    gfx->setCursor(CX - glen * (gts == 3 ? 9 : 6), gts == 3 ? 56 : 60);
-    gfx->print(head);
+    pen.setTextColor(known ? d.accent : UI_INK);
+    pages::heading(v,head);
     if (known) {
       char types[24];
       typeText(types, sizeof(types), d);
-      gfx->setTextColor(battleTypeColor(d.type1));
-      gfx->setTextSize(2);
-      gfx->setCursor(CX - strlen(types) * 6, 94);
-      gfx->print(types);
+      pen.setTextColor(battleTypeColor(d.type1));
+      pen.setTextSize(2);
+      pen.setCursor(CX - strlen(types) * 6, 94);
+      pen.print(types);
     }
     if (galleryPmd.loaded) {
       // animado y a color si se conoce; silueta estatica si no (estilo "?")
@@ -5461,164 +4915,83 @@ void renderGallery() {
     }
     if (reg) {
       const char *mark = T(S_RAISED_MARK);
-      gfx->setTextColor(UI_BAR_OK);
-      gfx->setTextSize(2);
-      gfx->setCursor(CX - strlen(mark) * 6, caught ? 354 : 366);
-      gfx->print(mark);
+      pen.setTextColor(UI_BAR_OK);
+      pen.setTextSize(2);
+      pen.setCursor(CX - strlen(mark) * 6, caught ? 354 : 366);
+      pen.print(mark);
     }
     if (caught) {
       const char *mark = T(S_CAUGHT_MARK);
-      gfx->setTextColor(UI_BAR_WARN);
-      gfx->setTextSize(2);
-      gfx->setCursor(CX - strlen(mark) * 6, reg ? 376 : 366);
-      gfx->print(mark);
+      pen.setTextColor(UI_BAR_WARN);
+      pen.setTextSize(2);
+      pen.setCursor(CX - strlen(mark) * 6, reg ? 376 : 366);
+      pen.print(mark);
     }
-    gfx->setTextColor(UI_INK);
-    gfx->setTextSize(2);
-    gfx->setCursor(CX - strlen(T(S_DETAIL_BACK)) * 6, 408);
-    gfx->print(T(S_DETAIL_BACK));
+    pen.setTextColor(UI_INK);
+    pen.setTextSize(2);
+    pages::nav(v,false,false);
     flushStampedFrame();
     return;
   }
-
-  if (!galleryDirty) return;  // la rejilla es estatica
-  galleryDirty = false;
-
-  gfx->fillScreen(UI_BG_DAY);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - 7 * 9, 28);
-  gfx->print("POKEDEX");
-
-  char head[28];
-  snprintf(head, sizeof(head), T(S_RAISED_CAUGHT_FMT), pet.registeredCount(), pet.caughtCount());
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(head) * 6, 54);
-  gfx->print(head);
-
-  const char *regions[GALLERY_REGION_COUNT] = { T(S_FILTER_ALL), "KANTO", "JOHTO", "HOENN", T(S_REGION_KALOS) };
-  const char *filters[4] = { T(S_FILTER_ALL), T(S_RAISED_MARK), T(S_CAUGHT_MARK), "SHINY" };
-  for (int i = 0; i < GALLERY_REGION_COUNT; i++) {
-    int rx = GALLERY_REGION_X + i * GALLERY_REGION_STEP;
-    uint16_t rfill = (galleryRegion == i) ? UI_INK : UI_WHITE;
-    uint16_t rtext = (galleryRegion == i) ? UI_BG_DAY : UI_INK;
-    gfx->fillRoundRect(rx, 68, GALLERY_REGION_W, 16, 5, rfill);
-    gfx->drawRoundRect(rx, 68, GALLERY_REGION_W, 16, 5, UI_INK);
-    gfx->setTextColor(rtext); gfx->setTextSize(1);
-    gfx->setCursor(rx + (GALLERY_REGION_W - (int)strlen(regions[i]) * 6) / 2, 73); gfx->print(regions[i]);
+  if(!galleryDirty) return;
+  galleryDirty=false;
+  pocket::View v{gfx->getFramebuffer()};
+  v.scene(false,true);
+  char title[48];
+  int count=galleryFilteredCount(), np=galleryPageCount();
+  if(galleryPage>=np) galleryPage=np-1;
+  snprintf(title,sizeof title,"Pokédex   %d/%d",galleryPage+1,np);
+  v.label(CX,35,206,21,title,pocket::gold);
+  snprintf(title,sizeof title,T(S_RAISED_CAUGHT_FMT),pet.registeredCount(),pet.caughtCount());
+  v.label(CX,61,265,15,title);
+  const char *regions[]={T(S_FILTER_ALL),"Kanto","Johto","Hoenn",T(S_REGION_KALOS)};
+  const char *filters[]={T(S_FILTER_ALL),T(S_RAISED_MARK),T(S_CAUGHT_MARK),"Shiny"};
+  snprintf(title,sizeof title,"%s >",galleryRegion?regions[galleryRegion]:gLang==LANG_PL?"Krainy":regions[0]);
+  v.button(pages::region,title,pocket::ice,17);
+  snprintf(title,sizeof title,"%s >",galleryFilter?filters[galleryFilter]:gLang==LANG_PL?"Wszystkie":filters[0]);
+  v.button(pages::filter,title,pocket::mint,17);
+  for(int i=0;i<16;i++) {
+    int id=galleryDexAt(galleryPage*16+i);
+    if(id<=0) break;
+    auto r=pages::cell(i);
+    bool known=pet.isRegistered(id)||pet.isCaught(id);
+    v.panel(r,14,known?pocket::cream:pocket::ice);
+    balls::portrait(v,thumbs.get(id),r.cx(),r.cy(),46,!known);
+    if(pet.isShinyRegistered(id)) v.label(r.x+9,r.y+12,15,16,"*",pocket::ink);
+    else if(pet.isCaught(id)&&!pet.isRegistered(id)) v.label(r.x+9,r.y+12,15,13,"C",pocket::ink);
   }
-  for (int i = 0; i < 4; i++) {
-    int fx = 73 + i * 80;
-    uint16_t fill, text;
-    fill = (galleryFilter == i) ? UI_INK : UI_WHITE;
-    text = (galleryFilter == i) ? UI_BG_DAY : UI_INK;
-    gfx->fillRoundRect(fx, 88, 76, 16, 5, fill);
-    gfx->drawRoundRect(fx, 88, 76, 16, 5, UI_INK);
-    gfx->setTextColor(text); gfx->setTextSize(1);
-    gfx->setCursor(fx + (76 - (int)strlen(filters[i]) * 6) / 2, 93); gfx->print(filters[i]);
+  if(!count) {
+    v.panel({65,180,336,88},19,pocket::cream);
+    v.label(CX,224,310,19,gLang==LANG_PL?"Spróbuj zmienić filtr":T(S_NO_CATCHES),pocket::ink);
   }
-/*
-  for (int i = 0; i < 3; i++) {
-    int fx = 74 + i * 106;
-    uint16_t fill = (galleryFilter == i) ? UI_INK : UI_WHITE;
-    uint16_t text = (galleryFilter == i) ? UI_BG_DAY : UI_INK;
-    gfx->fillRoundRect(fx, 74, 96, 18, 6, fill);
-    gfx->drawRoundRect(fx, 74, 96, 18, 6, UI_INK);
-    gfx->setTextColor(text);
-    gfx->setTextSize(1);
-    gfx->setCursor(fx + (96 - (int)strlen(filters[i]) * 6) / 2, 80);
-    gfx->print(filters[i]);
-  }
-*/
-
-  for (int r = 0; r < 4; r++) {
-    for (int c = 0; c < 4; c++) {
-      int16_t dex = galleryDexAt(galleryPage * 16 + r * 4 + c);
-      if (dex <= 0) continue;
-      int x = GAL_X + c * GAL_CELL, y = GAL_Y + r * GAL_CELL;
-      const uint8_t *t = thumbs.get(dex);
-      if (t) {
-        bool reg = pet.isRegistered(dex);
-        bool caught = pet.isCaught(dex);
-        bool known = reg || caught;
-        drawThumb(t, x, y, 2, !known);
-        if (pet.isShinyRegistered(dex)) {
-          gfx->setTextColor(UI_BAR_WARN);
-          gfx->setTextSize(2);
-          gfx->setCursor(x + 62, y + 4);
-          gfx->print("*");
-        } else if (caught && !reg) {
-          gfx->setTextColor(UI_BAR_WARN);
-          gfx->setTextSize(1);
-          gfx->setCursor(x + 60, y + 6);
-          gfx->print("C");
-        }
-      } else {
-        char num[6];
-        snprintf(num, sizeof(num), "%d", dex);
-        gfx->setTextColor(UI_TRACK);
-        gfx->setTextSize(2);
-        gfx->setCursor(x + 24, y + 32);
-        gfx->print(num);
-      }
-    }
-  }
-  // puntos de pagina
-  int pages = galleryPageCount();
-  int dotX = CX - (pages - 1) * 7;
-  for (int i = 0; i < pages; i++) {
-    if (i == galleryPage) gfx->fillCircle(dotX + i * 14, 420, 4, UI_INK);
-    else gfx->drawCircle(dotX + i * 14, 420, 3, UI_INK);
-  }
-  gfx->setTextColor(UI_TRACK);  // visible exit: tap the label (galleryTap bottom zone)
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(T(S_BACK)) * 6, 436);
-  gfx->print(T(S_BACK));
+  pages::nav(v,galleryPage>0,galleryPage+1<np);
   flushStampedFrame();
 }
 
 void galleryTap(int16_t x, int16_t y) {
-  if (galleryDetail) {  // volver a la rejilla
-    galleryDetail = 0;
+  if(galleryDetail) { closeGalleryDetail(); sfxPlay(SFX_TAP); return; }
+  if(y<46 || pages::back.hit(x,y)) {
+    galleryOpen=false;
     galleryPmd.unload();
-    galleryDirty = true;
+    markUiDirty();
+    lockTouchBrief();
     sfxPlay(SFX_TAP);
     return;
   }
-  if (y < 46 || (y >= 426 && x >= CX - 70 && x <= CX + 70)) {  // header or the bottom BACK label = exit
-    galleryOpen = false;
-    galleryPmd.unload();
+  if(pages::left.hit(x,y) && galleryPage>0) { onSwipe(1); return; }
+  if(pages::right.hit(x,y) && galleryPage+1<galleryPageCount()) { onSwipe(-1); return; }
+  if(pages::region.hit(x,y) || pages::filter.hit(x,y)) {
+    if(pages::region.hit(x,y)) galleryRegion=(galleryRegion+1)%GALLERY_REGION_COUNT;
+    else galleryFilter=(galleryFilter+1)%4;
+    galleryPage=0;
+    galleryDirty=true;
     sfxPlay(SFX_TAP);
     return;
   }
-  if (y >= 68 && y < GAL_Y) {
-    bool hit = false;
-    if (y < 86) {
-      int f = (x - GALLERY_REGION_X) / GALLERY_REGION_STEP;
-      if (f >= 0 && f < GALLERY_REGION_COUNT && x >= GALLERY_REGION_X + f * GALLERY_REGION_STEP &&
-          x <= GALLERY_REGION_X + f * GALLERY_REGION_STEP + GALLERY_REGION_W) {
-        galleryRegion = (uint8_t)f;
-        hit = true;
-      }
-    } else {
-      int f = (x - 73) / 80;
-      if (f >= 0 && f < 4 && x >= 73 + f * 80 && x <= 149 + f * 80) {
-        galleryFilter = (uint8_t)f;
-        hit = true;
-      }
-    }
-    if (hit) {
-      galleryPage = 0;
-      galleryDirty = true;
-      sfxPlay(SFX_TAP);
-      return;
-    }
-  }
-  if (x < GAL_X || y < GAL_Y) return;
-  int c = (x - GAL_X) / GAL_CELL, r = (y - GAL_Y) / GAL_CELL;
-  if (c < 0 || c > 3 || r < 0 || r > 3) return;
-  int16_t dex = galleryDexAt(galleryPage * 16 + r * 4 + c);
-  if (dex <= 0) return;
+  int index=pages::hit(x,y,16,pages::cell);
+  if(index<0) return;
+  int dex=galleryDexAt(galleryPage*16+index);
+  if(dex<=0) return;
   galleryDetail = dex;
   galleryPmd.load(dex, pet.isShinyRegistered(dex));
   sfxPlay(SFX_MENU);
@@ -5626,14 +4999,14 @@ void galleryTap(int16_t x, int16_t y) {
 }
 
 void drawHeader(const char *name, uint16_t nameColor, const char *msg) {
-  gfx->setTextColor(nameColor);
-  gfx->setTextSize(3);
-  gfx->setCursor(CX - strlen(name) * 9, 52);
-  gfx->print(name);
-  gfx->setTextColor(inkColor());
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - strlen(msg) * 6, 90);
-  gfx->print(msg);
+  pen.setTextColor(nameColor);
+  pen.setTextSize(3);
+  pen.setCursor(CX - strlen(name) * 9, 52);
+  pen.print(name);
+  pen.setTextColor(inkColor());
+  pen.setTextSize(2);
+  pen.setCursor(CX - strlen(msg) * 6, 90);
+  pen.print(msg);
 }
 
 // animacion de la ceremonia (10s): despedida = reverencia con corazones y se
@@ -5699,53 +5072,36 @@ void drawCeremony() {
 // dialogo de decision (2 botones apilados): evolucionar/mantener o despedirse/quedaros
 void drawChoiceDialog() {
   if (choiceKind == 3) {
-    gfx->fillRoundRect(52, 96, 356, 350, 18, UI_WHITE);
+    gfx->fillRoundRect(52, 96, 356, 350, 18, pocket::cream);
     gfx->drawRoundRect(52, 96, 356, 350, 18, UI_INK);
-    gfx->setTextColor(UI_INK);
-    gfx->setTextSize(2);
+    pen.setTextColor(UI_INK);
+    pen.setTextSize(2);
     const char *title = T(S_EVO_Q);
-    gfx->setCursor(CX - (int)strlen(title) * 6, 116);
-    gfx->print(title);
+    pen.setCursor(CX - (int)strlen(title) * 6, 116);
+    pen.print(title);
     uint8_t options = pet.evolutionOptionCount();
     for (uint8_t i = 0; i < options; i++) {
       int16_t target = pet.evolutionOption(i);
       int y = 158 + i * 45;
       gfx->fillRoundRect(82, y, 312, 36, 10, UI_BAR_OK);
-      gfx->setTextColor(UI_WHITE);
+      pen.setTextColor(UI_WHITE);
       const char *name = dexName(target);
-      gfx->setCursor(CX - (int)strlen(name) * 6, y + 11);
-      gfx->print(name);
+      pen.setCursor(CX - (int)strlen(name) * 6, y + 11);
+      pen.print(name);
     }
-    gfx->fillRoundRect(82, 392, 312, 40, 10, UI_TRACK);
-    gfx->setTextColor(UI_INK);
+    gfx->fillRoundRect(114, 392, 238, 40, 14, pocket::ice);
+    pen.setTextColor(UI_INK);
     const char *cancel = T(S_EVO_KEEP);
-    gfx->setCursor(CX - (int)strlen(cancel) * 6, 404);
-    gfx->print(cancel);
+    pen.setCursor(CX - (int)strlen(cancel) * 6, 404);
+    pen.print(cancel);
     return;
   }
-  const char *q, *o1, *o2;
-  uint16_t c1, c2, t1, t2;
-  if (choiceKind == 1) {  // evolucion
-    q = T(S_EVO_Q); o1 = T(S_EVO_TAP); o2 = T(S_EVO_KEEP);
-    c1 = UI_BAR_BAD; t1 = UI_WHITE; c2 = UI_TRACK; t2 = UI_INK;
-  } else {                // despedida
-    q = T(S_FAR_Q); o1 = T(S_FAR_GO); o2 = T(S_FAR_STAY);
-    c1 = UI_BAR_WARN; t1 = UI_INK; c2 = UI_BAR_OK; t2 = UI_WHITE;
-  }
-  gfx->fillRoundRect(73, 156, 320, 188, 16, UI_WHITE);
-  gfx->drawRoundRect(73, 156, 320, 188, 16, UI_INK);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - (int)strlen(q) * 6, 176);
-  gfx->print(q);
-  gfx->fillRoundRect(93, 206, 280, 52, 12, c1);     // boton accion
-  gfx->setTextColor(t1);
-  gfx->setCursor(CX - (int)strlen(o1) * 6, 224);
-  gfx->print(o1);
-  gfx->fillRoundRect(93, 268, 280, 52, 12, c2);     // boton mantener/quedaros
-  gfx->setTextColor(t2);
-  gfx->setCursor(CX - (int)strlen(o2) * 6, 286);
-  gfx->print(o2);
+  pocket::View v{gfx->getFramebuffer()};
+  bool evolve=choiceKind==1;
+  v.panel({73,156,320,188},22,pocket::ink);
+  v.label(CX,182,302,20,T(evolve?S_EVO_Q:S_FAR_Q));
+  v.button({93,206,280,52},T(evolve?S_EVO_TAP:S_FAR_GO),evolve?pocket::gold:0xfacf);
+  v.button({93,268,280,52},T(evolve?S_EVO_KEEP:S_FAR_STAY),pocket::mint);
 }
 
 // boton-CTA rojo y grande para evolucionar (pulsa para llamar la atencion)
@@ -5756,11 +5112,11 @@ void drawEvolveButton() {
   gfx->fillRoundRect(x, y, w, h, 18, UI_BAR_BAD);
   gfx->drawRoundRect(x, y, w, h, 18, UI_WHITE);
   gfx->drawRoundRect(x + 2, y + 2, w - 4, h - 4, 16, UI_WHITE);
-  gfx->setTextColor(UI_WHITE);
-  gfx->setTextSize(3);
+  pen.setTextColor(UI_WHITE);
+  pen.setTextSize(3);
   const char *t = T(S_EVO_TAP);
-  gfx->setCursor(CX - (int)strlen(t) * 9, y + h / 2 - 11);
-  gfx->print(t);
+  pen.setCursor(CX - (int)strlen(t) * 9, y + h / 2 - 11);
+  pen.print(t);
 }
 
 // boton-CTA dorado de despedida: "<nombre> quiere decirte algo..."
@@ -5773,10 +5129,10 @@ void drawFarewellButton() {
   char buf[52];
   const char *nm = pet.nick[0] ? pet.nick : dexName(pet.speciesId);
   snprintf(buf, sizeof(buf), T(S_FAREWELL_BTN), nm);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - (int)strlen(buf) * 6, y + h / 2 - 8);
-  gfx->print(buf);
+  pen.setTextColor(UI_INK);
+  pen.setTextSize(2);
+  pen.setCursor(CX - (int)strlen(buf) * 6, y + h / 2 - 8);
+  pen.print(buf);
 }
 
 // boton-CTA sombrio de escapada por abandono: "<nombre> se siente abandonado..."
@@ -5790,10 +5146,10 @@ void drawRunawayButton() {
   char buf[52];
   const char *nm = pet.nick[0] ? pet.nick : dexName(pet.speciesId);
   snprintf(buf, sizeof(buf), T(S_RUNAWAY_BTN), nm);
-  gfx->setTextColor(C565(0xc8, 0xd2, 0xe0));
-  gfx->setTextSize(2);
-  gfx->setCursor(CX - (int)strlen(buf) * 6, y + h / 2 - 8);
-  gfx->print(buf);
+  pen.setTextColor(C565(0xc8, 0xd2, 0xe0));
+  pen.setTextSize(2);
+  pen.setCursor(CX - (int)strlen(buf) * 6, y + h / 2 - 8);
+  pen.print(buf);
 }
 
 // animacion epica de evolucion: halo radial + rayos giratorios + parpadeo del
@@ -5844,17 +5200,17 @@ void drawPet() {
   int fi = flashIdxForDex(pet.speciesId);
   if (fi < 0) {
     // sin SD y sin sprite de flash: aviso claro de que faltan sprites
-    gfx->setTextColor(inkColor());
-    gfx->setTextSize(6);
-    gfx->setCursor(CX - 18, PET_CY - 80);
-    gfx->print("?");
-    gfx->setTextSize(2);
+    pen.setTextColor(inkColor());
+    pen.setTextSize(6);
+    pen.setCursor(CX - 18, PET_CY - 80);
+    pen.print("?");
+    pen.setTextSize(2);
     const char *l1 = T(S_NO_SPRITES);
-    gfx->setCursor(CX - (int)strlen(l1) * 6, PET_CY - 4);
-    gfx->print(l1);
+    pen.setCursor(CX - (int)strlen(l1) * 6, PET_CY - 4);
+    pen.print(l1);
     const char *l2 = T(S_LOAD_SPRITES);
-    gfx->setCursor(CX - (int)strlen(l2) * 6, PET_CY + 20);
-    gfx->print(l2);
+    pen.setCursor(CX - (int)strlen(l2) * 6, PET_CY + 20);
+    pen.print(l2);
     return;
   }
   const Species &sp = SPECIES[fi];

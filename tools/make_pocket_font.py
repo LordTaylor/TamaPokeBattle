@@ -4,7 +4,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 font = ImageFont.truetype(sys.argv[1], 24)
-chars = ''.join(map(chr, range(32, 127))) + 'ąćęłńóśźżĄĆĘŁŃÓŚŹŻ'
+chars = ''.join(map(chr, range(32, 127))) + 'ąćęłńóśźżĄĆĘŁŃÓŚŹŻéÉ'
 bits = []
 glyphs = []
 for ch in chars:

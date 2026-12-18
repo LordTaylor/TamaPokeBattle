@@ -5,6 +5,7 @@
 #include "pvp_app.h"
 #include "pvp_ui.h"
 #include "pvp_ui_bridge.h"
+#include "pocket_pages.h"
 #include "pvp_ui_draw.h"
 #include "pvp_ui_screens.h"
 #include "pvp_ui_text.h"
@@ -65,14 +66,15 @@ void drawTile(int index, uint16_t frame, uint16_t value, PvpStrId label) {
   char num[8];
   snprintf(num, sizeof(num), "%u", (unsigned)value);
   int mid = x + CARD_TILE_W / 2;
-  gfx->setTextSize(3);
-  gfx->setTextColor(COL_INK);
-  gfx->setCursor(mid - pvpTextWidth((int)strlen(num), 3) / 2, CARD_TILE_Y + CARD_TILE_NUM_DY);
-  gfx->print(num);
+  pages::Typography pen{gfx->getFramebuffer()};
+  pen.setTextSize(3);
+  pen.setTextColor(COL_INK);
+  pen.setCursor(mid - pvpTextWidth((int)strlen(num), 3) / 2, CARD_TILE_Y + CARD_TILE_NUM_DY);
+  pen.print(num);
   const char *name = TP(label);
-  gfx->setTextSize(1);
-  gfx->setCursor(mid - pvpTextWidth((int)strlen(name), 1) / 2, CARD_TILE_Y + CARD_TILE_LABEL_DY);
-  gfx->print(name);
+  pen.setTextSize(1);
+  pen.setCursor(mid - pvpTextWidth((int)strlen(name), 1) / 2, CARD_TILE_Y + CARD_TILE_LABEL_DY);
+  pen.print(name);
 }
 
 uint16_t resultColor(uint8_t result) {

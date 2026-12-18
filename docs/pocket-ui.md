@@ -1,6 +1,6 @@
 # Runde Spielansicht auf dem ESP32-S3
 
-Die lokale Version `1.36.2-hats-ring` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
+Die lokale Version `1.36.2-pages` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
 
 ## Bedienung
 
@@ -51,3 +51,13 @@ Die Wildnis enthält die Seltenheiten `R_COMUN` und `R_RARO`. Der Zielradius bet
 Die vier Regionen zeigen ihre Starter. Ein Ball öffnet die Vorschau, erst „Wybieram“ bestätigt die Auswahl. „Krainy“ führt zur Regionswahl zurück. Diese Auswahl erscheint beim Spielstart ohne Partner.
 
 Im Team steht der erste Ball für den aktiven Partner. Die fünf weiteren Plätze enthalten individuelle Tiere. „+“ zeigt einen freien Platz. „Wybieram“ tauscht den Partner, „Wypuść“ erfordert eine zweite Bestätigung. Die Box bleibt das Artenregister mit Sortierung, Seitenwechsel und Detailansicht. Sie enthält keine zusätzlichen Teamplätze.
+
+## Weitere Spielseiten
+
+![Menü, Hilfe, Tastatur, Pokédex, Schritte, Kampfwerte, Ausflug und Rucksack](pocket/Ekrany.png)
+
+Die Vorschau verwendet Beispieldaten. Auf den Profilseiten wechseln die Pfeile unten die Seite. Wischen funktioniert weiterhin. „Wróć“ führt zurück. Im Pokédex wechseln die beiden oberen Tasten Region und Filter. Die Seitenzahl folgt der gefilterten Auswahl. Wer ein Tier in der Box öffnet, kehrt aus der Detailansicht zur selben Boxseite zurück.
+
+Die Ausflugsseite trennt die Auswahl von Ort und Dauer vom Rucksack. Ein Tipp auf die Dauer startet wie bisher den Ausflug. „Otwórz plecak“ öffnet die Gegenstände. Die technischen Angaben stehen in den Einstellungen unter „O urządzeniu“. Die Hilfe erklärt auf acht Seiten die wichtigsten Aktionen.
+
+Gemeinsame Tasten, Schriften und Seitenränder stehen in `pocket_pages.h`. Die PvP-Ansichten verwenden die gemeinsame Schrift und die bisherigen Aktionsfelder. Die Darstellung der Spielwelt und die Physik der Minispiele bleiben unabhängig von der Navigation.

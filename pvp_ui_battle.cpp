@@ -8,6 +8,7 @@
 #include "pvp_ui_battle_logic.h"
 #include "pvp_ui_battle_parts.h"
 #include "pvp_ui_bridge.h"
+#include "pocket_pages.h"
 #include "pvp_ui_draw.h"
 #include "pvp_ui_phase.h"
 #include "pvp_ui_screens.h"
@@ -110,10 +111,11 @@ void drawRestPill(const ActionButton &b, uint8_t left) {
   gfx->fillCircle(cx, cy, BATTLE_REST_PILL_R, COL_INK);
   char n[4];
   snprintf(n, sizeof(n), "%u", (unsigned)left);
-  gfx->setTextSize(2);
-  gfx->setTextColor(COL_BG);
-  gfx->setCursor(cx - CHAR_PX, cy - CHAR_PX_H);  // size 2: 12 x 16 px glyph
-  gfx->print(n);
+  pages::Typography pen{gfx->getFramebuffer()};
+  pen.setTextSize(2);
+  pen.setTextColor(COL_BG);
+  pen.setCursor(cx - CHAR_PX, cy - CHAR_PX_H);  // size 2: 12 x 16 px glyph
+  pen.print(n);
 }
 
 void drawOutline(const ActionButton &b) {

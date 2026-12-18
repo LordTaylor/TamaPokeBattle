@@ -1,4 +1,5 @@
 #include "pvp_ui_draw.h"
+#include "pocket_pages.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -23,40 +24,40 @@ const char *fitted(const char *text, int y, int size, char *buf) {
 void pvpDrawCentered(const char *text, int y, int size, uint16_t color) {
   char buf[LINE_BUF];
   const char *s = fitted(text, y, size, buf);
-  gfx->setTextSize(size);
-  gfx->setTextColor(color);
-  gfx->setCursor(pvpCenterX(pvpTextWidth((int)strlen(s), size)), y);
-  gfx->print(s);
+  pages::Typography pen{gfx->getFramebuffer()};
+  pen.setTextSize(size);
+  pen.setTextColor(color);
+  pen.setCursor(pvpCenterX(pvpTextWidth((int)strlen(s), size)), y);
+  pen.print(s);
 }
 
 void pvpDrawLeft(const char *text, int x, int y, int size, uint16_t color) {
   char buf[LINE_BUF];
   const char *s = fitted(text, y, size, buf);
-  gfx->setTextSize(size);
-  gfx->setTextColor(color);
-  gfx->setCursor(x, y);
-  gfx->print(s);
+  pages::Typography pen{gfx->getFramebuffer()};
+  pen.setTextSize(size);
+  pen.setTextColor(color);
+  pen.setCursor(x, y);
+  pen.print(s);
 }
 
 void pvpDrawRight(const char *text, int xRight, int y, int size, uint16_t color) {
   char buf[LINE_BUF];
   const char *s = fitted(text, y, size, buf);
-  gfx->setTextSize(size);
-  gfx->setTextColor(color);
-  gfx->setCursor(xRight - pvpTextWidth((int)strlen(s), size), y);
-  gfx->print(s);
+  pages::Typography pen{gfx->getFramebuffer()};
+  pen.setTextSize(size);
+  pen.setTextColor(color);
+  pen.setCursor(xRight - pvpTextWidth((int)strlen(s), size), y);
+  pen.print(s);
 }
 
 void pvpDrawButton(int x0, int y0, int x1, int y1, uint16_t fill, uint16_t textColor, const char *label) {
-  gfx->fillRoundRect(x0, y0, x1 - x0, y1 - y0, pvpui::BTN_R, fill);
-  int width = x1 - x0;
-  int len = (int)strlen(label);
-  int size = pvpTextWidth(len, 2) <= width - 2 * pvpui::EDGE_MARGIN ? 2 : 1;
-  int textH = pvpui::CHAR_PX_H * size;
-  gfx->setTextSize(size);
-  gfx->setTextColor(textColor);
-  gfx->setCursor(x0 + (width - pvpTextWidth(len, size)) / 2, y0 + (y1 - y0 - textH) / 2);
-  gfx->print(label);
+  pocket::View v{gfx->getFramebuffer()};
+  uint16_t bg=fill==pvpui::COL_OK?pocket::mint:fill==pvpui::COL_WARN?pocket::gold:
+              fill==pvpui::COL_BAD?0xfacf:fill==pvpui::COL_MUTED?pocket::ice:fill;
+  pocket::Rect r{x0,y0,x1-x0,y1-y0};
+  v.panel(r,pocket::smaller(16,r.h/2),bg);
+  v.label(r.cx(),r.cy(),r.w-10,18,label,bg==fill?textColor:pocket::ink);
 }
 
 void pvpDrawBar(int x0, int x1, int y, int h, int permille, uint16_t color) {
