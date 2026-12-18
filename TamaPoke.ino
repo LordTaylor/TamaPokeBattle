@@ -6065,7 +6065,7 @@ void drawPmdActM(PmdMon &m, uint8_t actId, int cx, int groundY, uint32_t t, bool
   }
   if (hat && !sil) {
     HeadAnchor ha = findHeadAnchor(fr, a.w, a.h);
-    if (ha.valid) drawHat(x0 + ha.centerX * s + s / 2, y0 + ha.topRow * s, hatPixelSize(ha.width, s));
+    if (ha.valid) drawHat(x0 + ha.centerX2 * s / 2, y0 + ha.topRow * s, hatPixelSize(ha.width, s));
   }
 }
 void drawPmdAct(uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool sil, uint8_t maxS) {

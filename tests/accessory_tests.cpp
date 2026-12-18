@@ -36,7 +36,7 @@ static void testAnchorFindsTopAndCenter() {
   HeadAnchor ha = findHeadAnchor(f, 10, 8);
   EXPECT_TRUE(ha.valid);
   EXPECT_EQ(ha.topRow, 2);
-  EXPECT_EQ(ha.centerX, 4);
+  EXPECT_EQ(ha.centerX2, 10);
   EXPECT_EQ(ha.width, 4);
 }
 
@@ -45,12 +45,25 @@ static void testAnchorIgnoresEarsBelowMeasureRows() {
   uint8_t f[100];
   memset(f, 0xFF, sizeof(f));
   for (int r = 1; r < 10; r++)
-    for (int c = 4; c <= 5; c++) f[r * 10 + c] = 1;
+    for (int c = 4; c <= 6; c++) f[r * 10 + c] = 1;
   f[6 * 10 + 0] = 1;
   f[6 * 10 + 9] = 1;
   HeadAnchor ha = findHeadAnchor(f, 10, 10);
-  EXPECT_EQ(ha.width, 2);
-  EXPECT_EQ(ha.centerX, 4);
+  EXPECT_EQ(ha.width, 3);
+  EXPECT_EQ(ha.centerX2, 11);
+}
+
+static void testAnchorSkipsSingleAntenna() {
+  // antenka 1 px w rzedach 0..1, glowa (6 px) od rzedu 2
+  uint8_t f[80];
+  memset(f, 0xFF, sizeof(f));
+  f[0 * 10 + 4] = 1;
+  f[1 * 10 + 4] = 1;
+  for (int r = 2; r < 8; r++)
+    for (int c = 2; c <= 7; c++) f[r * 10 + c] = 1;
+  HeadAnchor ha = findHeadAnchor(f, 10, 8);
+  EXPECT_EQ(ha.topRow, 2);
+  EXPECT_EQ(ha.width, 6);
 }
 
 static void testAnchorEmptyFrame() {
@@ -70,6 +83,7 @@ int main() {
   testHatSpriteShape();
   testAnchorFindsTopAndCenter();
   testAnchorIgnoresEarsBelowMeasureRows();
+  testAnchorSkipsSingleAntenna();
   testAnchorEmptyFrame();
   testHatPixelSizeClamped();
   if (failures) {

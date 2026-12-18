@@ -36,20 +36,28 @@ inline uint16_t hatPixelColor(char c) {
 
 struct HeadAnchor {
   bool valid;
-  int16_t topRow;   // najwyzszy nieprzezroczysty rzad klatki
-  int16_t centerX;  // srodek glowy w pikselach klatki
-  int16_t width;    // szerokosc glowy w pikselach klatki
+  int16_t topRow;    // rzad, na ktorym siada kapelusz (pierwszy dosc szeroki rzad glowy)
+  int16_t centerX2;  // dwukrotny srodek glowy (minX + maxX + 1): bez gubienia pol piksela
+  int16_t width;     // szerokosc glowy w pikselach klatki
 };
 
-// Szuka czubka glowy w klatce (indeksy palety, 0xFF = przezroczysty). Szerokosc
-// mierzona kilka rzedow nizej niz czubek, zeby nie liczyc uszu ani antenek.
+constexpr int HEAD_MIN_ROW_PX = 3;  // rzad wezszy niz to to antenka, ucho albo czub
+
+// Szuka glowy w klatce (indeksy palety, 0xFF = przezroczysty). Za czubek uznaje
+// pierwszy rzad z co najmniej HEAD_MIN_ROW_PX pikselami, wiec pojedyncza antenka
+// czy wlos nie ciagna kapelusza w gore. Szerokosc mierzona w tym i 3 kolejnych rzedach.
 inline HeadAnchor findHeadAnchor(const uint8_t *frame, int w, int h) {
   HeadAnchor a = { false, 0, 0, 0 };
   if (!frame || w <= 0 || h <= 0) return a;
-  int top = -1;
-  for (int r = 0; r < h && top < 0; r++)
+  int top = -1, firstAny = -1;
+  for (int r = 0; r < h && top < 0; r++) {
+    int n = 0;
     for (int c = 0; c < w; c++)
-      if (frame[r * w + c] != 0xFF) { top = r; break; }
+      if (frame[r * w + c] != 0xFF) n++;
+    if (n > 0 && firstAny < 0) firstAny = r;
+    if (n >= HEAD_MIN_ROW_PX) top = r;
+  }
+  if (top < 0) top = firstAny;  // bardzo waski sprite: zostaje najwyzszy piksel
   if (top < 0) return a;
   int measureRow = top + 3 < h ? top + 3 : h - 1;
   int minX = w, maxX = -1;
@@ -61,7 +69,7 @@ inline HeadAnchor findHeadAnchor(const uint8_t *frame, int w, int h) {
       }
   a.valid = true;
   a.topRow = (int16_t)top;
-  a.centerX = (int16_t)((minX + maxX) / 2);
+  a.centerX2 = (int16_t)(minX + maxX + 1);
   a.width = (int16_t)(maxX - minX + 1);
   return a;
 }
