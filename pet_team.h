@@ -1,0 +1,36 @@
+#pragma once
+#include "pet.h"
+#include "pet_slot.h"
+
+// Druzyna: TEAM_SIZE pokeboli obok aktywnego stworka. Sloty leza w NVS (team0..team4),
+// wymiana z aktywnym idzie przez dziennik "teamsw", ktory trzyma OBU stworkow naraz,
+// wiec zanik zasilania w dowolnym punkcie nie gubi ani nie dubluje nikogo.
+class PetTeam {
+public:
+  explicit PetTeam(Pet &pet) : pet(pet) {}
+
+  void begin();  // wczytuje sloty i konczy ewentualnie przerwana wymiane
+
+  const PetSlot &slot(uint8_t i) const { return slots[i < TEAM_SIZE ? i : 0]; }
+  bool occupied(uint8_t i) const { return i < TEAM_SIZE && !petSlotEmpty(slots[i]); }
+  uint8_t count() const;
+  int8_t firstFree() const;  // -1 = brak wolnego slotu
+  bool hasUid(uint32_t uid) const;
+  bool journalPending() const;
+
+  // externalBusy: wywolujacy (UI) zglasza PvP poza walka, modale, walke z dzikim
+  SwapBlock swapBlock(uint8_t i, bool externalBusy) const;
+  bool swapWith(uint8_t i, bool externalBusy = false);
+
+  bool put(uint8_t i, const PetSlot &s);  // tylko do pustego slotu (zlapany stworek)
+  bool release(uint8_t i);                // zwolnienie miejsca, bez nagrody
+
+private:
+  Pet &pet;
+  PetSlot slots[TEAM_SIZE] = {};
+
+  bool writeSlot(uint8_t i, const PetSlot &s);
+  void loadSlot(uint8_t i);
+  void finishSwap(uint8_t i, const PetSlot &active, const PetSlot &picked);
+  void recoverJournal();
+};

@@ -5,6 +5,7 @@
 #include "dex.h"
 #include "trainer.h"
 #include "pvp_badges.h"
+#include "pet_slot.h"
 
 // 1 tick = 1 minuto de juego. Baja este valor para probar mas rapido
 // (p. ej. 5000UL = las estadisticas caen 12x mas rapido).
@@ -190,8 +191,18 @@ public:
   uint32_t stepDay = 0;
   uint8_t stepDailyRewardMask = 0;
   uint8_t stepMilestoneMask = 0;
+  // identyfikator osobnika (0 = jajko/stary zapis przed load()); nie licznik, bo WIPE czyscilby go
+  uint32_t uid = 0;
+  bool caughtOrigin = false;  // zlapany w trawie: nie liczy sie jako "wyhodowany" w dexie
   bool saveLoadedFromNvs = false;
   bool saveCreatedThisBoot = false;
+
+  // Druzyna pokeboli: zrzut aktywnego, przywrocenie i powody blokady wymiany.
+  PetSlot snapshot() const;               // tylko dla !isEgg()
+  bool restore(const PetSlot &slot);      // false = slot pusty/niepoprawny, nic nie zmieniono
+  SwapBlock swapBlock() const;            // stan samego stworka; modale i PvP sprawdza wywolujacy
+  Preferences &storage() { return prefs; }
+  static uint32_t makeUid();
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   bool update(uint32_t nowMs);  // true cuando avanzo el estado del bicho
