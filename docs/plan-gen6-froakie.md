@@ -1,6 +1,7 @@
 # Plan: linia Froakie / Frogadier / Greninja (gen 6)
 
-Status: do akceptacji, kodu jeszcze nie ruszano.
+Status: zmergowane (PR #15, dex 387-395, backup v3, PVP proto 4). Plan poniżej jest zapisem decyzji;
+rozmiary bitmap i wersja protokołu w sekcji ryzyk zostały skorygowane w dodatku Kalos.
 
 ## Cel
 
@@ -74,7 +75,7 @@ Nie pushuję, nie releasuję, nie zmieniam publicznego instalatora (`web/index.h
 
 ## Dodatek: region Kalos (3 startery)
 
-Status: do akceptacji, kodu jeszcze nie ruszano. Korekta do wcześniejszej sekcji ryzyk:
+Status: zmergowane (PR #15). Korekta do wcześniejszej sekcji ryzyk:
 przy 389 gatunkach `DEX_BITMAP_BYTES` zostało 49 (dzielenie całkowite), więc backupy
 nie były dotknięte. Przy 395 gatunkach wynosi 50, więc backupy **będą** dotknięte.
 
@@ -91,8 +92,8 @@ nie były dotknięte. Przy 395 gatunkach wynosi 50, więc backupy **będą** dot
   Delphox ogień/psychika), nazwy w 6 językach (ASCII), rzadkość bazowych `RARE`.
 - i18n: nowy napis regionu Kalos (rangi/zakładka) we wszystkich 7 językach,
   test `i18n_tests` liczy napisy.
-- PvP: `PVP_DEX_MAX` 395. Protokół zostaje na wersji 3 (jeszcze nie wydana,
-  jedna płytka z buildem 389 do przeflashowania).
+- PvP: `PVP_DEX_MAX` 395. Protokół poszedł na wersję 4 (na `main` wersja 3 oznaczała ataki typów);
+  płytka z buildem 389 dostałaby wtedy czytelny błąd niezgodności wersji.
 - Miniatury 395, `pack_bundle.py` zakres 252..395.
 
 ### Decyzja: format backupu
