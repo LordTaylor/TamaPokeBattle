@@ -6,7 +6,7 @@
 #include "battle_moves.h"
 
 // Row of alternative attacks above the main ATTACK / DODGE / REST buttons: QUICK, HEAVY and one
-// button per type attack the species has. Shared by the PvE and the PvP battle screen.
+// button per type attack the species has. Used by the PvP battle screen.
 // The row sits at y 300..346 of the round 466 px display, so every layout stays inside x 40..426.
 struct BattleAltButton {
   int16_t x;
@@ -32,20 +32,4 @@ inline uint8_t battleAltLayout(const BattleStats &stats, BattleAltButton out[BAT
     out[i].action = actions[i];
   }
   return n;
-}
-
-// PvE keeps the extra row active between turns. Leave the gaps inert.
-constexpr int BATTLE_EXTRA_Y = 304;
-constexpr int BATTLE_EXTRA_H = 46;
-inline bool battleExtraTap(const BattleStats &stats, int x, int y, BattleAction &action) {
-  if (y < BATTLE_EXTRA_Y || y >= BATTLE_EXTRA_Y + BATTLE_EXTRA_H) return false;
-  BattleAltButton row[BATTLE_ALT_MAX];
-  const uint8_t count = battleAltLayout(stats, row);
-  for (uint8_t i = 0; i < count; ++i) {
-    if (x >= row[i].x && x < row[i].x + row[i].w) {
-      action = row[i].action;
-      return true;
-    }
-  }
-  return false;
 }

@@ -1,0 +1,84 @@
+#include "pocket_ui.h"
+#include <cassert>
+#include <cstdio>
+
+using namespace pocket;
+
+static void bounds(Rect r) {
+  assert(r.hit(r.cx(), r.cy()));
+  assert(!r.hit(r.x+r.w, r.cy()) && !r.hit(r.cx(), r.y+r.h));
+  // A 12 px corner inset accounts for rounded buttons.
+  for (int x : {r.x+12,r.x+r.w-13})
+    for (int y : {r.y+6,r.y+r.h-7})
+      assert((x-233)*(x-233)+(y-233)*(y-233) < 233*233);
+}
+
+static void testTouch() {
+  BattleStats water = {};
+  water.type1=TYPE_WATER;
+  for (Rect r: home) bounds(r);
+  for (Rect r: {keep,collect,menu,escape,dodge,rest}) bounds(r);
+  for (bool plain : {false,true}) {
+    Move row[3];
+    int n=moves(water,plain,row);
+    for (int i=0;i<n;++i) bounds(row[i].rect);
+    for (int y=0;y<466;++y) for (int x=0;x<466;++x) {
+      int hits=0;
+      for (Rect r: home) hits+=r.hit(x,y);
+      assert(hits<=1);
+      assert(!(collect.hit(x,y) && keep.hit(x,y)));
+      hits=menu.hit(x,y)+escape.hit(x,y)+rest.hit(x,y)+dodge.hit(x,y);
+      for (int i=0;i<n;++i) hits+=row[i].rect.hit(x,y);
+      assert(hits<=1);
+      BattleAction action=BATTLE_ATTACK;
+      bool picked=actionAt(water,plain,x,y,action);
+      assert(picked==(hits && !escape.hit(x,y) && !menu.hit(x,y)));
+    }
+  }
+  BattleAction a=BATTLE_ATTACK;
+  assert(actionAt(water,false,140,310,a) && battleMoveType(water,a)==TYPE_WATER);
+  assert(actionAt(water,false,326,310,a) && battleMoveType(water,a)==TYPE_ICE);
+  assert(actionAt(water,true,107,310,a) && a==BATTLE_ATTACK_QUICK);
+  assert(actionAt(water,true,233,310,a) && a==BATTLE_ATTACK);
+  assert(actionAt(water,true,359,310,a) && a==BATTLE_ATTACK_HEAVY);
+  assert(actionAt(water,false,150,380,a) && a==BATTLE_DODGE);
+  assert(actionAt(water,false,300,380,a) && a==BATTLE_REST);
+  for (int i=1;i<=DEX_COUNT;++i) {
+    auto mine=wildBattleStats(i,2);
+    for (int x : {140,326}) {
+      assert(actionAt(mine,false,x,310,a));
+      assert(battleMoveType(mine,a)!=TYPE_NONE);
+    }
+  }
+}
+
+static uint16_t pixels[466*466+2];
+static void testPaint() {
+  pixels[0]=pixels[466*466+1]=12345;
+  View view{pixels+1};
+  const int values[]={0,25,75,100};
+  auto battle=beginBattleRuntime(wildBattleStats(387,2),wildBattleStats(37,3));
+  assert(battleTypeEffectPct(TYPE_WATER,TYPE_FIRE,0)==120);
+  assert(battleTypeEffectPct(TYPE_ICE,TYPE_FIRE,0)==85);
+  for (int l=0;l<LANG_COUNT;l++) {
+    gLang=(Lang)l;
+    view.scene(false,l%2);
+    view.homeControls("*FROAKIE",100,values,l%2);
+    view.scene(true);
+    view.fighter(133,"FROAKIE",100,0,100,"WATER",false);
+    view.fighter(333,"VULPIX",1,100,100,"FIRE",true);
+    view.battleControls(battle,false,"WATER","ICE","",0);
+    assert(view.fb[300*466+70]==mint && view.fb[300*466+260]==ice);
+    view.battleControls(battle,true,"WATER","ICE","HIT",123);
+    view.caughtControls("VULPIX",0);
+    assert(view.fb[320*466+115]!=gold);
+    view.caughtControls("VULPIX",5);
+    assert(view.fb[320*466+115]==gold);
+  }
+  assert(pixels[0]==12345 && pixels[466*466+1]==12345);
+}
+int main() {
+  testTouch();
+  testPaint();
+  puts("Pocket: touch, types, seven languages and framebuffer OK");
+}

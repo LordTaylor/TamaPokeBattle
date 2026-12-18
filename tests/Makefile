@@ -275,3 +275,11 @@ build/pet_team.o: ../pet_team.cpp ../pet_team.h ../pet_slot.h ../pet.h | build
 build/pet.o: ../pet_slot.h
 
 test: pet-team-test
+
+.PHONY: pocket-test
+test: pocket-test
+pocket-test: build/pocket_tests
+	./build/pocket_tests
+
+build/pocket_tests: pocket_tests.cpp ../pocket_ui.h ../pocket_font.h ../pocket_layout.h ../accessory.h build/battle.o build/battle_moves.o build/i18n.o | build
+	$(CXX) $(CXXFLAGS) pocket_tests.cpp build/battle.o build/battle_moves.o build/i18n.o -o $@

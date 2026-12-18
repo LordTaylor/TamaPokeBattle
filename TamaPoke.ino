@@ -28,7 +28,7 @@
 #include "i18n.h"
 #include "audio.h"
 #include "battle.h"
-#include "battle_menu_layout.h"
+#include "pocket_ui.h"
 #include "battle_moves.h"
 #include "time_utils.h"
 #include "dayphase.h"
@@ -48,7 +48,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.36.2-types-r"
+#define FW_VERSION "1.36.2-pocket"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -187,7 +187,8 @@ bool battleCatchOffered = false;
 bool battleCatchTried = false;
 bool battleCatchDone = false;
 bool battleCatchSuccess = false;
-bool battleKeepPending = false;  // zlapany: czekamy na "Zatrzymac? TAK/NIE"
+bool battlePlainMoves = false;
+bool battleKeepPending = false;  // zlapany: wybor druzyny lub wpisu w pudelku
 bool battleKept = false;         // trafil do druzyny
 bool battleTeamFull = false;     // zlapany, ale druzyna pelna: tylko dex
 bool battleRespectCatch = false;
@@ -259,21 +260,6 @@ void setPowerSave(bool on) {
   p.putBool("psave", powerSave);
   p.end();
 }
-
-// botones de icono siguiendo el arco inferior de la pantalla redonda
-// (los exteriores van mas altos para no salirse del circulo)
-struct Btn {
-  int16_t cx, cy;
-  const char *const *icon;
-};
-Btn buttons[4] = {
-  { 140, 390, SPR_ICON_FOOD },   // comer
-  { 202, 404, SPR_ICON_PLAY },   // jugar
-  { 264, 404, SPR_ICON_LIGHT },  // luz
-  { 326, 390, SPR_ICON_CLEAN },  // bano
-};
-#define BTN_HALF 26  // boton de 52x52
-#define BTN_HIT 36   // radio tactil (un poco mas generoso)
 
 // grietas del huevo (pixeles 'k' sobre el sprite)
 static const uint8_t CRACK1[][2] = { {15,8},{16,9},{15,10} };
@@ -386,7 +372,7 @@ void setup() {
   // y nadie lo vacia) -> con timeout 0 los mensajes se descartan
   Serial.setTxTimeoutMs(0);
   Serial.printf("TamaPoke fw v%s\n", FW_VERSION);
-  loadLang();  // idioma guardado (ES por defecto)
+  loadLang();
   Wire.begin(IIC_SDA, IIC_SCL);
   // CST9217 (tactil), AXP2101 (PMU) y PCF85063 (RTC) comparten este bus I2C.
   // Red de seguridad para PMU/RTC (SensorLib NO respeta este timeout en el
@@ -726,6 +712,27 @@ void handleSerial() {
   line.trim();
   if (line.length() == 0) return;
   if (sdSerialCommand(line)) return;
+#ifdef TAMAPOKE_SCREEN_CAPTURE
+  // Local USB verification, limited to the home screen and wild battles.
+  if (line == "FRAME") {
+    if (screenOff || (!battleOpen && strcmp(screenName(),"main") != 0)) {
+      Serial.println("BUSY");
+      return;
+    }
+    Serial.setTxTimeoutMs(500);
+    Serial.println("RGB565 466 466");
+    const auto *pixels = (const uint8_t *)gfx->getFramebuffer();
+    const size_t bytes = LCD_WIDTH * LCD_HEIGHT * sizeof(uint16_t);
+    for (size_t pos=0; pos<bytes;) {
+      size_t chunk = bytes-pos > 4096 ? 4096 : bytes-pos;
+      if (Serial.write(pixels+pos,chunk) != chunk) break;
+      pos += chunk;
+    }
+    Serial.flush();
+    Serial.setTxTimeoutMs(0);
+    return;
+  }
+#endif
 #ifdef TAMAPOKE_LOCAL_TEST
   if (pvpDiagCommand(line)) { markUiDirty(); return; }  // T4.0 measurement commands
 #endif
@@ -937,8 +944,8 @@ void handleSerial() {
     Serial.printf("care=%u/%u/%u/%u bond=%u weight=%u atk=%u def=%u spe=%u hat=%d fixed=%d\n",
                   pet.fullness, pet.joy, pet.energy, pet.hygiene, pet.bond, pet.weight,
                   pet.atkStat(), pet.defStat(), pet.speStat(), pet.hat, pet.statsLocked());
-    Serial.printf("dex=%u thumbs=%u pmd=%d team=%u/%u caught=%u\n",
-                  DEX_COUNT, thumbs.count, pmd.loaded, petTeam.count(), TEAM_SIZE, pet.caughtCount());
+    Serial.printf("dex=%u thumbs=%u pmd=%d team=%u/%u caught=%u lang=%u\n",
+                  DEX_COUNT, thumbs.count, pmd.loaded, petTeam.count(), TEAM_SIZE, pet.caughtCount(), (unsigned)gLang);
     if (!pet.isEgg() && pet.speciesId >= 1 && pet.speciesId <= DEX_COUNT) {
       BattleStats mine = petBattleStats();
       Serial.printf("pve=%u/%u/%u moves=%u/%u\n", mine.atk, mine.def, mine.spe,
@@ -1102,7 +1109,8 @@ void handleTouch() {
     tYl = y;
     // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
     if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && !helpOpen && millis() - tStart > 3000 &&
-        abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) &&
+        abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) && tY0 < 260 &&
+        !battleOpen && !gameOpen && !gameMenuOpen && !sackOpen && !feedMenuUntil &&
         !pet.isEgg() && !confirmUntil && !pet.ceremony) {
       confirmUntil = millis() + 10000;
       holdFired = true;
@@ -1396,7 +1404,8 @@ void onTap(int16_t x, int16_t y) {
     battleTap(x, y);
     return;
   }
-  if (petEventUntil && deadlineActive(millis(), petEventUntil) && inPetEventHit(x, y)) {
+  if (!gameMenuOpen && !choiceKind && !confirmUntil && !feedMenuUntil && !wildPromptUntil &&
+      petEventUntil && deadlineActive(millis(), petEventUntil) && inPetEventHit(x, y)) {
     acceptPetEvent();
     return;
   }
@@ -1509,30 +1518,28 @@ void onTap(int16_t x, int16_t y) {
     if (pet.canRunawayNow()) { pet.startRunaway(); return; }
     if (pet.wantFarewellButton()) { choiceKind = 2; choiceUntil = millis() + 12000; return; }
   }
-  for (int i = 0; i < 4; i++) {
-    int dx = x - buttons[i].cx, dy = y - buttons[i].cy;
-    if (dx * dx + dy * dy <= BTN_HIT * BTN_HIT) {
-      Serial.printf("BTN %d\n", i);
-      sfxPlay(SFX_TAP);
-      if (i == 0) {
-        if (!pet.sleeping) {
-          feedMenuUntil = millis() + 6000;
-          sfxPlay(SFX_MENU);
-        }
-      } else if (i == 1) {
-        if (!pet.sleeping) {
-          gameMenuOpen = true;
-          gameMenuDirty = true;
-          lockTouchBrief();
-          sfxPlay(SFX_MENU);
-        }
-      } else if (i == 2) {
-        pet.toggleLight();
-      } else {
-        startBath();
-      }
+  for (int i = 0; i < pocket::HomeCount; ++i) {
+    if (!pocket::home[i].hit(x,y)) continue;
+    if (pet.sleeping && i <= pocket::Fight && i != pocket::Sleep) {
+      sfxPlay(SFX_DENY);
       return;
     }
+    lockTouchBrief(140);
+    switch (i) {
+      case pocket::Food: feedMenuUntil = millis()+6000; break;
+      case pocket::Play: gameMenuOpen = gameMenuDirty = true; break;
+      case pocket::Sleep: pet.toggleLight(); break;
+      case pocket::Wash: startBath(); return;
+      case pocket::Fight: startBattle(); return;
+      default:
+        teamCardReset();
+        pvpCardResetSub();
+        cardPage = i == pocket::Box ? 3 : i == pocket::Team ? 10 : 0;
+        cardOpen = cardDirty = true;
+        break;
+    }
+    sfxPlay(SFX_MENU);
+    return;
   }
   // tocar al bicho = caricia
   if (inPetZone(x, y)) {
@@ -1884,9 +1891,9 @@ void render() {
   }
   int h = sceneHour();
   gNight = isVisualNight(h, pet.sleeping);
-  // drawScene cubre los 466x466 completos: sin fillScreen(NEGRO) previo para
-  // que un flush DMA solapado nunca capture negro a medias (anti-parpadeo)
-  drawScene(pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome, millis(), gNight);
+  if (pet.isEgg() || pet.ceremony)
+    drawScene(pet.isEgg() ? 0 : DEX_TBL[pet.speciesId].biome, millis(), gNight);
+  else pocket::View{gfx->getFramebuffer()}.scene(false,gNight);
 
   if (pet.ceremony) {
     const DexEntry &d = DEX_TBL[pet.speciesId];
@@ -1925,34 +1932,27 @@ void render() {
     gfx->print(reg);
     drawStepsHud();
   } else {
-    const DexEntry &d = DEX_TBL[pet.speciesId];
-    char name[28];
-    const char *base = pet.nick[0] ? pet.nick : dexName(pet.speciesId);
-    snprintf(name, sizeof(name), T(S_NAME_FMT), pet.shiny ? "*" : "", base, pet.level());
-    drawHeader(name, gNight ? UI_INK_NIGHT : d.accent, statusMsg());
-    drawStreakBadge();
-    drawStepsHud();
+    pocket::View view{gfx->getFramebuffer()};
+    char name[32];
+    snprintf(name,sizeof name,"%s%s",pet.shiny?"*":"",pet.nick[0]?pet.nick:dexName(pet.speciesId));
+    const int values[] = {pet.fullness,pet.joy,pet.energy,pet.hygiene};
+    view.oval(CX,243,79,14,0x552c);
     drawPet();
     drawBath();
-    drawPoops();
+    view.homeControls(name,pet.level(),values,pet.sleeping);
+    drawStepsHud();
     drawExpeditionHud();
-    // panel inferior: base limpia para barras y botones sobre el paisaje
-    gfx->fillRect(0, 312, 466, 154, gNight ? UI_BG_NIGHT : UI_BG_DAY);
-    drawBars();
-    drawButtons();
+    drawPoops();
+    if (!expeditionHudVisible() && (pet.sleeping || pet.eating() || pet.fullness<25 || pet.energy<25 || pet.joy<25 || pet.hygiene<25)) {
+      view.panel({162,76,142,24},10,pocket::ink);
+      view.label(CX,88,134,14,pet.sleeping?"Zzz":statusMsg());
+    }
     drawCelebration();
     drawPetEvent();
     if (gameMenuOpen) drawGameMenu();
     if (pet.wantEvolveButton()) drawEvolveButton();        // CTA rojo: evolucionar
     else if (pet.canRunawayNow()) drawRunawayButton();     // CTA sombrio: escapada (abandono)
     else if (pet.wantFarewellButton()) drawFarewellButton();  // CTA dorado: despedida
-  }
-
-  if (pet.sleeping) {
-    gfx->setTextColor(UI_INK_NIGHT);
-    gfx->setTextSize(3);
-    gfx->setCursor(320, 130);
-    gfx->print("Zz");
   }
 
   if (morningUntil) {
@@ -3060,9 +3060,9 @@ void maybeOfferPetEvent(uint32_t now) {
 }
 
 bool inPetEventHit(int16_t x, int16_t y) {
-  int16_t ex = 366, ey = 286;
+  int16_t ex = 365, ey = 209;
   int dx = x - ex, dy = y - ey;
-  return dx * dx + dy * dy <= 44 * 44;
+  return dx * dx + dy * dy <= 41 * 41;
 }
 
 void acceptPetEvent() {
@@ -3138,6 +3138,7 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
   battleEnemy = wildBattleStats(battleDex, battleLevel);
   battleEnemy.hp = 0;
   battleResult = {};
+  battlePlainMoves = false;
   battleRun = beginBattleRuntime(battlePlayer, battleEnemy);
   battleTurn = {};
   battleReward = {};
@@ -3232,17 +3233,21 @@ void performBattleAction(BattleAction action) {
 void battleTap(int16_t x, int16_t y) {
   if (battleResolved) {
     if (battleKeepPending) {
-      if (x >= 76 && x <= 224 && y >= 392 && y <= 448) {
+      if (pocket::keep.hit(x,y)) {
+        if (petTeam.journalPending() || petTeam.firstFree()<0) { sfxPlay(SFX_DENY); return; }
         int8_t slot = petTeam.firstFree();
         PetSlot fresh = makeFreshSlot(battleDex, battleShiny, true, Pet::makeUid(),
                                       (uint8_t)random(21), (uint8_t)random(21), (uint8_t)random(21));
         battleKept = slot >= 0 && petTeam.put((uint8_t)slot, fresh);
         battleTeamFull = !battleKept;  // zapis sie nie udal: gracz widzi komunikat, stworek zostaje w dexie
         battleKeepPending = false;
+        lockTouchBrief(250);
         battleDirty = true;
         sfxPlay(battleKept ? SFX_ITEM_USE : SFX_DENY);
-      } else if (x >= 242 && x <= 390 && y >= 392 && y <= 448) {
+      } else if (pocket::collect.hit(x,y)) {
+        // tryCatchWild already saved the collection entry, including shiny status.
         battleKeepPending = false;
+        lockTouchBrief(250);
         battleDirty = true;
         sfxPlay(SFX_TAP);
       }
@@ -3264,8 +3269,8 @@ void battleTap(int16_t x, int16_t y) {
         }
         sfxPlay(battleCatchSuccess ? SFX_CATCH_OK : SFX_CATCH_FAIL);
         if (battleCatchSuccess) {
-          battleKeepPending = petTeam.firstFree() >= 0 && !petTeam.journalPending();  // wolny slot: pytamy; inaczej tylko dex
-          battleTeamFull = !battleKeepPending;
+          battleKeepPending = true;
+          lockTouchBrief(250);
         }
         galleryDirty = true;
         battleDirty = true;
@@ -3284,21 +3289,14 @@ void battleTap(int16_t x, int16_t y) {
     return;
   }
   BattleAction action;
-  if (battleExtraTap(battleRun.player, x, y, action)) {
-    performBattleAction(action);
-    return;
-  }
-  if (x >= 184 && x <= 282 && y >= 100 && y <= 136) {
+  if (pocket::menu.hit(x,y)) {
+    battlePlainMoves = !battlePlainMoves;
+    sfxPlay(SFX_MENU);
+  } else if (pocket::escape.hit(x,y)) {
     closeBattle();
     sfxPlay(SFX_TAP);
-    return;
-  }
-  if (x >= 46 && x <= 174 && y >= 354 && y <= 428) {
-    performBattleAction(BATTLE_ATTACK);
-  } else if (x >= 169 && x <= 297 && y >= 354 && y <= 428) {
-    performBattleAction(BATTLE_DODGE);
-  } else if (x >= 292 && x <= 420 && y >= 354 && y <= 428) {
-    performBattleAction(BATTLE_REST);
+  } else if (pocket::actionAt(battleRun.player,battlePlainMoves,x,y,action)) {
+    performBattleAction(action);
   }
 }
 
@@ -3479,7 +3477,7 @@ void drawPetEvent() {
   if (petEventUntil && deadlineReached(now, petEventUntil)) petEventUntil = 0;
   if (!petEventUntil && (!petEventFeedbackUntil || deadlineReached(now, petEventFeedbackUntil))) return;
 
-  int16_t ex = 366, ey = 286;
+  int16_t ex = 365, ey = 209;
   if (petEventUntil) {
     gfx->fillCircle(ex, ey, 32, UI_WHITE);
     gfx->drawCircle(ex, ey, 34, UI_BAR_WARN);
@@ -3499,13 +3497,54 @@ void drawPetEvent() {
   if (petEventFeedbackUntil && deadlineActive(now, petEventFeedbackUntil)) {
     gfx->setTextColor(UI_BAR_WARN);
     gfx->setTextSize(2);
-    gfx->setCursor(CX - strlen(petEventMsg) * 6, 292);
-    gfx->print(petEventMsg);
+    pocket::View feedback{gfx->getFramebuffer()};
+    feedback.panel({122,224,222,32},14,pocket::ink);
+    feedback.label(CX,240,210,16,petEventMsg,pocket::gold);
+  }
+}
+
+void drawPocketMon(PmdMon &m, int dex, int x, int y, int w, int h, bool hat) {
+  pocket::View view{gfx->getFramebuffer()};
+  if (m.has(PMD_IDLE)) {
+    const PmdAct &a=m.acts[PMD_IDLE];
+    const uint8_t *frame=a.data+pmdFrameAt(a,millis(),true)*a.w*a.h;
+    view.sprite(frame,m.pal,a.w,a.h,x,y,w,h,hat);
+  } else {
+    const uint8_t *th=thumbs.get(dex);
+    if (th) drawThumb(th,x-48,y-96,3,false);
+    else view.label(x,y-48,w,24,"?",pocket::ink);
   }
 }
 
 void renderBattle() {
   if (battleResolved) battleDirty = false;
+  pocket::View view{gfx->getFramebuffer()};
+  if (battleKeepPending) {
+    view.scene(false);
+    char title[32];
+    snprintf(title,sizeof title,"%s%s",battleShiny?"*":"",dexName(battleDex));
+    view.caughtControls(title,petTeam.journalPending()?0:TEAM_SIZE-petTeam.count());
+    drawPocketMon(wildPmd,battleDex,CX,243,162,124,false);
+    flushStampedFrame();
+    return;
+  }
+  if (!battleResolved) {
+    view.scene(true);
+    char types[36],foe[28];
+    typeText(types,sizeof types,DEX_TBL[pet.speciesId]);
+    view.fighter(133,pet.nick[0]?pet.nick:dexName(pet.speciesId),battlePlayer.level,
+                 battleRun.playerHp,battleRun.playerMaxHp,types,false);
+    typeText(types,sizeof types,DEX_TBL[battleDex]);
+    snprintf(foe,sizeof foe,"%s%s",battleShiny?"*":"",dexName(battleDex));
+    view.fighter(333,foe,battleLevel,battleRun.enemyHp,battleRun.enemyMaxHp,types,pet.isCaught(battleDex));
+    drawPocketMon(pmd,pet.speciesId,127,249,110,pet.hat?85:98,pet.hat);
+    drawPocketMon(wildPmd,battleDex,339,249,110,98,false);
+    view.battleControls(battleRun,battlePlainMoves,
+      battleTypeName(battleTypeMove(battleRun.player,0)),battleTypeName(battleTypeMove(battleRun.player,1)),
+      battleMsg,battleTurn.enemyDamage);
+    flushStampedFrame();
+    return;
+  }
   drawGameScene();
   bool night = sceneHour() < 6 || sceneHour() >= 20;
   uint16_t ink = night ? UI_INK_NIGHT : UI_INK;
@@ -3543,13 +3582,6 @@ void renderBattle() {
   drawTypeChips(28, 130, mine, false);
   int wildChipLeft = drawTypeChips(438, 130, wild, true);
 
-  if (!battleResolved) {
-    gfx->fillRoundRect(188, 102, 90, 32, 9, UI_TRACK);
-    gfx->setTextColor(UI_BG_DAY);
-    gfx->setTextSize(2);
-    gfx->setCursor(188 + (90 - (int)strlen(T(S_RUN_BATTLE)) * 12) / 2, 111);
-    gfx->print(T(S_RUN_BATTLE));
-  }
   // Links neben den Typ-Chips des Gegners (Gift/Flug usw.). Oben rechts
   // neben dem Namen liegt der Marker ausserhalb des runden Displays.
   if (pet.isCaught(battleDex))
@@ -3579,7 +3611,7 @@ void renderBattle() {
     gfx->setTextSize(2);
     gfx->setCursor(CX - strlen(rounds) * 6, 334);
     gfx->print(rounds);
-    bool keepLineShown = battleCatchDone && battleCatchSuccess && (battleKeepPending || battleKept || battleTeamFull);
+    bool keepLineShown = battleCatchDone && battleCatchSuccess;
     if (!keepLineShown) {  // y=356 zajmuje wtedy komunikat o druzynie
       gfx->setCursor(CX - strlen(damage) * 6, 356);
       gfx->print(damage);
@@ -3611,83 +3643,20 @@ void renderBattle() {
         gfx->setTextSize(2);
         gfx->setCursor(CX - strlen(catchMsg) * 6, 378);
         gfx->print(catchMsg);
-        const char *keepMsg = battleKeepPending ? T(S_KEEP_Q) : battleKept ? T(S_KEPT)
-                              : (battleCatchSuccess && battleTeamFull) ? T(S_TEAM_FULL) : nullptr;
+        const char *keepMsg = !battleCatchSuccess ? nullptr : battleKept ? T(S_KEPT)
+                              : battleTeamFull ? T(S_TEAM_FULL) : T(S_BOX);
         if (keepMsg) {
-          gfx->setTextColor(battleKeepPending ? UI_INK : UI_BAR_WARN);
+          gfx->setTextColor(UI_BAR_WARN);
           gfx->setCursor(CX - strlen(keepMsg) * 6, 356);
           gfx->print(keepMsg);
         }
       }
-      if (battleKeepPending) {
-        gfx->fillRoundRect(76, 396, 148, 52, 14, UI_BAR_OK);
-        gfx->fillRoundRect(242, 396, 148, 52, 14, UI_TRACK);
-        gfx->setTextColor(UI_BG_DAY);
-        drawBattleButtonLabel(76, 414, 148, T(S_YES));
-        drawBattleButtonLabel(242, 414, 148, T(S_NO));
-      } else {
-        gfx->fillRoundRect(118, 396, 230, 52, 14, UI_BAR_OK);
-        gfx->setTextColor(UI_BG_DAY);
-        gfx->setTextSize(3);
-        gfx->setCursor(CX - strlen(T(S_OK)) * 9, 413);
-        gfx->print(T(S_OK));
-      }
+      gfx->fillRoundRect(118, 396, 230, 52, 14, UI_BAR_OK);
+      gfx->setTextColor(UI_BG_DAY);
+      gfx->setTextSize(3);
+      gfx->setCursor(CX - strlen(T(S_OK)) * 9, 413);
+      gfx->print(T(S_OK));
     }
-  } else {
-    char roundBuf[14];
-    snprintf(roundBuf, sizeof(roundBuf), T(S_ROUND_SHORT_FMT), battleRun.round + 1);
-    gfx->setTextColor(ink);
-    gfx->setTextSize(2);
-    gfx->setCursor(28, 286);
-    gfx->print(roundBuf);
-    if (battleMsg[0]) {
-      int scale = strlen(battleMsg) <= 21 ? 2 : 1;
-      gfx->setTextSize(scale);
-      gfx->setCursor(CX - strlen(battleMsg) * 3 * scale, 286);
-      gfx->print(battleMsg);
-      if (battleTurn.enemyDamage > 0) {
-        char eb[16];
-        snprintf(eb, sizeof(eb), "-%u", battleTurn.enemyDamage);
-        gfx->setTextSize(2);
-        gfx->setTextColor(UI_BAR_BAD);
-        gfx->setCursor(438 - strlen(eb) * 12, 286);
-        gfx->print(eb);
-      }
-    }
-
-    {
-      BattleAltButton alt[BATTLE_ALT_MAX];
-      uint8_t altCount = battleAltLayout(battleRun.player, alt);
-      for (uint8_t i = 0; i < altCount; i++) {
-        const BattleAltButton &b = alt[i];
-        const char *label;
-        uint16_t color;
-        if (b.action == BATTLE_ATTACK_QUICK) {
-          color = UI_BAR_BAD;
-          label = T(S_QUICK_ATTACK);
-        } else if (b.action == BATTLE_ATTACK_HEAVY) {
-          color = UI_BAR_WARN;
-          label = T(S_HEAVY_ATTACK);
-        } else {
-          uint8_t moveType = battleMoveType(battleRun.player, b.action);
-          color = battleTypeColor(moveType);
-          label = battleTypeName(moveType);
-        }
-        gfx->fillRoundRect(b.x, BATTLE_EXTRA_Y, b.w, BATTLE_EXTRA_H, 12, color);
-        gfx->setTextColor(UI_BG_DAY);
-        drawBattleButtonLabel(b.x, BATTLE_EXTRA_Y + 15, b.w, label);
-      }
-    }
-
-    gfx->fillRoundRect(58, 358, 108, 58, 13, UI_BAR_BAD);
-    gfx->fillRoundRect(179, 358, 108, 58, 13, 0x4C98);
-    gfx->fillRoundRect(300, 358, 108, 58, 13, UI_BAR_OK);
-    gfx->setTextColor(UI_BG_DAY);
-    drawBattleButtonLabel(58, 380, 108, T(S_ATTACK));
-    drawBattleButtonLabel(179, 380, 108, T(S_DODGE));
-    char restLabel[18];
-    snprintf(restLabel, sizeof(restLabel), "%s %u", T(S_REST), battleRun.restUsesLeft);
-    drawBattleButtonLabel(300, 380, 108, restLabel);
   }
 
   flushStampedFrame();
@@ -4836,17 +4805,17 @@ uint32_t expeditionNowEpoch() {
   return nowEpoch ? nowEpoch : pet.lastSeenEpoch;
 }
 
-static const int EXP_HUD_X = 310;
-static const int EXP_HUD_Y = 106;
+static const int EXP_HUD_X = 289;
+static const int EXP_HUD_Y = 85;
 static const int EXP_HUD_W = 112;
 static const int EXP_HUD_H = 34;
 
 // Der obere Rand des runden Displays ist an den Ecken nicht sichtbar. Der
 // Schritt-Chip sitzt deshalb links ueber dem Namen, innerhalb der Kreisflaeche;
 // rechts bleibt der Expeditions-Hinweis frei.
-static const int STEP_HUD_X = 130;
-static const int STEP_HUD_Y = 24;
-static const int STEP_HUD_W = 126;
+static const int STEP_HUD_X = 71;
+static const int STEP_HUD_Y = 90;
+static const int STEP_HUD_W = 102;
 static const int STEP_HUD_H = 22;
 
 bool inStepsHudHit(int16_t x, int16_t y) {
@@ -4870,10 +4839,8 @@ void drawStepsHud() {
   snprintf(label, sizeof(label), "%s %lu", T(S_STEPS), (unsigned long)pet.stepsToday);
   gfx->fillRoundRect(STEP_HUD_X, STEP_HUD_Y, STEP_HUD_W, STEP_HUD_H, 8, UI_WHITE);
   gfx->drawRoundRect(STEP_HUD_X, STEP_HUD_Y, STEP_HUD_W, STEP_HUD_H, 8, color);
-  gfx->setTextColor(UI_INK);
-  gfx->setTextSize(1);
-  gfx->setCursor(STEP_HUD_X + (STEP_HUD_W - (int)strlen(label) * 6) / 2, STEP_HUD_Y + 10);
-  gfx->print(label);
+  pocket::View{gfx->getFramebuffer()}.label(STEP_HUD_X + STEP_HUD_W/2,
+      STEP_HUD_Y + STEP_HUD_H/2,STEP_HUD_W-10,13,label,pocket::ink);
 }
 
 bool expeditionHudVisible() {
@@ -5971,10 +5938,10 @@ void startBath() {
   bathUntil = millis() + 3000;
   bathPending = true;
   sfxPlay(SFX_EVENT_SPARKLE);
-  int cx = (int)beh.x;
+  int cx = CX;
   for (auto &b : bubbles) {
     b.x = cx - 70 + random(140);
-    b.y = PET_GROUND - random(150);
+    b.y = 235 - random(115);
     b.r = 8 + random(16);
     b.ph = random(64);
   }
@@ -6154,9 +6121,13 @@ void drawPetPMD() {
     if (!pmd.has(act)) act = PMD_IDLE;
   }
 
-  drawPmdAct(act, (int)beh.x, PET_GROUND, now - beh.t0, loop || act == PMD_IDLE, false, 5);
+  const PmdAct &a=pmd.acts[act];
+  if (!a.frames) return;
+  const uint8_t *frame=a.data+pmdFrameAt(a,now-beh.t0,loop || act==PMD_IDLE)*a.w*a.h;
+  int x=CX+((int)beh.x-CX)/6;
+  pocket::View{gfx->getFramebuffer()}.sprite(frame,pmd.pal,a.w,a.h,x,246,132,120,pet.hat);
 
-  if (pet.showHeart()) drawMap(SPR_HEART, 32, (int)beh.x + 50, PET_GROUND - 190, 2, false);
+  if (pet.showHeart()) drawMap(SPR_HEART, 32, x+25, 99, 1, false);
 }
 
 // sprite animado desde la SD: zoom entero por pixel, frames a su ritmo
@@ -6210,36 +6181,7 @@ void overlayMouth(const Species &sp, int x, int y, int s, bool open) {
 
 void drawPoops() {
   for (int i = 0; i < pet.poops; i++) {
-    drawMap(SPR_POOP, 32, 36 + i * 46, 244, 2, false);
-  }
-}
-
-void drawBars() {
-  drawBar(78, 318, T(S_BAR_FOOD), pet.fullness);
-  drawBar(244, 318, T(S_BAR_JOY), pet.joy);
-  drawBar(78, 346, T(S_BAR_ENE), pet.energy);
-  drawBar(244, 346, T(S_BAR_HYG), pet.hygiene);
-}
-
-void drawBar(int x, int y, const char *label, uint8_t val) {
-  gfx->setTextColor(inkColor());
-  gfx->setTextSize(2);
-  gfx->setCursor(x, y);
-  gfx->print(label);
-  int bx = x + 48, bw = 100, bh = 15;  // +48: deja sitio a etiquetas de 4 letras (EN)
-  uint16_t fill = (val >= 50) ? UI_BAR_OK : (val >= 25) ? UI_BAR_WARN : UI_BAR_BAD;
-  gfx->fillRoundRect(bx, y, bw, bh, 4, UI_TRACK);
-  int fw = (bw - 4) * val / 100;
-  if (fw > 0) gfx->fillRoundRect(bx + 2, y + 2, fw, bh - 4, 3, fill);
-}
-
-void drawButtons() {
-  for (int i = 0; i < 4; i++) {
-    bool off = pet.sleeping && i != 2;  // durmiendo solo funciona LUZ
-    int bx = buttons[i].cx - BTN_HALF, by = buttons[i].cy - BTN_HALF;
-    if (!pet.sleeping) gfx->fillRoundRect(bx, by, 2 * BTN_HALF, 2 * BTN_HALF, 14, UI_WHITE);
-    gfx->drawRoundRect(bx, by, 2 * BTN_HALF, 2 * BTN_HALF, 14, inkColor());
-    if (!off) drawMap(buttons[i].icon, 16, buttons[i].cx - 16, buttons[i].cy - 16, 2, false);
+    drawMap(SPR_POOP, 32, 50 + i * 32, 228, 1, false);
   }
 }
 
