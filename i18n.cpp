@@ -517,10 +517,6 @@ void loadLang() {
   Preferences p;
   p.begin("tamapoke", true);  // solo lectura
   uint8_t v = p.getUChar("lang", LANG_DEFAULT);
-#ifdef TAMAPOKE_POCKET_PL
-  // Polish build: keep explicit preferences, including after an upgrade.
-  if (!p.isKey("lang")) v = LANG_PL;
-#endif
   p.end();
   gLang = (v < LANG_COUNT) ? (Lang)v : LANG_DEFAULT;
 }

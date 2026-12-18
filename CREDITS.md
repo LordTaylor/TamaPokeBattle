@@ -1,5 +1,7 @@
 # Credits
 
+Special thanks to [ShadowEnemyx](https://github.com/ShadowEnemyx/TamaPoke) for sharing the expanded project this repository was forked from, and to [socquique](https://github.com/socquique/TamaPoke) for creating the original TamaPoke.
+
 TamaPoke is a **non-commercial, personal-use** project. It does not sell or
 commercially redistribute any copyrighted material. Pokémon and all related
 names, designs and characters are trademarks and © of **Nintendo / Game Freak /
@@ -12,7 +14,7 @@ This project is not affiliated with or endorsed by any of those companies.
 | Resource | Source | Use in the project |
 |---|---|---|
 | **All sprites** (idle, walk, sleep, eat, hurt, attack…) | [PMD Sprite Collaboration (PMDCollab/SpriteCollab)](https://github.com/PMDCollab/SpriteCollab) | Mystery-Dungeon-style animated sprites used everywhere: main screen, stat card, minigame, and the Pokédex grid + detail view |
-| **Pokémon data #1–386** | [PokéAPI](https://pokeapi.co) | Base HP/ATK/DEF/SPD, types and localized species names used by the generated Dex |
+| **Pokémon data (984 included species)** | [PokéAPI](https://pokeapi.co) | Stats, types, evolution data and names. The regional snapshot in `tools/regions.csv` derives from [PokéAPI CSV data](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv). |
 
 The **SpriteCollab** sprites are the work of its community of artists under their
 own terms (Creative Commons Attribution-NonCommercial 4.0). Per-species/per-author
@@ -21,7 +23,7 @@ credit is in the original repository's
 Huge thanks to that whole community for an enormous amount of work.
 
 > **Important if you reuse this repo:** the packaged sprite files
-> (`tools/sdcard/mons/*.bin`) are derived from the sources above. Don't
+> (`tools/sdcard/mons/*.bin` and `tools/assets/world`, including compressed and resized variants) are derived from the sources above. Don't
 > redistribute them commercially. If you publish the project, the clean approach
 > is to distribute **only the code and scripts**, and have each user download and
 > package the sprites from the original sources with `tools/pack_*.py` (or the web

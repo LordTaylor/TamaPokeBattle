@@ -4742,24 +4742,25 @@ static void petSlotLabel(const PetSlot &s, char *out, size_t len) {
 void renderExchange() {
   pocket::View v{gfx->getFramebuffer()};
   v.scene(false,true);
-  pages::heading(v,"Wymiana");
+  bool pl=gLang==LANG_PL;
+  pages::heading(v,pl?"Wymiana":"Trade");
   auto &game=exchangeGame;
   char line[64];
   if(game.take().uid) {
-    snprintf(line,sizeof line,"%s   •   Kod %04u",game.partner()[0]?game.partner():"Trener",game.code());
+    snprintf(line,sizeof line,pl?"%s   •   Kod %04u":"%s   -   Code %04u",game.partner()[0]?game.partner():(pl?"Trener":"Trainer"),game.code());
     v.label(CX,88,324,21,line,pocket::gold);
     for(int i=0;i<2;++i) {
       auto &s=i?game.take():game.give();
       int x=i?322:144;
-      v.label(x,124,165,18,i?"Dostajesz":"Oddajesz");
+      v.label(x,124,165,18,pl?(i?"Dostajesz":"Oddajesz"):(i?"You get":"You give"));
       balls::portrait(v,thumbs.get(s.speciesId),x,184,86);
       v.label(x,244,170,20,dexName(s.speciesId));
-      snprintf(line,sizeof line,"Poz. %u%s",levelForAgeMinutes(s.ageMinutes),s.flags&SLOT_FLAG_SHINY?" *":"");
+      snprintf(line,sizeof line,pl?"Poz. %u%s":"Lv. %u%s",levelForAgeMinutes(s.ageMinutes),s.flags&SLOT_FLAG_SHINY?" *":"");
       v.label(x,269,160,17,line,pocket::ice);
     }
   } else {
     balls::portrait(v,thumbs.get(game.give().speciesId),CX,176,112);
-    v.label(CX,260,350,20,"Otwórz Wymianę u kolegi");
+    v.label(CX,260,350,20,pl?"Otwórz Wymianę u kolegi":"Open Trade on both devices");
   }
   auto st=game.state();
   bool offer=st==Trade::Offer && game.take().uid;
@@ -4767,9 +4768,13 @@ void renderExchange() {
     st==Trade::Error?(game.pending()?"Wznówcie wymianę razem":"Błąd zapisu"):
     st==Trade::Ready?"Czekam na zgodę":st>=Trade::Vote?"Zapisuję, zostańcie blisko":
     offer?"Porównajcie kody":"Szukam trenera…";
+  if(!pl) msg=st==Trade::Success?"Trade complete!":st==Trade::Cancel?"Cancelled":
+    st==Trade::Error?(game.pending()?"Resume on both devices":"Save failed"):
+    st==Trade::Ready?"Waiting for your friend":st>=Trade::Vote?"Saving, stay close":
+    offer?"Check both codes":"Looking for a trainer";
   v.label(CX,310,350,21,msg,pocket::gold);
-  if(offer) v.button(balls::accept,"Wymień",pocket::mint);
-  v.button(balls::cancel,st<Trade::Vote?"Anuluj":"Zamknij",pocket::ice);
+  if(offer) v.button(balls::accept,pl?"Wymień":"Trade",pocket::mint);
+  v.button(balls::cancel,pl?(st<Trade::Vote?"Anuluj":"Zamknij"):(st<Trade::Vote?"Cancel":"Close"),pocket::ice);
 }
 
 void renderCardTeam() {
@@ -4794,9 +4799,9 @@ void renderCardTeam() {
   }
   v.label(CX,320,368,18,hint,pocket::gold);
   if(exchangeGame.pending()) {
-    v.button(resumeTrade,"Wznów wymianę",pocket::gold);
+    v.button(resumeTrade,pl?"Wznów wymianę":"Resume trade",pocket::gold);
   } else if(selected && !teamConfirmRelease) {
-    v.button(chooseMember,pl?"Wybierz":T(S_SWAP),pocket::mint);
+    v.button(chooseMember,pl?"Wybierz":gLang==LANG_EN?"Choose":T(S_SWAP),pocket::mint);
     v.button(tradeMember,pl?"Wymień":"Trade",pocket::gold);
     v.button(freeMember,pl?"Wypuść":T(S_RELEASE_BTN),pocket::ice);
   } else if(selected) {
@@ -5085,7 +5090,7 @@ void renderGallery() {
   snprintf(title,sizeof title,T(S_RAISED_CAUGHT_FMT),pet.registeredCount(),pet.caughtCount());
   v.label(CX,61,265,15,title);
   const char *filters[]={T(S_FILTER_ALL),T(S_RAISED_MARK),T(S_CAUGHT_MARK),"Shiny"};
-  snprintf(title,sizeof title,"%s >",galleryRegion?regions[galleryRegion-1].name:gLang==LANG_PL?"Krainy":T(S_FILTER_ALL));
+  snprintf(title,sizeof title,"%s >",galleryRegion?regions[galleryRegion-1].name:gLang==LANG_PL?"Krainy":gLang==LANG_EN?"Regions":T(S_FILTER_ALL));
   v.button(pages::region,title,pocket::ice,17);
   snprintf(title,sizeof title,"%s >",galleryFilter?filters[galleryFilter]:gLang==LANG_PL?"Wszystkie":filters[0]);
   v.button(pages::filter,title,pocket::mint,17);

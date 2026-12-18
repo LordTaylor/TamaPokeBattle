@@ -1,6 +1,6 @@
 # Runde Spielansicht auf dem ESP32-S3
 
-Die lokale Version `1.37.0-world` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
+Die lokale Version `1.37.2-world` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
 
 ## Bedienung
 
@@ -10,15 +10,15 @@ Die lokale Version `1.37.0-world` verwendet dieselben 466 × 466 Pixel für Dars
 
 ## Lokaler Build
 
-Die Sketch-Dateien einschließlich `pvp_strings.def` in ein separates Verzeichnis namens `TamaPoke` kopieren. Der folgende Aufruf baut nur die lokale Firmware. Er ändert weder die Web-Manifeste noch den Gerätespeicher.
+Für den vollständigen Build mit eingebetteten Grafiken `bash tools/build_world.sh` verwenden. Für die lokale Diagnose die generierte `region_assets.h` und die Sketch-Dateien einschließlich `pvp_strings.def` in ein separates Verzeichnis namens `TamaPoke` kopieren. Der folgende Aufruf baut nur die lokale Firmware. Er ändert weder die Web-Manifeste noch den Gerätespeicher.
 
 ```sh
 arduino-cli compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB \
-  --build-property "compiler.cpp.extra_flags=-DTAMAPOKE_GEN3_RELEASE -DTAMAPOKE_SCREEN_CAPTURE -DTAMAPOKE_POCKET_PL" \
+  --build-property "compiler.cpp.extra_flags=-DTAMAPOKE_GEN3_RELEASE -DTAMAPOKE_SCREEN_CAPTURE" \
   --build-path build-pocket TamaPoke
 ```
 
-`TAMAPOKE_POCKET_PL` wählt Polnisch für den lokal markierten Spielstand ohne Sprachwahl. Eine gespeicherte Sprache hat Vorrang. `TAMAPOKE_SCREEN_CAPTURE` aktiviert für die lokale Kontrolle das USB-Kommando `FRAME`. Bei sichtbarem Hauptbild, geöffneter Garderobe oder einem Wildkampf außerhalb der laufenden Fangrunde folgt auf die Zeile `RGB565 466 466` ein Block aus 434312 Bytes in Little-Endian-Reihenfolge. Sonst antwortet die Firmware mit `BUSY`. Diese beiden Optionen für öffentliche Builds weglassen.
+`LANG_DEFAULT` ist Englisch. Eine gespeicherte Sprache hat Vorrang. `TAMAPOKE_SCREEN_CAPTURE` aktiviert für die lokale Kontrolle das USB-Kommando `FRAME`. Bei sichtbarem Hauptbild, geöffneter Garderobe oder einem Wildkampf außerhalb der laufenden Fangrunde folgt auf die Zeile `RGB565 466 466` ein Block aus 434312 Bytes in Little-Endian-Reihenfolge. Sonst antwortet die Firmware mit `BUSY`. Für öffentliche Builds die Bildschirmaufnahme weglassen.
 
 ## Tests
 
