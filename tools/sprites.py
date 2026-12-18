@@ -583,7 +583,7 @@ UI_COLORS = {
 }
 
 
-def emit_c(path="species.h"):
+def emit_c(path="firmware/catalog/species.h"):
     out = []
     out.append("#pragma once\n#include <stdint.h>\n\n")
     out.append("// GENERADO por tools/sprites.py - edita alli y ejecuta:\n")

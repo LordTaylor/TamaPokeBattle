@@ -1,5 +1,9 @@
+FIRMWARE_DIRS := $(sort $(dir $(wildcard ../firmware/*/*.h)))
+vpath %.cpp $(FIRMWARE_DIRS)
+vpath %.h $(FIRMWARE_DIRS)
+vpath %.def $(FIRMWARE_DIRS)
 CXX ?= c++
-CXXFLAGS ?= -std=c++17 -Wall -Wextra -Werror -I../tests/stubs -I..
+CXXFLAGS ?= -std=c++17 -Wall -Wextra -Werror -Istubs $(addprefix -I,$(FIRMWARE_DIRS))
 
 PET_TEST_OBJS = build/pet_tests.o build/pet.o build/species_chirp.o build/thumb_format.o build/audio_stub.o build/trainer.o
 BATTLE_TEST_OBJS = build/battle_tests.o build/battle.o build/battle_moves.o
@@ -23,48 +27,48 @@ build:
 build/pet_tests: $(PET_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(PET_TEST_OBJS) -o $@
 
-build/pet_tests.o: pet_tests.cpp ../pet.h ../trainer.h ../dex.h | build
-	$(CXX) $(CXXFLAGS) -c pet_tests.cpp -o $@
+build/pet_tests.o: pet_tests.cpp pet.h trainer.h dex.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/pet.o: ../pet.cpp ../pet.h ../trainer.h ../dex.h ../audio.h | build
-	$(CXX) $(CXXFLAGS) -c ../pet.cpp -o $@
+build/pet.o: pet.cpp pet.h trainer.h dex.h audio.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/species_chirp.o: ../species_chirp.cpp ../species_chirp.h ../dex.h | build
-	$(CXX) $(CXXFLAGS) -c ../species_chirp.cpp -o $@
+build/species_chirp.o: species_chirp.cpp species_chirp.h dex.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/thumb_format.o: ../thumb_format.cpp ../thumb_format.h | build
-	$(CXX) $(CXXFLAGS) -c ../thumb_format.cpp -o $@
+build/thumb_format.o: thumb_format.cpp thumb_format.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/audio_stub.o: audio_stub.cpp ../audio.h | build
-	$(CXX) $(CXXFLAGS) -c audio_stub.cpp -o $@
+build/audio_stub.o: audio_stub.cpp audio.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 build/battle_tests: $(BATTLE_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(BATTLE_TEST_OBJS) -o $@
 
-build/battle_tests.o: battle_tests.cpp ../battle.h ../regions.h ../dex.h | build
-	$(CXX) $(CXXFLAGS) -c battle_tests.cpp -o $@
+build/battle_tests.o: battle_tests.cpp battle.h regions.h dex.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/battle.o: ../battle.cpp ../battle.h ../battle_moves.h | build
-	$(CXX) $(CXXFLAGS) -c ../battle.cpp -o $@
+build/battle.o: battle.cpp battle.h battle_moves.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/battle_moves.o: ../battle_moves.cpp ../battle_moves.h ../battle.h ../dex.h | build
-	$(CXX) $(CXXFLAGS) -c ../battle_moves.cpp -o $@
+build/battle_moves.o: battle_moves.cpp battle_moves.h battle.h dex.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 I18N_TEST_OBJS = build/i18n_tests.o build/i18n.o build/pvp_strings.o
 
 build/i18n_tests: $(I18N_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(I18N_TEST_OBJS) -o $@
 
-build/i18n_tests.o: i18n_tests.cpp ../i18n.h ../pet.h ../pvp_strings.h | build
-	$(CXX) $(CXXFLAGS) -c i18n_tests.cpp -o $@
+build/i18n_tests.o: i18n_tests.cpp i18n.h pet.h pvp_strings.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/i18n.o: ../i18n.cpp ../i18n.h ../dex.h ../pet.h ../trainer.h | build
-	$(CXX) $(CXXFLAGS) -c ../i18n.cpp -o $@
+build/i18n.o: i18n.cpp i18n.h dex.h pet.h trainer.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 clean:
 	rm -rf build
 
-build/accessory_tests: accessory_tests.cpp ../accessory.h | build
+build/accessory_tests: accessory_tests.cpp accessory.h | build
 	$(CXX) $(CXXFLAGS) accessory_tests.cpp -o $@
 
 TRAINER_TEST_OBJS = build/trainer_tests.o build/trainer.o
@@ -72,15 +76,15 @@ TRAINER_TEST_OBJS = build/trainer_tests.o build/trainer.o
 build/trainer_tests: $(TRAINER_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(TRAINER_TEST_OBJS) -o $@
 
-build/trainer_tests.o: trainer_tests.cpp ../trainer.h | build
-	$(CXX) $(CXXFLAGS) -c trainer_tests.cpp -o $@
+build/trainer_tests.o: trainer_tests.cpp trainer.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/trainer.o: ../trainer.cpp ../trainer.h | build
-	$(CXX) $(CXXFLAGS) -c ../trainer.cpp -o $@
+build/trainer.o: trainer.cpp trainer.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 # --- PvP protocol tests ---
 PVP_TEST_OBJS = build/pvp_tests.o build/pvp_packet.o build/pvp_peers.o build/pvp_reliable.o build/pvp_session.o build/pvp_session_handshake.o build/pvp_session_battle.o
-PVP_HEADERS = ../pvp_config.h ../pvp_packet.h ../pvp_session.h ../pvp_event.h ../pvp_peers.h ../pvp_reliable.h ../pvp_ring.h ../pvp_seq_window.h ../pvp_state.h ../pvp_out_packet.h ../pvp_peer_info.h ../pvp_time.h ../battle.h
+PVP_HEADERS = pvp_config.h pvp_packet.h pvp_session.h pvp_event.h pvp_peers.h pvp_reliable.h pvp_ring.h pvp_seq_window.h pvp_state.h pvp_out_packet.h pvp_peer_info.h pvp_time.h battle.h
 
 pvp-test: build/pvp_tests
 	./build/pvp_tests
@@ -89,9 +93,9 @@ build/pvp_tests: $(PVP_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(PVP_TEST_OBJS) -o $@
 
 build/pvp_tests.o: pvp_tests.cpp pvp_test_harness.h $(PVP_HEADERS) | build
-	$(CXX) $(CXXFLAGS) -c pvp_tests.cpp -o $@
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/pvp_%.o: ../pvp_%.cpp $(PVP_HEADERS) | build
+build/pvp_%.o: pvp_%.cpp $(PVP_HEADERS) | build
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 .PHONY: pvp-test
@@ -113,20 +117,20 @@ build/pvpbat:
 build/pvp_battle_engine_tests: $(PVP_BATTLE_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) $(PVP_BATTLE_TEST_OBJS) -o $@
 
-build/pvpbat/pvp_battle_tests.o: pvp_battle_tests.cpp ../pvp_battle.h ../pvp_config.h ../trainer.h ../battle_core.h ../battle.h | build/pvpbat
-	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -c pvp_battle_tests.cpp -o $@
+build/pvpbat/pvp_battle_tests.o: pvp_battle_tests.cpp pvp_battle.h pvp_config.h trainer.h battle_core.h battle.h | build/pvpbat
+	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -c $< -o $@
 
-build/pvpbat/pvp_battle.o: ../pvp_battle.cpp ../pvp_battle.h ../pvp_config.h ../battle_core.h ../battle.h | build/pvpbat
-	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -c ../pvp_battle.cpp -o $@
+build/pvpbat/pvp_battle.o: pvp_battle.cpp pvp_battle.h pvp_config.h battle_core.h battle.h | build/pvpbat
+	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -c $< -o $@
 
-build/pvpbat/battle.o: ../battle.cpp ../battle_core.h ../battle.h ../battle_moves.h | build/pvpbat
-	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -c ../battle.cpp -o $@
+build/pvpbat/battle.o: battle.cpp battle_core.h battle.h battle_moves.h | build/pvpbat
+	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -c $< -o $@
 
-build/pvpbat/battle_moves.o: ../battle_moves.cpp ../battle_moves.h ../battle.h ../dex.h | build/pvpbat
-	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -c ../battle_moves.cpp -o $@
+build/pvpbat/battle_moves.o: battle_moves.cpp battle_moves.h battle.h dex.h | build/pvpbat
+	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -c $< -o $@
 
 test: pvp-battle-test
-build/battle.o: ../battle_core.h
+build/battle.o: battle_core.h
 
 # PvP radio-callback boundary filter (pure header + serializer for real packets)
 PVP_IN_PACKET_OBJS = build/pvpin/pvp_in_packet_tests.o build/pvpin/pvp_packet.o
@@ -142,16 +146,16 @@ build/pvpin:
 build/pvp_in_packet_tests: $(PVP_IN_PACKET_OBJS)
 	$(CXX) $(CXXFLAGS) $(PVP_IN_PACKET_OBJS) -o $@
 
-build/pvpin/pvp_in_packet_tests.o: pvp_in_packet_tests.cpp pvp_test_harness.h ../pvp_in_packet.h $(PVP_HEADERS) | build/pvpin
-	$(CXX) $(CXXFLAGS) -c pvp_in_packet_tests.cpp -o $@
+build/pvpin/pvp_in_packet_tests.o: pvp_in_packet_tests.cpp pvp_test_harness.h pvp_in_packet.h $(PVP_HEADERS) | build/pvpin
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/pvpin/pvp_packet.o: ../pvp_packet.cpp $(PVP_HEADERS) | build/pvpin
-	$(CXX) $(CXXFLAGS) -c ../pvp_packet.cpp -o $@
+build/pvpin/pvp_packet.o: pvp_packet.cpp $(PVP_HEADERS) | build/pvpin
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 test: pvp-in-packet-test
 
 # --- PvP T4.1 core: validator, match, badges, pump, app (host tests, no radio, no UI) ---
-PVP_CORE_HEADERS = ../pvp_in_packet.h ../pvp_link.h ../pvp_profile.h ../pvp_ledger.h ../pvp_validator.h ../pvp_match.h ../pvp_pump.h ../pvp_app.h ../pvp_ui_model.h ../pvp_badges.h ../pvp_versions.h ../pvp_battle.h ../battle_core.h $(PVP_HEADERS) ../trainer.h ../dex.h
+PVP_CORE_HEADERS = pvp_in_packet.h pvp_link.h pvp_profile.h pvp_ledger.h pvp_validator.h pvp_match.h pvp_pump.h pvp_app.h pvp_ui_model.h pvp_badges.h pvp_versions.h pvp_battle.h battle_core.h $(PVP_HEADERS) trainer.h dex.h
 
 # extra prerequisites only; the recipe still comes from the build/pvp_%.o pattern rule
 build/pvp_validator.o build/pvp_match.o build/pvp_pump.o build/pvp_app.o build/pvp_app_events.o build/pvp_badges.o build/pvp_battle.o: $(PVP_CORE_HEADERS)
@@ -159,7 +163,7 @@ build/pvp_validator.o build/pvp_match.o build/pvp_pump.o build/pvp_app.o build/p
 # pet.cpp now uses the badge ring; its tests also cover the validator <-> Pet::calcStat contract
 PET_TEST_OBJS += build/pvp_badges.o build/pvp_validator.o build/pvp_battle.o build/pvp_packet.o build/battle.o build/battle_moves.o
 build/pet_tests: build/pvp_badges.o build/pvp_validator.o build/pvp_battle.o build/pvp_packet.o build/battle.o build/battle_moves.o
-build/pet_tests.o build/pet.o: ../pvp_badges.h ../pvp_validator.h
+build/pet_tests.o build/pet.o: pvp_badges.h pvp_validator.h
 
 PVP_VALIDATOR_TEST_OBJS = build/pvp_validator_tests.o build/pvp_validator.o build/pvp_battle.o build/pvp_packet.o build/battle.o build/battle_moves.o
 PVP_MATCH_TEST_OBJS = build/pvp_match_tests.o build/pvp_match.o build/pvp_battle.o build/pvp_packet.o build/battle.o build/battle_moves.o
@@ -195,25 +199,25 @@ build/pvp_app_tests: $(PVP_APP_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(PVP_APP_TEST_OBJS) -o $@
 
 build/pvp_validator_tests.o: pvp_validator_tests.cpp pvp_test_harness.h $(PVP_CORE_HEADERS) | build
-	$(CXX) $(CXXFLAGS) -c pvp_validator_tests.cpp -o $@
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 build/pvp_match_tests.o: pvp_match_tests.cpp pvp_test_harness.h $(PVP_CORE_HEADERS) | build
-	$(CXX) $(CXXFLAGS) -c pvp_match_tests.cpp -o $@
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 build/pvp_badges_tests.o: pvp_badges_tests.cpp pvp_test_harness.h $(PVP_CORE_HEADERS) | build
-	$(CXX) $(CXXFLAGS) -c pvp_badges_tests.cpp -o $@
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 build/pvp_app_tests.o: pvp_app_tests.cpp pvp_app_fakes.h pvp_test_harness.h $(PVP_CORE_HEADERS) | build
-	$(CXX) $(CXXFLAGS) -c pvp_app_tests.cpp -o $@
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 test: pvp-core-test
 
 # T4.1 review fixes: headers split out of pvp_pump.h / pvp_validator.h / pvp_profile.h
-build/pvp_validator.o build/pvp_match.o build/pvp_pump.o build/pvp_app.o build/pvp_app_events.o build/pvp_badges.o build/pvp_validator_tests.o build/pvp_match_tests.o build/pvp_badges_tests.o build/pvp_app_tests.o: ../pvp_event_sink.h ../pvp_stat_range.h ../pvp_deny_reason.h
+build/pvp_validator.o build/pvp_match.o build/pvp_pump.o build/pvp_app.o build/pvp_app_events.o build/pvp_badges.o build/pvp_validator_tests.o build/pvp_match_tests.o build/pvp_badges_tests.o build/pvp_app_tests.o: pvp_event_sink.h pvp_stat_range.h pvp_deny_reason.h
 
 # --- PvP strings (X-macro) and round-screen text helpers (T4.2 UI) ---
-build/pvp_strings.o: ../pvp_strings.cpp ../pvp_strings.h ../pvp_strings.def ../i18n.h | build
-	$(CXX) $(CXXFLAGS) -c ../pvp_strings.cpp -o $@
+build/pvp_strings.o: pvp_strings.cpp pvp_strings.h pvp_strings.def i18n.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 PVP_UI_TEXT_TEST_OBJS = build/pvp_ui_text_tests.o build/pvp_ui_text.o
 
@@ -225,15 +229,15 @@ pvp-ui-text-test: build/pvp_ui_text_tests
 build/pvp_ui_text_tests: $(PVP_UI_TEXT_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(PVP_UI_TEXT_TEST_OBJS) -o $@
 
-build/pvp_ui_text_tests.o: pvp_ui_text_tests.cpp ../pvp_ui_text.h | build
-	$(CXX) $(CXXFLAGS) -c pvp_ui_text_tests.cpp -o $@
+build/pvp_ui_text_tests.o: pvp_ui_text_tests.cpp pvp_ui_text.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/pvp_ui_text.o: ../pvp_ui_text.cpp ../pvp_ui_text.h ../pvp_ui_theme.h ../species.h | build
-	$(CXX) $(CXXFLAGS) -c ../pvp_ui_text.cpp -o $@
+build/pvp_ui_text.o: pvp_ui_text.cpp pvp_ui_text.h pvp_ui_theme.h species.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 test: pvp-ui-text-test
 
-build/power_status_tests: power_status_tests.cpp ../power_status.h ../display_idle.h stubs/Arduino.h | build
+build/power_status_tests: power_status_tests.cpp power_status.h display_idle.h stubs/Arduino.h | build
 	$(CXX) $(CXXFLAGS) power_status_tests.cpp -o $@
 
 # --- PvP battle screen rules (T4.3 UI): round log text, clock, thresholds ---
@@ -247,11 +251,11 @@ pvp-ui-battle-test: build/pvp_ui_battle_logic_tests
 build/pvp_ui_battle_logic_tests: $(PVP_UI_BATTLE_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(PVP_UI_BATTLE_TEST_OBJS) -o $@
 
-build/pvp_ui_battle_logic_tests.o: pvp_ui_battle_logic_tests.cpp ../pvp_ui_battle_logic.h | build
-	$(CXX) $(CXXFLAGS) -c pvp_ui_battle_logic_tests.cpp -o $@
+build/pvp_ui_battle_logic_tests.o: pvp_ui_battle_logic_tests.cpp pvp_ui_battle_logic.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/pvp_ui_battle_logic.o: ../pvp_ui_battle_logic.cpp ../pvp_ui_battle_logic.h ../pvp_battle.h ../battle_core.h ../pvp_strings.h ../i18n.h | build
-	$(CXX) $(CXXFLAGS) -c ../pvp_ui_battle_logic.cpp -o $@
+build/pvp_ui_battle_logic.o: pvp_ui_battle_logic.cpp pvp_ui_battle_logic.h pvp_battle.h battle_core.h pvp_strings.h i18n.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 test: pvp-ui-battle-test
 
@@ -266,13 +270,13 @@ pet-team-test: build/pet_team_tests
 build/pet_team_tests: $(PET_TEAM_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(PET_TEAM_TEST_OBJS) -o $@
 
-build/pet_team_tests.o: pet_team_tests.cpp ../pet.h ../pet_slot.h ../pet_team.h stubs/Preferences.h | build
-	$(CXX) $(CXXFLAGS) -c pet_team_tests.cpp -o $@
+build/pet_team_tests.o: pet_team_tests.cpp pet.h pet_slot.h pet_team.h stubs/Preferences.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/pet_team.o: ../pet_team.cpp ../pet_team.h ../pet_slot.h ../pet.h | build
-	$(CXX) $(CXXFLAGS) -c ../pet_team.cpp -o $@
+build/pet_team.o: pet_team.cpp pet_team.h pet_slot.h pet.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/pet.o: ../pet_slot.h
+build/pet.o: pet_slot.h
 
 test: pet-team-test
 
@@ -281,15 +285,15 @@ test: pocket-test
 pocket-test: build/pocket_tests
 	./build/pocket_tests
 
-build/pocket_tests: pocket_tests.cpp ../pocket_ui.h ../pocket_font.h ../pocket_layout.h ../accessory.h build/battle.o build/battle_moves.o build/i18n.o | build
+build/pocket_tests: pocket_tests.cpp pocket_ui.h pocket_font.h pocket_layout.h accessory.h build/battle.o build/battle_moves.o build/i18n.o | build
 	$(CXX) $(CXXFLAGS) pocket_tests.cpp build/battle.o build/battle_moves.o build/i18n.o -o $@
 
-build/pet.o build/pet_tests.o: ../catch_ring.h ../hat_id.h
-build/pet_team.o build/pet_team_tests.o build/accessory_tests: ../hat_id.h
-build/pocket_tests: ../hat_id.h ../wardrobe.h ../catch_screen.h ../catch_ring.h
-build/pocket_tests: ../ball_picker.h
-build/pocket_tests: ../pocket_pages.h ../species.h
+build/pet.o build/pet_tests.o: catch_ring.h hat_id.h
+build/pet_team.o build/pet_team_tests.o build/accessory_tests: hat_id.h
+build/pocket_tests: hat_id.h wardrobe.h catch_screen.h catch_ring.h
+build/pocket_tests: ball_picker.h
+build/pocket_tests: pocket_pages.h species.h
 
-build/trade.o: ../trade.cpp ../trade.h ../pet_team.h ../pvp_config.h | build
-	$(CXX) $(CXXFLAGS) -c ../trade.cpp -o $@
-build/pet_team_tests.o: ../trade.h ../pvp_config.h
+build/trade.o: trade.cpp trade.h pet_team.h pvp_config.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+build/pet_team_tests.o: trade.h pvp_config.h

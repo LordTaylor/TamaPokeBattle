@@ -23,7 +23,7 @@ for i,(part,offset,size,length) in enumerate(struct.iter_unpack("<IIII",index)):
     (Path(sys.argv[1])/name).write_bytes(raw)
 PY
 python3 tools/pack_regions.py "$stage/sdcard" "$stage/assets"
-cp *.ino *.h *.cpp *.def "$stage/TamaPoke/"
+bash tools/stage_sketch.sh "$stage/TamaPoke"
 cp "$stage/assets/region_assets.h" "$stage/TamaPoke/"
 maps="-ffile-prefix-map=$HOME=/builder -ffile-prefix-map=/$HOME=/builder -ffile-prefix-map=$stage=/build"
 arduino-cli compile --clean --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB \

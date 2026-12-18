@@ -24,6 +24,12 @@ zablokowane. Nie resetuj danych ani nie importuj kopii w trakcie wymiany.
 
 ## Instalacja i język
 
+Otwórz [instalator USB](https://lordtaylor.github.io/TamaPokeBattle/) w Chrome lub Edge na komputerze.
+Kliknij **Polski**. Zrób kopię gry, podłącz płytkę kablem danych i kliknij **Połącz i zainstaluj**.
+Wybierz port, pozostaw „Erase device” wyłączone i poczekaj na restart.
+
+### Instalacja z pobranego archiwum
+
 Pobierz [instalator World](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.37.2-world/TamaPoke-World-1.37.2.zip).
 Rozpakuj ZIP. W folderze z plikiem `world.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).

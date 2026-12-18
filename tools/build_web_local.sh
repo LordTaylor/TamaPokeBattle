@@ -16,11 +16,11 @@ if [[ $# -ne 0 ]]; then
   echo "Usage: bash tools/build_web_local.sh [--check]" >&2
   exit 2
 fi
-if ! grep -Eq '^#define DEX_COUNT 386$' dex.h; then
+if ! grep -Eq '^#define DEX_COUNT 386$' firmware/catalog/dex.h; then
   echo "Refusing local build: dex.h must contain exactly 386 species." >&2
   exit 1
 fi
-if ! grep -q '#define FW_VERSION "1.36.2-hoenn-walk-local"' TamaPoke.ino; then
+if ! grep -q '#define FW_VERSION "1.36.2-hoenn-walk-local"' firmware/TamaPoke.ino; then
   echo "Refusing local build: local firmware version does not match $VERSION." >&2
   exit 1
 fi
@@ -30,9 +30,10 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/build" "$STAGE/firmware"
 
 echo "Compiling local Gen-3 candidate..."
+bash tools/stage_sketch.sh "$STAGE/TamaPoke"
 arduino-cli compile --fqbn "$FQBN" \
   --build-property compiler.cpp.extra_flags=-DTAMAPOKE_LOCAL_TEST \
-  --build-path "$STAGE/build" --export-binaries .
+  --build-path "$STAGE/build" --export-binaries "$STAGE/TamaPoke"
 
 cp "$STAGE/build/TamaPoke.ino.bootloader.bin" "$STAGE/firmware/tamapoke-$VERSION-bootloader.bin"
 cp "$STAGE/build/TamaPoke.ino.partitions.bin" "$STAGE/firmware/tamapoke-$VERSION-partitions.bin"
@@ -43,7 +44,7 @@ echo "Packing local Gen-3 sprite update..."
 python3 tools/pack_bundle.py --gen3 --output "$STAGE/sprites-gen3-update.pak"
 
 python3 tools/validate_web_build.py \
-  --dex-header dex.h --app "$STAGE/firmware/tamapoke-$VERSION-app.bin" \
+  --dex-header firmware/catalog/dex.h --app "$STAGE/firmware/tamapoke-$VERSION-app.bin" \
   --pak web/sprites.pak --manifest web/manifest-local.json \
   --expected-version "$VERSION" --expected-dex 386 --expected-files 503 --expected-thumbs 251
 python3 tools/validate_web_build.py \
