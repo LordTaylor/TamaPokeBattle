@@ -1,6 +1,9 @@
 #include <cstdio>
 
 #include "../power_status.h"
+#include "../display_idle.h"
+
+uint32_t gMockMillis = 0;
 
 static int failures = 0;
 
@@ -11,7 +14,28 @@ static void check(bool ok, const char *what) {
   }
 }
 
+static void testTouchDimming() {
+  gMockMillis = 1000;
+  delay(1);  // Touch arrives after loop() sampled its start time.
+  const uint32_t touched = millis();
+  check(displayDimStage(touched) == 0, "press does not dim the display");
+  delay(100);
+  check(displayDimStage(millis()) == 0, "release does not dim the display");
+  gMockMillis = touched + 90000;
+  check(displayDimStage(touched) == 0, "full brightness for 90 seconds");
+  delay(1);
+  check(displayDimStage(touched) == 1, "first dim stage");
+  gMockMillis = touched + 300000;
+  check(displayDimStage(touched) == 1, "first stage through five minutes");
+  delay(1);
+  check(displayDimStage(touched) == 2, "second dim stage");
+  check(displayDimStage(millis()) == 0, "touch wakes dimmed screen");
+  gMockMillis = 1;
+  check(displayDimStage(UINT32_MAX-3) == 0, "touch across millis rollover");
+}
+
 int main() {
+  testTouchDimming();
   check(powerStateOf(-1, false, true) == POWER_NO_BATTERY, "no battery hides chip even on USB");
   check(powerStateOf(-1, true, true) == POWER_NO_BATTERY, "no battery wins over charging flag");
   check(powerStateOf(80, true, true) == POWER_CHARGING, "charging on USB");

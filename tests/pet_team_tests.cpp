@@ -476,7 +476,116 @@ static void testWardrobePersistence() {
   EXPECT_EQ(p.hat,HAT_NONE);
 }
 
+#include "trade.h"
+#include <deque>
+struct Wire: PvpLink {
+  Wire *other=nullptr;
+  std::deque<PvpInPacket> q;
+  bool on=false,drop=false;
+  bool start(uint8_t *) override { return on=true; }
+  void stop() override { on=false; q.clear(); }
+  bool running() const override { return on; }
+  bool send(const PvpOutPacket &p) override {
+    PvpInPacket f;
+    uint8_t mac[6]={1,2,3,4,5,6};
+    if(!drop && other->on && pvpInPacketFrom(mac,p.data,p.len,f)) other->q.push_back(f);
+    return true;
+  }
+  bool receive(PvpInPacket &f) override {
+    if(q.empty()) return false;
+    f=q.front(); q.pop_front(); return true;
+  }
+};
+
+static void tradeTests() {
+  for(int mode=0;mode<7;++mode) {
+    Pet a,b; makeActive(a); makeActive(b);
+    PetTeam ta(a),tb(b);
+    auto s=pickedSlot();
+    EXPECT_TRUE(ta.put(1,s));
+    s.speciesId=DEX_COUNT;
+    if(mode!=3) s.uid++;
+    EXPECT_TRUE(tb.put(2,s));
+    Wire x,y; x.other=&y; y.other=&x;
+    Trade left(ta,x),right(tb,y);
+    b.sleeping=true;
+    EXPECT_EQ(tb.swapBlock(2,false),SWAP_SLEEPING);
+    EXPECT_TRUE(!tb.swapWith(2));
+    EXPECT_TRUE(!right.begin(0,456,0));
+    EXPECT_TRUE(!left.begin(0,123,0));
+    EXPECT_TRUE(left.begin(1,123,0));
+    EXPECT_TRUE(right.begin(2,456,0));
+    uint32_t t=0;
+    auto run=[&](int n) {
+      while(n-->0) { left.tick(t); right.tick(t); t+=210; }
+    };
+    run(6);
+    EXPECT_EQ(left.code(),right.code());
+    left.confirm(); run(3);
+    EXPECT_EQ(ta.slot(1).uid,UID_P);
+    EXPECT_TRUE(!left.pending());
+    if(mode==1) {right.close();run(2);EXPECT_EQ(left.state(),Trade::Cancel);continue;}
+    if(mode==2) PetTestAccess::prefs(b).failWrites=true;
+    right.confirm();
+    if(mode==6) {
+      // Peer commits while the final acknowledgement is lost. After
+      // restart replay the journal, never send a second creature.
+      left.tick(t);
+      right.tick(t);
+      x.drop=true;
+      left.tick(t);
+      EXPECT_EQ(left.state(),Trade::Done);
+      EXPECT_EQ(ta.slot(1).uid,s.uid);
+      left.close();
+      Pet fresh; reboot(fresh,PetTestAccess::prefs(a));
+      PetTeam resumed(fresh); resumed.begin();
+      Trade retry(resumed,x);
+      x.drop=false;
+      EXPECT_TRUE(retry.begin(0,999,t));
+      for(int i=0;i<15;++i,t+=210) { retry.tick(t); right.tick(t); }
+      EXPECT_EQ(retry.state(),Trade::Success);
+      EXPECT_EQ(right.state(),Trade::Success);
+      EXPECT_EQ(resumed.slot(1).uid,s.uid);
+      EXPECT_EQ(tb.slot(2).uid,UID_P);
+      EXPECT_EQ(resumed.count(),1);
+      continue;
+    }
+    if(mode==4 || mode==5) y.drop=true;
+    run(6);
+    if(mode==2 || mode==3) {
+      EXPECT_EQ(ta.slot(1).uid,UID_P);
+      EXPECT_EQ(tb.slot(2).uid,s.uid);
+      EXPECT_TRUE(!right.pending());
+      continue;
+    }
+    if(mode==4 || mode==5) {
+      EXPECT_TRUE(right.pending());
+      EXPECT_TRUE(!tb.release(2));
+      right.close(); y.drop=false;
+      Pet fresh; reboot(fresh,PetTestAccess::prefs(b));
+      PetTeam resumed(fresh); resumed.begin();
+      Trade retry(resumed,y);
+      EXPECT_TRUE(retry.begin(0,789,t));
+      if(mode==5) {left.close(); EXPECT_TRUE(left.begin(1,654,t));}
+      for(int i=0;i<15;++i,t+=210) {left.tick(t);retry.tick(t);}
+      EXPECT_TRUE(!retry.pending());
+      EXPECT_EQ(resumed.slot(2).uid,mode==4?UID_P:s.uid);
+      continue;
+    }
+    EXPECT_EQ(left.state(),Trade::Success);
+    EXPECT_EQ(right.state(),Trade::Success);
+    EXPECT_TRUE(b.sleeping);
+    EXPECT_EQ(ta.slot(1).uid,s.uid);
+    EXPECT_EQ(tb.slot(2).uid,UID_P);
+    EXPECT_TRUE(a.isCaught(DEX_COUNT));
+    EXPECT_TRUE(!left.pending() && !right.pending());
+    EXPECT_TRUE(a.uid==UID_A);
+    EXPECT_EQ(b.uid,UID_A);
+  }
+}
+
 int main() {
+  tradeTests();
   testWardrobePersistence();
   testSnapshotRestoreRoundTrip();
   testHatTravelsWithSlot();

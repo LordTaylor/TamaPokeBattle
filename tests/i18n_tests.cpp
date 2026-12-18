@@ -72,6 +72,11 @@ static void checkPvpStrings() {
 }
 
 int main() {
+  static_assert(LANG_DEFAULT==LANG_EN, "Fresh games start in English");
+  loadLang();
+  check(gLang==LANG_EN,"default language",gLang,0);
+  check(!strcmp(T(S_CHOOSE_REGION),"Choose your region"),"region title",gLang,S_CHOOSE_REGION);
+  check(!strcmp(T(S_CHOOSE_STARTER),"Choose your starter"),"starter title",gLang,S_CHOOSE_STARTER);
   checkPvpStrings();
   for (int l = 0; l < LANG_COUNT; l++) {
     setLang((Lang)l);

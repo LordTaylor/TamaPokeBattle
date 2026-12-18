@@ -3,34 +3,84 @@
 #include "dex.h"
 #include "thumb_format.h"
 #include <FS.h>
+#include <miniz.h>
+#if __has_include("region_assets.h")
+#include "region_assets.h"
+#endif
 #include <SD_MMC.h>
 
 bool sdReady = false;
 bool sdDirty = false;
 SdThumbs thumbs;
 
+// Keep the inflater off the ESP32 loop stack.
+static uint8_t *inflateAsset(const uint8_t *packed,size_t bytes,size_t length) {
+  if(!packed || !length || length>3*1024*1024) return nullptr;
+  auto *state=(tinfl_decompressor *)ps_malloc(sizeof(tinfl_decompressor));
+  uint8_t *out=(uint8_t *)ps_malloc(length);
+  if(!state || !out) { free(state); free(out); return nullptr; }
+  tinfl_init(state);
+  size_t used=bytes,written=length;
+  auto status=tinfl_decompress(state,packed,&used,out,out,&written,
+      TINFL_FLAG_PARSE_ZLIB_HEADER|TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+  free(state);
+  if(status!=TINFL_STATUS_DONE || written!=length || used!=bytes) { free(out); return nullptr; }
+  return out;
+}
+
+static uint8_t *builtIn(unsigned index,uint32_t &size) {
+#if __has_include("region_assets.h")
+  static_assert(sizeof(regionParts)/sizeof(regionParts[0])==DEX_COUNT*2+1,"repack region assets");
+  const auto &p=regionParts[index];
+  size=p[2];
+  return inflateAsset(regionData+p[0],p[1],size);
+#else
+  (void)index; (void)size;
+  return nullptr;
+#endif
+}
+
+static uint8_t *readBlob(const char *path,uint32_t &size) {
+  File f=SD_MMC.open(path,FILE_READ);
+  if(!f || f.size()<7 || f.size()>3*1024*1024) return nullptr;
+  size=f.size();
+  auto *buf=(uint8_t *)ps_malloc(size);
+  if(buf && f.read(buf,size)!=size) { free(buf); return nullptr; }
+  return buf;
+}
+
+static uint8_t *regionSprite(unsigned id,bool shiny,uint32_t &size) {
+  File index=SD_MMC.open("/mons/r984.idx",FILE_READ);
+  uint32_t p[4];
+  if(!index || !index.seek(((id-396)*2+shiny)*sizeof p) ||
+     index.read((uint8_t *)p,sizeof p)!=sizeof p || p[0]>99 || p[2]>3500000) return nullptr;
+  char path[32];
+  snprintf(path,sizeof path,"/mons/r984_%02u.bin",(unsigned)p[0]);
+  File f=SD_MMC.open(path,FILE_READ);
+  if(!f || !f.seek(p[1])) return nullptr;
+  auto *buf=(uint8_t *)ps_malloc(p[2]);
+  if(!buf) return nullptr;
+  size=p[3];
+  uint8_t *result=f.read(buf,p[2])==p[2]?inflateAsset(buf,p[2],size):nullptr;
+  free(buf);
+  return result;
+}
+
 bool PmdMon::load(uint16_t dexNum, bool shiny) {
   unload();
-  if (!sdReady) return false;
-
-  char path[28];
-  snprintf(path, sizeof(path), "/mons/p%s%03u.bin", shiny ? "s" : "", dexNum);
-  File f = SD_MMC.open(path, FILE_READ);
-  if (!f && shiny) {  // sin shiny PMD: usa el normal
-    snprintf(path, sizeof(path), "/mons/p%03u.bin", dexNum);
-    f = SD_MMC.open(path, FILE_READ);
-  }
-  if (!f) return false;
-
-  uint32_t size = f.size();
-  if (size < 7 || size > 3UL * 1024 * 1024) { f.close(); return false; }
-  blob = (uint8_t *)ps_malloc(size);
-  if (!blob || f.read(blob, size) != size || memcmp(blob, "TPK2", 4) != 0) {
-    if (blob) { free(blob); blob = nullptr; }
-    f.close();
-    return false;
-  }
-  f.close();
+  if(!dexNum || dexNum>DEX_COUNT) return false;
+  uint32_t size=0;
+  if(sdReady && dexNum<=395) {
+    char path[28];
+    snprintf(path,sizeof path,"/mons/p%s%03u.bin",shiny?"s":"",dexNum);
+    blob=readBlob(path,size);
+    if(!blob && shiny) {
+      snprintf(path,sizeof path,"/mons/p%03u.bin",dexNum);
+      blob=readBlob(path,size);
+    }
+  } else if(sdReady) blob=regionSprite(dexNum,shiny,size);
+  if(!blob) blob=builtIn(dexNum*2-1+shiny,size);
+  if(!blob || size<7 || memcmp(blob,"TPK2",4)!=0) { unload(); return false; }
 
   uint8_t nActs = blob[4];
   memcpy(&palCount, blob + 5, 2);
@@ -70,7 +120,7 @@ bool PmdMon::load(uint16_t dexNum, bool shiny) {
     a.base = base;
   }
   loaded = true;
-  Serial.printf("cargado %s (%u KB)\n", path, size / 1024);
+  Serial.printf("PMD %u (%u KB)\n", dexNum, size / 1024);
   return true;
 }
 
@@ -88,23 +138,15 @@ void PmdMon::unload() {
 
 bool SdThumbs::load() {
   unload();
-  if (!sdReady) return false;
-  File f = SD_MMC.open("/mons/thumbs.bin", FILE_READ);
-  if (!f) {
-    Serial.println("sin thumbs.bin (galeria sin miniaturas)");
+  uint32_t size=0;
+  uint16_t parsedCount=0;
+  data=builtIn(0,size);
+  if(!data && sdReady) data=readBlob("/mons/t984.bin",size);
+  if(!data && sdReady) data=readBlob("/mons/thumbs.bin",size);
+  if(!data || !validateThumbBlob(data,size,DEX_COUNT,&parsedCount)) {
+    unload();
     return false;
   }
-  uint32_t size = f.size();
-  data = (uint8_t *)ps_malloc(size);
-  uint16_t parsedCount = 0;
-  if (!data || f.read(data, size) != size ||
-      !validateThumbBlob(data, size, DEX_COUNT, &parsedCount)) {
-    Serial.println("thumbs.bin invalido");
-    if (data) { free(data); data = nullptr; }
-    f.close();
-    return false;
-  }
-  f.close();
   dataSize = size;
   count = parsedCount;
   loaded = true;

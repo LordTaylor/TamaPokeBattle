@@ -384,7 +384,7 @@ static void testGoldenScript() {
 
   PvpRuntime battle = begin(a, b);
   EXPECT_EQ(battle.side[0].maxHp, 180);
-  EXPECT_EQ(pvpStateHash(battle), 3482577412u);
+  EXPECT_EQ(pvpStateHash(battle), 3838117669u);
   for (int i = 0; i < 12; i++) {
     PvpTurnResult t = pvpStep(battle, actA[i], actB[i], roll[i]);
     EXPECT_EQ(t.side[0].damageDealt, expect[i][0]);
@@ -393,7 +393,7 @@ static void testGoldenScript() {
     EXPECT_EQ(battle.side[1].hp, expect[i][3]);
   }
   EXPECT_EQ(battle.round, 12);
-  EXPECT_EQ(pvpStateHash(battle), 2082535583u);
+  EXPECT_EQ(pvpStateHash(battle), 2451007586u);
 }
 
 // Three DODGEs in a row against ATTACK at roll 30: blocked at band 0 (limit 65) and band 1
@@ -418,7 +418,7 @@ static void testGoldenDodgeHeat() {
     EXPECT_EQ(t.side[0].counterGained, expect[i][4] != 0);
     EXPECT_EQ(battle.side[0].counterReady, expect[i][5] != 0);
   }
-  EXPECT_EQ(pvpStateHash(battle), 3544537115u);
+  EXPECT_EQ(pvpStateHash(battle), 1819196934u);
 }
 
 static void testStepOnUnstartedBattleIsRejected() {

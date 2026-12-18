@@ -41,7 +41,7 @@ build/audio_stub.o: audio_stub.cpp ../audio.h | build
 build/battle_tests: $(BATTLE_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(BATTLE_TEST_OBJS) -o $@
 
-build/battle_tests.o: battle_tests.cpp ../battle.h | build
+build/battle_tests.o: battle_tests.cpp ../battle.h ../regions.h ../dex.h | build
 	$(CXX) $(CXXFLAGS) -c battle_tests.cpp -o $@
 
 build/battle.o: ../battle.cpp ../battle.h ../battle_moves.h | build
@@ -233,7 +233,7 @@ build/pvp_ui_text.o: ../pvp_ui_text.cpp ../pvp_ui_text.h ../pvp_ui_theme.h ../sp
 
 test: pvp-ui-text-test
 
-build/power_status_tests: power_status_tests.cpp ../power_status.h | build
+build/power_status_tests: power_status_tests.cpp ../power_status.h ../display_idle.h stubs/Arduino.h | build
 	$(CXX) $(CXXFLAGS) power_status_tests.cpp -o $@
 
 # --- PvP battle screen rules (T4.3 UI): round log text, clock, thresholds ---
@@ -256,7 +256,7 @@ build/pvp_ui_battle_logic.o: ../pvp_ui_battle_logic.cpp ../pvp_ui_battle_logic.h
 test: pvp-ui-battle-test
 
 # --- Druzyna pokeboli (PetTeam): snapshot/restore, wymiana z dziennikiem, zanik zasilania ---
-PET_TEAM_TEST_OBJS = build/pet_team_tests.o build/pet_team.o $(filter-out build/pet_tests.o,$(PET_TEST_OBJS))
+PET_TEAM_TEST_OBJS = build/trade.o build/pet_team_tests.o build/pet_team.o $(filter-out build/pet_tests.o,$(PET_TEST_OBJS))
 
 .PHONY: pet-team-test
 
@@ -289,3 +289,7 @@ build/pet_team.o build/pet_team_tests.o build/accessory_tests: ../hat_id.h
 build/pocket_tests: ../hat_id.h ../wardrobe.h ../catch_screen.h ../catch_ring.h
 build/pocket_tests: ../ball_picker.h
 build/pocket_tests: ../pocket_pages.h ../species.h
+
+build/trade.o: ../trade.cpp ../trade.h ../pet_team.h ../pvp_config.h | build
+	$(CXX) $(CXXFLAGS) -c ../trade.cpp -o $@
+build/pet_team_tests.o: ../trade.h ../pvp_config.h

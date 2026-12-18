@@ -1,3 +1,4 @@
+#include "regions.h"
 #include <cstdlib>
 #include <iostream>
 
@@ -149,6 +150,24 @@ static bool hasType(const DexEntry &entry, uint8_t type) {
 }
 
 static void testWildSpeciesUsesHatchableNonLegendaryPool() {
+  int sizes[REGION_COUNT]={}, found[DEX_COUNT+1]={};
+  const int expected[]={151,100,135,107,143,71,84,85,7,101};
+  for(int n=0;n<DEX_COUNT;++n) {
+    ++found[pickWildSpecies(n*100)];
+    ++found[pickWildSpecies(n*100+25)];
+  }
+  for(int i=1;i<=DEX_COUNT;++i) {
+    int membership=0;
+    for(int r=0;r<REGION_COUNT;++r) if(inRegion(i,r+1)) { ++sizes[r]; ++membership; }
+    EXPECT_EQ(membership,1);
+    EXPECT_EQ(found[i]>0,DEX_TBL[i].rarity==R_COMUN || DEX_TBL[i].rarity==R_RARO);
+  }
+  for(int r=0;r<REGION_COUNT;++r) {
+    EXPECT_EQ(sizes[r],expected[r]);
+    for(auto id:regions[r].starters) EXPECT_TRUE(id>=1 && id<=DEX_COUNT);
+  }
+  EXPECT_EQ(NATIONAL_ID[387],656);
+  EXPECT_EQ(NATIONAL_ID[396],387);
   for (uint8_t roll = 0; roll < 100; roll++) {
     int16_t dex = pickWildSpecies(roll);
     EXPECT_TRUE(dex >= 1 && dex <= DEX_COUNT);

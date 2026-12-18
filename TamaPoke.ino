@@ -18,6 +18,7 @@
 #include "pin_config.h"
 #include "species.h"
 #include "dex.h"
+#include "regions.h"
 #include "pet.h"
 #include "accessory.h"
 #include "pet_team.h"
@@ -25,6 +26,7 @@
 #include "rtcbat.h"
 #include "pvp_ui.h"
 #include "power_status.h"
+#include "display_idle.h"
 #include "i18n.h"
 #include "audio.h"
 #include "battle.h"
@@ -52,7 +54,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.36.2-pages"
+#define FW_VERSION "1.37.2-world"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -69,8 +71,14 @@ bool deviceDetails=false, bagOpen=false;
 Arduino_Canvas *gfx = new Arduino_Canvas(LCD_WIDTH, LCD_HEIGHT, panel);
 
 TouchDrvCST92xx touch;
+#include "trade.h"
+#include "pvp_espnow_link.h"
 Pet pet;
-PetTeam petTeam(pet);  // 5 pokeboli obok aktywnego stworka (NVS)
+PetTeam petTeam(pet);
+PvpEspNowLink exchangeRadio;
+Trade exchangeGame(petTeam,exchangeRadio);
+constexpr pocket::Rect chooseMember{72,341,106,46}, tradeMember{181,341,104,46}, freeMember{288,341,106,46};
+constexpr pocket::Rect resumeTrade{119,341,228,46};  // 5 pokeboli obok aktywnego stworka (NVS)
 
 // sprite animado de la SD para la especie actual (si existe el archivo)
 SdMon mon;          // sprite B/N (respaldo y minijuego si no hay PMD)
@@ -98,8 +106,8 @@ bool galleryDirty = false;
 int galleryPage = 0;        // 10 paginas de 16
 int16_t galleryDetail = 0;  // dex en vista detalle, 0 = rejilla
 uint8_t galleryFilter = 0;  // 0 todos, 1 criados, 2 capturados
-uint8_t galleryRegion = 0;  // 0 all, 1 Kanto, 2 Johto, 3 Hoenn, 4 Kalos (#387+)
-#define GALLERY_REGION_COUNT 5
+uint8_t galleryRegion = 0;  // 0 = all, otherwise one-based region
+constexpr int GALLERY_REGION_COUNT=REGION_COUNT+1;
 
 bool screenOff = false;       // pulsacion corta del boton PWR
 bool cardOpen = false;        // ficha del bicho (deslizar vertical)
@@ -274,16 +282,7 @@ static const uint16_t STARS[][2] = { {120,140},{330,120},{370,210},{95,230},{280
 
 bool wasPressed = false;
 // eleccion de inicial (primera partida): primero region, despues 3 starters.
-#define STARTER_REGION_COUNT 4
-static const int16_t STARTER_DEX[STARTER_REGION_COUNT][3] = {
-  { 1, 4, 7 },       // Kanto
-  { 152, 155, 158 }, // Johto
-  { 252, 255, 258 }, // Hoenn
-  { 390, 393, 387 }, // Kalos: Chespin, Fennekin, Froakie
-};
-static const StrId STARTER_REGION_LABELS[STARTER_REGION_COUNT] = {
-  S_RANK_KANTO, S_RANK_JOHTO, S_RANK_HOENN, S_REGION_KALOS
-};
+uint8_t starterPage=0;
 uint8_t starterRegion = 0xFF;  // se elige en cada arranque si el starter sigue pendiente
 uint8_t starterPreview = 0xff;
 // boton-CTA de evolucion (centrado, mitad de pantalla)
@@ -532,6 +531,27 @@ void maybeLightSleep(uint32_t now) {
 
 void loop() {
   uint32_t now = millis();
+  if(exchangeGame.active()) {
+    lastInteract=now;
+    auto before=exchangeGame.state();
+    auto uid=exchangeGame.take().uid;
+    exchangeGame.tick(now);
+    if(exchangeGame.testing()) handleSerial();
+    else {
+      if(before!=exchangeGame.state() || uid!=exchangeGame.take().uid) {
+        cardDirty=true;
+        lockTouchBrief(350);
+      }
+      if(cardDirty) {
+        renderExchange();
+        flushStampedFrame();
+        cardDirty=false;
+      }
+      handleTouch();
+    }
+    delay(3);
+    return;
+  }
   uint32_t loopStart = now;
   bool petChanged = pet.update(now);
   if (petChanged && cardOpen && cardPage != 7) cardDirty = true;
@@ -631,7 +651,7 @@ void loop() {
     }
   }
 
-  updateBrightness(now);
+  updateBrightness();
 
   // vuelca el autoguardado periodico SOLO con la pantalla atenuada/apagada o
   // durmiendo: la escritura a NVS congela ~1s ambos cores (caché de flash off),
@@ -691,13 +711,12 @@ void loop() {
 }
 
 // brillo segun sueno + inactividad (proteccion del AMOLED)
-void updateBrightness(uint32_t now) {
+void updateBrightness() {
   // los eventos visibles despiertan la pantalla solos
   if (pet.evolving() || pet.ceremony || pet.eating() || pet.showHeart()) {
-    lastInteract = now;
+    lastInteract = millis();
   }
-  uint32_t idle = now - lastInteract;
-  dimStage = (idle > 300000) ? 2 : (idle > 90000) ? 1 : 0;
+  dimStage = displayDimStage(lastInteract);
   uint8_t target = pet.sleeping ? 25 : (usbPresent() ? 180 : 145);
   if (dimStage == 1) target = pet.sleeping ? 10 : 60;
   else if (dimStage == 2) target = 8;
@@ -716,11 +735,58 @@ void handleSerial() {
   String line = Serial.readStringUntil('\n');
   line.trim();
   if (line.length() == 0) return;
+#ifdef TAMAPOKE_SCREEN_CAPTURE
+  if(line=="TRADECHECK") {
+    // Preflight only. No tick, packets, confirmation or writes.
+    bool ok=false;
+    if(!exchangeGame.active() && !exchangeGame.pending() && !pvpAppActive() &&
+       !pvpAppRadioOn() && !battleOpen && !catchRing.active && !wildPromptUntil) {
+      for(int i=0;i<TEAM_SIZE;++i) if(petTeam.occupied(i)) {
+        ok=exchangeGame.begin(i,esp_random(),millis());
+        if(ok) exchangeGame.close();
+        break;
+      }
+    }
+    Serial.printf("ready=%d sleeping=%d pending=%d\n",ok,pet.sleeping,exchangeGame.pending());
+    Serial.println("DONE");
+    return;
+  }
+  if(line=="TRADETEST A" || line=="TRADETEST B") {
+    bool idle=!battleOpen && !pvpAppActive() && !pvpAppRadioOn() && !catchRing.active &&
+        !exchangeGame.active() && !exchangeGame.pending() && (cardOpen || !strcmp(screenName(),"main"));
+    bool ok=idle && exchangeGame.begin(0,esp_random(),millis(),line.endsWith("A")?396:DEX_COUNT);
+    Serial.println(ok?"TEST START":"BUSY");
+    Serial.println("DONE");
+    return;
+  }
+  if(line=="TRADEINFO") {
+    Serial.printf("trial=%d state=%d active=%d sent=%d received=%d pending=%d\n",
+      exchangeGame.testing(),exchangeGame.state(),exchangeGame.active(),exchangeGame.give().speciesId,
+      exchangeGame.take().speciesId,exchangeGame.pending());
+    Serial.println("DONE");
+    return;
+  }
+#endif
+  if(exchangeGame.active()) return;
   if (sdSerialCommand(line)) return;
 #ifdef TAMAPOKE_SCREEN_CAPTURE
-  // Local USB verification, limited to the home screen and wild battles.
-  if (line == "FRAME") {
-    if (screenOff || catchRing.active || (!battleOpen && !hats.active && strcmp(screenName(),"main") != 0)) {
+  // Render the actual starter pages on USB without choosing a starter or writing a save.
+  bool regionFrame=line.startsWith("FRAME REGION ");
+  if (line == "FRAME" || regionFrame) {
+    if (regionFrame) {
+      int page=line.substring(13).toInt();
+      if(page<1 || page>(REGION_COUNT+3)/4 || battleOpen || pvpAppActive() ||
+         (!pet.awaitingStarter() && strcmp(screenName(),"main")!=0)) {
+        Serial.println("BUSY");
+        return;
+      }
+      uint8_t oldPage=starterPage;
+      starterPage=page-1;
+      starterDirty=true;
+      renderStarterRegionSelect();
+      starterPage=oldPage;
+      starterDirty=keyboardDirty=uiDirty=true;
+    } else if (screenOff || catchRing.active || (!battleOpen && !hats.active && strcmp(screenName(),"main") != 0 && strcmp(screenName(),"starter") != 0)) {
       Serial.println("BUSY");
       return;
     }
@@ -1160,6 +1226,7 @@ void openStepsCard();
 void drawStepsHud();
 
 void onSwipeV(int dir) {
+  if(exchangeGame.active()) return;
   if (cardOpen && hats.active) {
     hats.active=false;
     cardDirty=true;
@@ -1204,6 +1271,7 @@ void closeGalleryDetail() {
 }
 
 void onSwipe(int dir) {
+  if(exchangeGame.active()) return;
   if (cardOpen && hats.active) {
     hats.step(-dir);
     cardDirty=true;
@@ -1279,6 +1347,16 @@ void startGameMenuChoice(uint8_t idx) {
 }
 
 void onTap(int16_t x, int16_t y) {
+  if(exchangeGame.active()) {
+    if(balls::accept.hit(x,y)) exchangeGame.confirm();
+    else if(balls::cancel.hit(x,y)) {
+      exchangeGame.close();
+      teamCardReset();
+    }
+    lockTouchBrief();
+    cardDirty=true;
+    return;
+  }
   // Serial.printf("TOUCH %d %d\n", x, y);  // diagnostico (silenciado: satura el log)
   if (kbOpen) {  // klawiatura (rowniez nick trenera przy starcie) ma pierwszenstwo
     keyboardTap(x, y);
@@ -1286,10 +1364,17 @@ void onTap(int16_t x, int16_t y) {
   }
   if (pet.awaitingStarter()) {  // primera partida: region y despues inicial
     if (starterRegion == 0xFF) {
-      for (uint8_t i = 0; i < STARTER_REGION_COUNT; i++) {
+      if(pages::left.hit(x,y) || pages::right.hit(x,y)) {
+        if(pages::left.hit(x,y) && starterPage) --starterPage;
+        if(pages::right.hit(x,y) && (starterPage+1)*4<REGION_COUNT) ++starterPage;
+        starterDirty=true;
+        lockTouchBrief();
+        return;
+      }
+      for(int i=0;i<4 && starterPage*4+i<REGION_COUNT;i++) {
         if (balls::regions[i].hit(x,y)) {
-          starterPreview = 0xff;
-          starterRegion = i;
+          starterPreview=0xff;
+          starterRegion=starterPage*4+i;
           starterDirty = true;
           lockTouchBrief();
           sfxPlay(SFX_TAP);
@@ -1301,12 +1386,12 @@ void onTap(int16_t x, int16_t y) {
     int i=balls::pick(x,y,true);
     if (i>=0) {
       starterPreview=i;
-      speciesChirpPlay(STARTER_DEX[starterRegion][i]);
+      speciesChirpPlay(regions[starterRegion].starters[i]);
     } else if (balls::cancel.hit(x,y)) {
       starterRegion=starterPreview=0xff;
       sfxPlay(SFX_TAP);
     } else if (starterPreview<3 && balls::accept.hit(x,y)) {
-      pet.chooseStarter(STARTER_DEX[starterRegion][starterPreview]);
+      pet.chooseStarter(regions[starterRegion].starters[starterPreview]);
       starterRegion=starterPreview=0xff;
       markUiDirty();
       sfxPlay(SFX_TAP);
@@ -1839,13 +1924,19 @@ void renderStarterRegionSelect() {
   v.scene(false);
   v.panel({98,44,270,43},18,pocket::ink);
   v.label(CX,65,252,22,gLang==LANG_PL?"Wybierz krainę":T(S_CHOOSE_REGION));
-  for (int i=0;i<STARTER_REGION_COUNT;i++) {
+  for(int i=0;i<4 && starterPage*4+i<REGION_COUNT;i++) {
+    const auto &region=regions[starterPage*4+i];
     auto r=balls::regions[i];
     v.panel(r,18,pocket::cream);
-    v.label(156,r.cy(),138,21,T(STARTER_REGION_LABELS[i]),pocket::ink);
+    v.label(156,r.cy(),138,21,region.name,pocket::ink);
     for (int j=0;j<3;j++)
-      balls::portrait(v,thumbs.get(STARTER_DEX[i][j]),249+j*53,r.cy(),41);
+      balls::portrait(v,thumbs.get(region.starters[j]),249+j*53,r.cy(),41);
   }
+  if(starterPage) v.button(pages::left,"<",pocket::ice);
+  if((starterPage+1)*4<REGION_COUNT) v.button(pages::right,">",pocket::ice);
+  char page[12];
+  snprintf(page,sizeof page,"%d / %d",starterPage+1,(REGION_COUNT+3)/4);
+  v.label(CX,417,106,18,page);
   flushStampedFrame();
 }
 
@@ -1853,11 +1944,11 @@ void renderStarterSelect() {
   if (!starterDirty) { perfRenderSkipCount++; return; }
   starterDirty=false;
   pocket::View v{gfx->getFramebuffer()};
-  const auto *ids=STARTER_DEX[starterRegion];
+  const auto *ids=regions[starterRegion].starters;
   bool pl=gLang==LANG_PL;
   if (starterPreview<3) {
     int id=ids[starterPreview];
-    balls::stage(v,T(STARTER_REGION_LABELS[starterRegion]),dexName(id),thumbs.get(id));
+    balls::stage(v,regions[starterRegion].name,dexName(id),thumbs.get(id));
     v.button(balls::accept,pl?"Wybieram":T(S_OK),pocket::mint);
   } else {
     v.scene(false);
@@ -2947,7 +3038,8 @@ bool mainScreenReadyForWild() {
 
 // Pierwsze uruchomienie (takze po aktualizacji starego save'a): obowiazkowy nick trenera.
 void maybeAskTrainerName() {
-  if (pet.hasTrainer() || kbOpen || screenOff) return;
+  // Start with the region picker. Ask for the trainer name after the choice.
+  if (pet.awaitingStarter() || pet.hasTrainer() || kbOpen || screenOff) return;
   if (battleOpen || gameOpen || gameMenuOpen || sackOpen || cardOpen || galleryOpen || clockOpen || helpOpen) return;
   if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || wildPromptUntil || petEventUntil) return;
   if (pet.evolving() || pet.ceremony) return;
@@ -2977,7 +3069,7 @@ bool maybeOfferStepEncounter(uint32_t now) {
   if (!mainScreenReadyForWild()) return false;
   stepEncounterPending = false;
   stepsToEncounter = stepEncounterGoal((uint8_t)random(100));
-  offerWildPrompt(now, pickWildSpecies((uint8_t)random(100), currentDayPhase()));
+  offerWildPrompt(now, pickWildSpecies(random(10000000), currentDayPhase()));
   return true;
 }
 
@@ -2991,7 +3083,7 @@ void maybeOfferWildEncounter(uint32_t now) {
   lastWildCheck = now;
   if (deadlineActive(now, nextWildEligible)) return;
   if (!mainScreenReadyForWild()) return;
-  int16_t cand = pickWildSpecies((uint8_t)random(100), currentDayPhase());
+  int16_t cand = pickWildSpecies(random(10000000), currentDayPhase());
   uint8_t phase = currentDayPhase();
   uint8_t chance = (phase == 3) ? 4 : (phase == 0 ? 7 : 8);
   if (phase == 3 && cand >= 1 && cand <= DEX_COUNT) {
@@ -3108,7 +3200,7 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
     battleDex = forcedDex;
     battleLevel = forcedLevel ? forcedLevel : wildLevelFor(pet.level(), (uint8_t)random(100));
   } else {
-    uint8_t speciesRoll = random(100);
+    uint32_t speciesRoll = random(10000000);
     uint8_t levelRoll = random(100);
     battleDex = pickWildSpecies(speciesRoll, currentDayPhase());
     battleLevel = wildLevelFor(pet.level(), levelRoll);
@@ -4182,7 +4274,7 @@ void renderCardBox() {
     char types[40];
     typeText(types,sizeof types,DEX_TBL[id]);
     char name[36];
-    snprintf(name,sizeof name,"#%03d %s",id,dexName(id));
+    snprintf(name,sizeof name,"#%03d %s",NATIONAL_ID[id],dexName(id));
     balls::entry(v,i,thumbs.get(id),name,types,pet.isRegistered(id));
   }
   if (boxPage) v.button(balls::prev,"<",pocket::ice,24);
@@ -4647,6 +4739,44 @@ static void petSlotLabel(const PetSlot &s, char *out, size_t len) {
   snprintf(out, len, "%s %s", s.nick[0] ? s.nick : dexName(s.speciesId), lvl);
 }
 
+void renderExchange() {
+  pocket::View v{gfx->getFramebuffer()};
+  v.scene(false,true);
+  bool pl=gLang==LANG_PL;
+  pages::heading(v,pl?"Wymiana":"Trade");
+  auto &game=exchangeGame;
+  char line[64];
+  if(game.take().uid) {
+    snprintf(line,sizeof line,pl?"%s   •   Kod %04u":"%s   -   Code %04u",game.partner()[0]?game.partner():(pl?"Trener":"Trainer"),game.code());
+    v.label(CX,88,324,21,line,pocket::gold);
+    for(int i=0;i<2;++i) {
+      auto &s=i?game.take():game.give();
+      int x=i?322:144;
+      v.label(x,124,165,18,pl?(i?"Dostajesz":"Oddajesz"):(i?"You get":"You give"));
+      balls::portrait(v,thumbs.get(s.speciesId),x,184,86);
+      v.label(x,244,170,20,dexName(s.speciesId));
+      snprintf(line,sizeof line,pl?"Poz. %u%s":"Lv. %u%s",levelForAgeMinutes(s.ageMinutes),s.flags&SLOT_FLAG_SHINY?" *":"");
+      v.label(x,269,160,17,line,pocket::ice);
+    }
+  } else {
+    balls::portrait(v,thumbs.get(game.give().speciesId),CX,176,112);
+    v.label(CX,260,350,20,pl?"Otwórz Wymianę u kolegi":"Open Trade on both devices");
+  }
+  auto st=game.state();
+  bool offer=st==Trade::Offer && game.take().uid;
+  const char *msg=st==Trade::Success?"Wymiana udana!":st==Trade::Cancel?"Anulowano":
+    st==Trade::Error?(game.pending()?"Wznówcie wymianę razem":"Błąd zapisu"):
+    st==Trade::Ready?"Czekam na zgodę":st>=Trade::Vote?"Zapisuję, zostańcie blisko":
+    offer?"Porównajcie kody":"Szukam trenera…";
+  if(!pl) msg=st==Trade::Success?"Trade complete!":st==Trade::Cancel?"Cancelled":
+    st==Trade::Error?(game.pending()?"Resume on both devices":"Save failed"):
+    st==Trade::Ready?"Waiting for your friend":st>=Trade::Vote?"Saving, stay close":
+    offer?"Check both codes":"Looking for a trainer";
+  v.label(CX,310,350,21,msg,pocket::gold);
+  if(offer) v.button(balls::accept,pl?"Wymień":"Trade",pocket::mint);
+  v.button(balls::cancel,pl?(st<Trade::Vote?"Anuluj":"Zamknij"):(st<Trade::Vote?"Cancel":"Close"),pocket::ice);
+}
+
 void renderCardTeam() {
   pocket::View v{gfx->getFramebuffer()};
   bool pl=gLang==LANG_PL;
@@ -4668,7 +4798,13 @@ void renderCardTeam() {
     hint=name;
   }
   v.label(CX,320,368,18,hint,pocket::gold);
-  if(selected) {
+  if(exchangeGame.pending()) {
+    v.button(resumeTrade,pl?"Wznów wymianę":"Resume trade",pocket::gold);
+  } else if(selected && !teamConfirmRelease) {
+    v.button(chooseMember,pl?"Wybierz":gLang==LANG_EN?"Choose":T(S_SWAP),pocket::mint);
+    v.button(tradeMember,pl?"Wymień":"Trade",pocket::gold);
+    v.button(freeMember,pl?"Wypuść":T(S_RELEASE_BTN),pocket::ice);
+  } else if(selected) {
     v.button(balls::accept,teamConfirmRelease?T(S_YES):pl?"Wybieram":T(S_SWAP),
              teamConfirmRelease?0xfacf:pocket::mint);
     v.button(balls::cancel,teamConfirmRelease?T(S_NO):pl?"Wypuść":T(S_RELEASE_BTN),pocket::ice);
@@ -4698,7 +4834,19 @@ bool teamCardTap(int16_t x, int16_t y) {
     sfxPlay(SFX_TAP);
     return true;
   }
-  bool left=balls::accept.hit(x,y),right=balls::cancel.hit(x,y);
+  bool resume=exchangeGame.pending();
+  if(resume || (!teamConfirmRelease && petTeam.occupied(teamSel) && tradeMember.hit(x,y))) {
+    if(!resume || resumeTrade.hit(x,y)) {
+      if(pvpAppActive() || pvpAppRadioOn() || battleOpen || wildPromptUntil ||
+         !exchangeGame.begin(teamSel,esp_random(),millis()))
+        teamMsg=swapBlockText(petTeam.swapBlock(teamSel,false));
+      cardDirty=true;
+      lockTouchBrief(350);
+    }
+    return true;
+  }
+  bool left=(teamConfirmRelease?balls::accept:chooseMember).hit(x,y);
+  bool right=(teamConfirmRelease?balls::cancel:freeMember).hit(x,y);
   if (teamSel<TEAM_SIZE && petTeam.occupied(teamSel) && (left || right)) {
     lockTouchBrief();
     if (teamConfirmRelease) {
@@ -4831,10 +4979,7 @@ void keyboardTap(int16_t x, int16_t y) {
 
 bool galleryDexVisible(int16_t dex) {
   if (dex < 1 || dex > DEX_COUNT) return false;
-  if (galleryRegion == 1 && dex > 151) return false;
-  if (galleryRegion == 2 && (dex < 152 || dex > 251)) return false;
-  if (galleryRegion == 3 && (dex < 252 || dex > 386)) return false;
-  if (galleryRegion == 4 && dex < 387) return false;
+  if (!inRegion(dex,galleryRegion)) return false;
   if (galleryFilter == 1) return pet.isRegistered(dex);
   if (galleryFilter == 2) return pet.isCaught(dex);
   if (galleryFilter == 3) return pet.isShinyRegistered(dex);
@@ -4890,7 +5035,7 @@ void renderGallery() {
     bool caught = pet.isCaught(galleryDetail);
     bool known = reg || caught;
     char head[24];
-    snprintf(head, sizeof(head), "N.%03d %s%s", galleryDetail,
+    snprintf(head, sizeof(head), "#%03d %s%s", NATIONAL_ID[galleryDetail],
              pet.isShinyRegistered(galleryDetail) ? "*" : "", known ? dexName(galleryDetail) : "???");
     pen.setTextColor(known ? d.accent : UI_INK);
     pages::heading(v,head);
@@ -4944,9 +5089,8 @@ void renderGallery() {
   v.label(CX,35,206,21,title,pocket::gold);
   snprintf(title,sizeof title,T(S_RAISED_CAUGHT_FMT),pet.registeredCount(),pet.caughtCount());
   v.label(CX,61,265,15,title);
-  const char *regions[]={T(S_FILTER_ALL),"Kanto","Johto","Hoenn",T(S_REGION_KALOS)};
   const char *filters[]={T(S_FILTER_ALL),T(S_RAISED_MARK),T(S_CAUGHT_MARK),"Shiny"};
-  snprintf(title,sizeof title,"%s >",galleryRegion?regions[galleryRegion]:gLang==LANG_PL?"Krainy":regions[0]);
+  snprintf(title,sizeof title,"%s >",galleryRegion?regions[galleryRegion-1].name:gLang==LANG_PL?"Krainy":gLang==LANG_EN?"Regions":T(S_FILTER_ALL));
   v.button(pages::region,title,pocket::ice,17);
   snprintf(title,sizeof title,"%s >",galleryFilter?filters[galleryFilter]:gLang==LANG_PL?"Wszystkie":filters[0]);
   v.button(pages::filter,title,pocket::mint,17);

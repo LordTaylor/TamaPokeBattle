@@ -1,0 +1,50 @@
+#!/bin/bash
+# Build the World edition from the assets stored in this checkout.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+mkdir -p "$stage/TamaPoke" "$stage/sdcard/all" "$stage/build"
+ln -s "$PWD/tools/sdcard/mons" "$stage/sdcard/mons"
+PYTHONPATH=tools python3 - "$stage/sdcard/all" <<'PY'
+import struct,sys,zlib
+from pathlib import Path
+from regions import NATIONAL
+root=Path("tools/assets/world")
+index=(root/"r984.idx").read_bytes()
+assert len(index)==(len(NATIONAL)-396)*32
+parts={}
+for i,(part,offset,size,length) in enumerate(struct.iter_unpack("<IIII",index)):
+    if part not in parts:
+        parts[part]=(root/f"r984_{part:02}.bin").read_bytes()
+    raw=zlib.decompress(parts[part][offset:offset+size])
+    assert len(raw)==length and raw.startswith(b'TPK2')
+    name=('ps' if i%2 else 'p')+f'{NATIONAL[396+i//2]:04}.bin'
+    (Path(sys.argv[1])/name).write_bytes(raw)
+PY
+python3 tools/pack_regions.py "$stage/sdcard" "$stage/assets"
+cp *.ino *.h *.cpp *.def "$stage/TamaPoke/"
+cp "$stage/assets/region_assets.h" "$stage/TamaPoke/"
+maps="-ffile-prefix-map=$HOME=/builder -ffile-prefix-map=/$HOME=/builder -ffile-prefix-map=$stage=/build"
+arduino-cli compile --clean --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB \
+  --build-property "compiler.cpp.extra_flags=$maps -DTAMAPOKE_GEN3_RELEASE" \
+  --build-property "compiler.c.extra_flags=$maps" \
+  --build-path "$stage/build" "$stage/TamaPoke"
+python3 - "$stage/build" <<'PY'
+import sys,json
+from pathlib import Path
+root=Path(sys.argv[1])
+files=['TamaPoke.ino.bootloader.bin','TamaPoke.ino.partitions.bin','boot_app0.bin','TamaPoke.ino.bin']
+manifest=json.loads(Path('web/manifest-world.json').read_text())
+app=(root/files[-1]).read_bytes()
+assert str(Path.home()).encode() not in app
+assert manifest['version'].encode() in app and len(app)<=0x300000
+assert not any(x in app for x in [b'TRADETEST',b'TRADECHECK',b'TESTMON',b'TESTEVO',b'FRAME REGION'])
+parts=manifest['builds'][0]['parts']
+assert [p['offset'] for p in parts]==[0,32768,57344,65536]
+for name,part in zip(files,parts):
+    dest=Path('web')/part['path']
+    dest.parent.mkdir(parents=True,exist_ok=True)
+    dest.write_bytes((root/name).read_bytes())
+    print(dest,dest.stat().st_size)
+PY

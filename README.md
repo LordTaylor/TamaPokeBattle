@@ -1,61 +1,57 @@
-# TamaPoke
+# TamaPoke World
 
-[![Flash in browser](https://img.shields.io/badge/flash-in%20browser-FF6B00?logo=googlechrome&logoColor=white)](https://shadowenemyx.github.io/TamaPoke/web/)
-[![MakerWorld](https://img.shields.io/badge/MakerWorld-3D%20case-00AE42?logo=bambulab&logoColor=white)](https://makerworld.com/es/models/2937822-tamapoke-a-pokemon-pokeball-tamagotchi)
-![Board](https://img.shields.io/badge/board-ESP32--S3%20round%20AMOLED-E7352C?logo=espressif&logoColor=white)
-![Firmware](https://img.shields.io/badge/firmware-v1.36.2-4F93C4)
-![Pokédex](https://img.shields.io/badge/Pok%C3%A9mon-386-E8503A)
-![Languages](https://img.shields.io/badge/languages-7-FFCB05)
+[![Get the release](https://img.shields.io/badge/download-1.37.2--world-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.37.2-world)
+![Pokédex](https://img.shields.io/badge/species-984-e45242)
+![Regions](https://img.shields.io/badge/regions-10-4857a5)
 
-TamaPoke is a Pokémon-inspired virtual pet for the
-**Waveshare ESP32-S3-Touch-AMOLED-1.75**. This is ShadowEnemyx's expanded fork.
+Raise a companion on the **Waveshare ESP32-S3-Touch-AMOLED-1.75**. Walk to meet wild Pokémon, try a timed catch, and trade with a friend on a second board.
 
-> Use only the ShadowEnemyx installer linked here. The upstream project is
-> credited as the original source, but its installer contains a different build.
+> **Thank you, [ShadowEnemyx](https://github.com/ShadowEnemyx/TamaPoke), for sharing the expanded TamaPoke project that we forked to build World.** Your work on the round display, care and exploration gave us a game we could pick up and play together. Thank you to [socquique](https://github.com/socquique/TamaPoke) for creating the original TamaPoke, and to the SpriteCollab artists for bringing these companions to life.
 
-## Install the current public version
+**[Download the installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.37.2-world/TamaPoke-World-1.37.2.zip)** · [All files and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.37.2-world) · [Instrukcja po polsku](WORLD_PL.md)
 
-### [Open the ShadowEnemyx web installer](https://shadowenemyx.github.io/TamaPoke/web/)
+![Three pages of the region picker captured on a 466 × 466 board](docs/pocket/Regiony.png)
 
-The hosted installer serves firmware `1.36.2` with all 386 Pokémon from
-Generations 1–3. Use desktop **Chrome or Edge**:
+These three screen captures show all ten regions in Polish. **New games start in English.** To change languages after setup, swipe down on the home screen and tap the language control. Existing language choices are preserved. Some newer prompts use English outside Polish.
 
-1. Connect the Waveshare board by USB and install the firmware.
-2. When updating, leave **Erase device unchecked** to preserve the save.
-3. Reconnect the board in step 2 and load the sprites onto the microSD.
+## Install World
 
-No ZIP, Arduino project or manual `.bin` download is required.
+1. Download and extract **TamaPoke-World-1.37.2.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
+2. Open a terminal in the extracted folder containing `world.html`. Run `python3 -m http.server 8000 --bind 127.0.0.1` (Windows: `py -m http.server 8000 --bind 127.0.0.1`).
+3. Open [the local installer](http://127.0.0.1:8000/world.html), click **Install 1.37.2-world**, and select the board. Wait for the restart, then stop the server with Ctrl+C.
+4. The built-in graphics work without a card. For more animations, extract **TamaPoke-World-1.37.2-microSD.zip** to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
 
-## Gen 3
+> **Updating?** Back up your game first. Keep **Erase device** unchecked and use the same 16 MB partition layout. A game export alone does not include the reserve team or trainer name. Keep a full NVS backup if you need to restore those. The older Gen 3 installer in `web/index.html` serves 1.36.2. Use **world.html** for this release.
 
-Gen 3 is now public. The hosted installer uses the tested, debug-free `1.36.2`
-firmware. The local `dev.html` page remains available only for development and
-hardware diagnostics.
+## Your first game
 
-> [!WARNING]
-> **A Gen‑3 installation always has two required steps.** Flashing firmware alone
-> is incomplete. The sprite button must then copy both `sprites.pak` (#1–251)
-> and `sprites-gen3-update.pak` (#252–386 plus the 386-entry thumbnail index) to
-> the microSD. There is intentionally no single `sprites-gen3-full.pak` file.
+Use the arrows below the list to see Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola, Galar, Hisui and Paldea. Tap a region, preview one of its three starters, confirm, then enter your trainer name. The catalog contains 984 species with available graphics. Hisui shares its starters with other regions. On an existing save, swipe sideways and tap **Regions** to filter the Pokédex without starting over.
 
-## Highlights
+![Home screen, type attacks and the choice after a catch](docs/pocket/pocket-screens.png)
 
-- 386 Pokémon from Kanto, Johto and Hoenn, including Shiny variants
-- region and starter selection on a new Gen‑3 save
-- seven UI languages: English, German, Spanish, French, Italian, Portuguese and Polish
-- evolution with branching, day/night, bond and stat conditions
-- evolution care gate: strictly three of four needs above 40
-- persistent Pokédex/Box with raised and caught markers
-- wild battles, catching, training, five minigames and daily goals
-- expeditions with a small persistent item inventory, Hoenn tour sites and optional
-  walking goals (250 / 500 / 1,000 steps) that earn one extra item
-- profile, personality, medals, collector ranks and cosmetic frames
-- RTC-based day/night and offline progression
-- synthetic species chirps and sound effects; no game audio or ROM samples
-- subtle moving `@SE` attribution watermark
-- persistent step counter visible at top left and on the Steps/Trail card
-- complete browser save backup/restore with an automatic safety backup
-- Pokédex filters for region, raised, caught and Shiny Pokémon
+### Battle and catch
+
+Check the effectiveness percentage before choosing an attack. When you get a chance to catch, watch the moving ring for up to four seconds. Tap anywhere when the ring reaches the marked band. A hit catches the Pokémon immediately. Rarer species have narrower bands.
+
+![Catch timing and target band](docs/pocket/Lapanie.png)
+
+### Collect and trade
+
+**Box** records species. **Team** holds one active companion and up to five playable reserves. For trading, keep the catch in a free team slot.
+
+1. On both boards, open **Team**, select an occupied reserve ball and tap **Trade**.
+2. Compare the four-digit code and both offers. Only confirm if both screens agree. Keep the devices close until both finish.
+3. If interrupted, open **Team** again and use **Resume trade**. See [recovery instructions](WORLD_PL.md) before resetting either board.
+
+Trade with trusted people nearby. ESP-NOW works without a router and does not encrypt these offers. A sleeping companion can stay asleep while you trade a reserve.
+
+### Dress up your companion
+
+Open the profile, preview a hat and save it for that individual. You can also take it off.
+
+![Hat picker with straw hat, slipper, mouse, crown, frog and wizard designs](docs/pocket/Czapki.png)
+
+See the [Polish interface guide](WORLD_PL.md) for trading and recovery. The gameplay illustrations above are Polish previews. The three region screens were captured on the device.
 
 ### Walking rewards
 
@@ -93,75 +89,24 @@ not complete unseen in the background.
 The `-B` model's supplied protective case does not fit the linked Pokéball case;
 the separate `1.75C` is a different board.
 
-## Developer builds
+## Build from source
 
-Public release `1.36.2` includes the Hoenn expedition sites and the optional
-250/500/1,000-step tour goals. The local debug build is
-`1.36.2-hoenn-walk-local`; see [local test notes](HOENN_WALK_LOCAL.md).
-
-Board profile:
+Use Arduino CLI with ESP32 core 3.3.10, GFX Library for Arduino 1.6.7, SensorLib 0.4.1 and XPowersLib 0.3.3. Run from the repository root with Python 3 and Bash.
 
 ```bash
-FQBN="esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB"
+bash tools/build_world.sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 ```
 
-Validated toolchain: ESP32 Arduino core `3.3.10`, GFX Library for Arduino
-`1.6.7`, SensorLib `0.4.1` and XPowersLib `0.3.3`.
-
-Build and validate without replacing installer artifacts:
-
-```bash
-bash tools/build_web.sh --check         # current public Gen 3, 386 Pokémon
-bash tools/build_web_local.sh --check   # Gen 3 debug build, 386 Pokémon
-bash tools/build_web_gen2_legacy.sh --check # pinned historical Gen 2 check
-```
-
-Build the local artifacts, serve the folder and open the required page:
-
-```bash
-bash tools/build_web_local.sh           # or: bash tools/build_web_gen3.sh
-python3 -m http.server 8000 --directory web
-```
-
-- `http://127.0.0.1:8000/` — current public Gen‑3 installer
-- `http://127.0.0.1:8000/dev.html` — Gen‑3 hardware/debug installer
-- `http://127.0.0.1:8000/release-gen3.html` — local release reference page
-
-Never enable **Erase device** for an update whose save should be retained.
-
-### Sprite pipeline
-
-Sprites come from
-[PMD SpriteCollab](https://github.com/PMDCollab/SpriteCollab) and are generated
-and transferred with the repository tools:
-
-```bash
-python3 tools/pack_pmd.py
-python3 tools/make_thumbs.py
-python3 tools/pack_bundle.py
-python3 tools/pack_bundle.py --gen3
-python3 tools/send_sd.py
-```
-
-The safe complete Gen‑3 web flow sends the two sub-100-MB bundles sequentially.
-The smaller Gen‑3-only button remains available only on the debug page for a
-known-complete Gen‑2 card.
+Open [world.html](http://127.0.0.1:8000/world.html). The build uses the existing first 395 local IDs and the compressed regional assets in `tools/assets/world`. It generates the embedded graphics in a temporary directory, validates the firmware and writes the four installer parts under `web/firmware`. The checked-in installer parts are ready to use without compiling.
 
 ## Tests
 
 ```bash
-cd tests && make clean && make test
-cd ..
-bash tools/build_web.sh --check
-bash tools/build_web_local.sh --check
-bash tools/build_web_gen2_legacy.sh --check
+make -C tests clean
+make -C tests test
 git diff --check
 ```
-
-Hardware remains the final authority for display clipping, touch edges, IMU,
-speaker volume, microSD transfer and save retention. Core Gen‑3 flashing,
-sprites and step counting have already passed the owner's hardware smoke test;
-the extended release checklist is tracked in `AI_HANDOFF.md`.
 
 ## Credits and license
 

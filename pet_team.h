@@ -6,6 +6,7 @@
 // wymiana z aktywnym idzie przez dziennik "teamsw", ktory trzyma OBU stworkow naraz,
 // wiec zanik zasilania w dowolnym punkcie nie gubi ani nie dubluje nikogo.
 class PetTeam {
+  friend class Trade;
 public:
   explicit PetTeam(Pet &pet) : pet(pet) {}
 

@@ -517,10 +517,6 @@ void loadLang() {
   Preferences p;
   p.begin("tamapoke", true);  // solo lectura
   uint8_t v = p.getUChar("lang", LANG_DEFAULT);
-#ifdef TAMAPOKE_POCKET_PL
-  // Local upgrade only. A user selection always wins, and a fresh game keeps LANG_DEFAULT.
-  if (!p.isKey("lang") && p.isKey("fixedPet")) v = LANG_PL;
-#endif
   p.end();
   gLang = (v < LANG_COUNT) ? (Lang)v : LANG_DEFAULT;
 }

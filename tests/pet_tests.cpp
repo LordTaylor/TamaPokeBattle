@@ -561,8 +561,8 @@ static void testCatchRing() {
     if (r==R_COMUN) ++common;
     if (r==R_RARO) ++rare;
   }
-  EXPECT_EQ(common,119);
-  EXPECT_EQ(rare,65);
+  EXPECT_EQ(common,283);
+  EXPECT_EQ(rare,168);
   for (int dex : {66,95}) for (int bonus : {0,7}) {
     const uint32_t start=0xffffff00U;
     CatchRing g;
@@ -1089,7 +1089,7 @@ static void testGen3DataAndEvolutionBranches() {
   EXPECT_EQ(DEX_TBL[386].bAtk, 150);
   EXPECT_EQ(DEX_TBL[386].type1, TYPE_PSYCHIC);
   // Gen 6 Froakie line (local ids 387-389, sprites from PMD 656-658)
-  EXPECT_EQ(DEX_COUNT, 395);
+  EXPECT_EQ(DEX_COUNT, 984);
   EXPECT_EQ(DEX_TBL[387].evolvesTo, 388);
   EXPECT_EQ(DEX_TBL[387].evolveLevel, 16);
   EXPECT_EQ(DEX_TBL[388].evolvesTo, 389);
@@ -1231,13 +1231,25 @@ static void testBackupsWithOldDexBitmaps() {
   const size_t n = src.exportBackup(cur, sizeof(cur));
   const size_t tail = 12 + 1 + 2 + 1;  // nick + expedition minutes/steps/bonus follow dexCaught
   const size_t first = n - tail - 3 * DEX_BITMAP_BYTES;
-  std::vector<uint8_t> v2;
-  for (size_t i = 0; i < n; i++) {
-    bool lastByteOfBitmap = false;
-    for (size_t k = 1; k <= 3; k++) lastByteOfBitmap |= (i == first + k * DEX_BITMAP_BYTES - 1);
-    if (!lastByteOfBitmap) v2.push_back(cur[i]);  // old bitmaps were one byte shorter
-  }
-  EXPECT_EQ(v2.size(), n - 3);
+  auto narrow = [&](size_t bytes) {
+    std::vector<uint8_t> blob(cur,cur+first);
+    for(int k=0;k<3;k++) {
+      const auto *start=cur+first+k*DEX_BITMAP_BYTES;
+      blob.insert(blob.end(),start,start+bytes);
+    }
+    blob.insert(blob.end(),cur+n-tail,cur+n);
+    return blob;
+  };
+  auto v3=narrow(50);
+  refreshBackupHeader(v3,3);
+  Pet fromV3;
+  EXPECT_TRUE(fromV3.importBackup(v3.data(),v3.size()));
+  EXPECT_TRUE(fromV3.isCaught(389) && fromV3.isShinyRegistered(384));
+  EXPECT_TRUE(!fromV3.isCaught(984));
+  v3.back()^=1;
+  EXPECT_TRUE(!fromV3.importBackup(v3.data(),v3.size()));
+  auto v2=narrow(49);
+  EXPECT_EQ(v2.size(),size_t(310));
   refreshBackupHeader(v2, 2);
   Pet restored;
   EXPECT_TRUE(restored.importBackup(v2.data(), v2.size()));
@@ -1336,8 +1348,8 @@ static void testExpeditionWalkingBonus() {
   late.applyWalk(500,1900);EXPECT_EQ(late.expeditionSteps,0);
   late.applyWalk(250,1899);late.itemCounts[EXP_ITEM_ENERGY]=EXP_ITEM_MAX;late.energy=95;
   EXPECT_TRUE(late.claimExpedition(1900)!=EXP_ITEM_NONE);EXPECT_EQ(late.energy,100);
-  // A newer/unknown backup version (4+) is rejected even with a correct checksum.
-  n=p.exportBackup(bytes,sizeof(bytes)); bytes[4]=4; bytes[5]=0;
+  // A newer/unknown backup version (5+) is rejected even with a correct checksum.
+  n=p.exportBackup(bytes,sizeof(bytes)); bytes[4]=5; bytes[5]=0;
   memset(bytes+8,0,4); hash=2166136261UL;
   for(size_t i=0;i<n;++i) hash=(hash^bytes[i])*16777619UL;
   memcpy(bytes+8,&hash,4);

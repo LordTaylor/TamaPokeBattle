@@ -65,7 +65,7 @@ void PetTeam::begin() {
   recoverJournal();
 }
 
-bool PetTeam::journalPending() const { return store().isKey(JOURNAL_KEY); }
+bool PetTeam::journalPending() const { return store().isKey(JOURNAL_KEY) || store().isKey("trade"); }
 
 uint8_t PetTeam::count() const {
   uint8_t n = 0;

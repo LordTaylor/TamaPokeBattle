@@ -9,7 +9,7 @@
 
 namespace {
 constexpr uint32_t BACKUP_MAGIC = 0x314B4254UL; // TBK1
-constexpr uint16_t BACKUP_VERSION = 3;  // 3: dex bitmaps sized for #395 (50 bytes); v1/v2 blobs carry 49-byte bitmaps
+constexpr uint16_t BACKUP_VERSION = 4;  // 4: 123 bytes; 3: dex bitmaps sized for #395 (50 bytes); v1/v2 blobs carry 49-byte bitmaps
 struct __attribute__((packed)) PetBackup {
   uint32_t magic; uint16_t version, length; uint32_t checksum;
   uint8_t fullness, joy, energy, hygiene, poops, weight, geneAtk, geneDef, geneSpe, trAtk, trDef, trSpe;
@@ -322,7 +322,25 @@ size_t Pet::exportBackup(uint8_t *out, size_t capacity) const {
 
 bool Pet::importBackup(const uint8_t *data, size_t length) {
   uint8_t widened[sizeof(PetBackup)] = {};
-  if (data && isLegacyBackupLength(length)) {
+  // v3 has three 50-byte bitmaps. Keep active species, team IDs and old bit positions.
+  constexpr size_t v3Pad=DEX_BITMAP_BYTES-50;
+  if (data && length==sizeof(PetBackup)-3*v3Pad) {
+    uint16_t version,stored;
+    uint32_t sum;
+    memcpy(&version,data+4,2); memcpy(&stored,data+6,2); memcpy(&sum,data+8,4);
+    memcpy(widened,data,length);
+    memset(widened+8,0,4);
+    if(version!=3 || stored!=length || sum!=backupChecksum(widened,length)) return false;
+    constexpr size_t first=offsetof(PetBackup,dexReg);
+    memset(widened+first,0,sizeof(widened)-first);
+    for(int k=0;k<3;++k) memcpy(widened+first+k*DEX_BITMAP_BYTES,data+first+k*50,50);
+    memcpy(widened+first+3*DEX_BITMAP_BYTES,data+first+150,length-first-150);
+    length=sizeof(widened);
+    stored=length;
+    memcpy(widened+4,&BACKUP_VERSION,2); memcpy(widened+6,&stored,2);
+    sum=backupChecksum(widened,length); memcpy(widened+8,&sum,4);
+    data=widened;
+  } else if (data && isLegacyBackupLength(length)) {
     if (!widenLegacyBackup(data, length, widened)) return false;
     data = widened; length += LEGACY_PAD_TOTAL;
   }
