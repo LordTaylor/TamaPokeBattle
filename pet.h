@@ -5,6 +5,7 @@
 #include "dex.h"
 #include "trainer.h"
 #include "pvp_badges.h"
+#include "pet_slot.h"
 
 // 1 tick = 1 minuto de juego. Baja este valor para probar mas rapido
 // (p. ej. 5000UL = las estadisticas caen 12x mas rapido).
@@ -117,6 +118,12 @@ struct BattleReward {
 // Nick jest poprawny, gdy zawiera co najmniej jedna litere A-Z (nie same '.' i '-').
 bool trainerNameHasLetter(const char *name);
 
+// jedno zrodlo wzoru na poziom: aktywny stworek i sloty druzyny
+inline uint8_t levelForAgeMinutes(uint32_t ageMinutes) {
+  uint32_t raw = 1UL + ageMinutes / MINUTES_PER_LEVEL;
+  return raw > 100UL ? 100 : (uint8_t)raw;
+}
+
 class Pet {
 public:
   // Estadisticas 0..100
@@ -190,8 +197,17 @@ public:
   uint32_t stepDay = 0;
   uint8_t stepDailyRewardMask = 0;
   uint8_t stepMilestoneMask = 0;
+  // identyfikator osobnika (0 = jajko/stary zapis przed load()); nie licznik, bo WIPE czyscilby go
+  uint32_t uid = 0;
+  bool caughtOrigin = false;  // zlapany w trawie: nie liczy sie jako "wyhodowany" w dexie
   bool saveLoadedFromNvs = false;
   bool saveCreatedThisBoot = false;
+
+  // Druzyna pokeboli: zrzut aktywnego, przywrocenie i powody blokady wymiany.
+  PetSlot snapshot() const;               // tylko dla !isEgg()
+  bool restore(const PetSlot &slot);      // false = slot pusty/niepoprawny, nic nie zmieniono
+  SwapBlock swapBlock() const;            // stan samego stworka; modale i PvP sprawdza wywolujacy
+  static uint32_t makeUid();
 
   void begin();                 // carga estado de NVS (o crea el primer huevo)
   bool update(uint32_t nowMs);  // true cuando avanzo el estado del bicho
@@ -295,10 +311,7 @@ public:
   void chooseStarter(int16_t dex) { eggTarget = dex; starterPick = false; save(); }
   void factoryReset() { prefs.clear(); }  // borra la NVS (test: comando serie WIPE)
   void dbgRunawayReady() { fullness = joy = energy = hygiene = 0; neglectTicks = RUNAWAY_TICKS; }  // test
-  uint8_t level() const {
-    uint32_t raw = 1UL + ageMinutes / MINUTES_PER_LEVEL;
-    return raw > 100UL ? 100 : (uint8_t)raw;
-  }
+  uint8_t level() const { return levelForAgeMinutes(ageMinutes); }
   bool isRegistered(int16_t dex) const {
     return dex >= 1 && dex <= DEX_COUNT && (dexReg[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
   }
@@ -369,6 +382,7 @@ public:
   bool importBackup(const uint8_t *data, size_t length);
 
 private:
+  friend class PetTeam;         // druzyna pokeboli zapisuje swoje klucze w tym samym NVS
   friend struct PetTestAccess;  // tylko tests/pet_tests.cpp
   Preferences prefs;
   uint32_t lastTick = 0;

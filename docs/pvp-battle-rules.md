@@ -1,4 +1,4 @@
-# Reguly walki PvP (silnik symetryczny, PVP_RULES_VERSION = 3)
+# Reguly walki PvP (silnik symetryczny, PVP_RULES_VERSION = 4)
 
 Kod: `pvp_battle.h` / `pvp_battle.cpp`, wspolne wzory i stale w `battle_core.h` (te same co PvE w `battle.cpp`).
 Silnik jest czysty i deterministyczny (bez Arduino, `random()`, `millis()`): dwa urzadzenia z tymi samymi danymi
@@ -13,7 +13,7 @@ Wysylamy ja w handshake i wchodzi do hasha stanu: rozne wersje = rozne hashe od 
   type1/type2 0..18. Zakresy biorą się z `pvp_config.h` (jedno zrodlo prawdy); w silniku stale nazywaja sie `PVP_RULE_*` i sa z niego przypisane.
 - `pvpBegin(out, A, B)` zwraca `PvpError`; przy blednych statystykach `out` jest wyzerowany (`PVP_ERR_STATS`).
   `pvpStep` na nierozpoczetym/wyzerowanym runtime (maxHp == 0) zwraca `PVP_ERR_STATS`, nie cichy remis.
-- `pvpStep(battle, actionA, actionB, roll)`: akcje to `uint8_t`; akcja >= 5 -> `PVP_ERR_ACTION`, roll > 99 ->
+- `pvpStep(battle, actionA, actionB, roll)`: akcje to `uint8_t`; akcja >= 7 -> `PVP_ERR_ACTION`, roll > 99 ->
   `PVP_ERR_LUCK`. Przy bledzie stan nie zmienia sie, wynik ma `error != PVP_OK` (wolajacy powinien ABORT-owac).
 - `luckRoll` MUSI byc 0..99. Z dowolnego slowa 32-bit: `pvpRollFrom(x)` = `x % 100`.
 
@@ -31,14 +31,22 @@ Wysylamy ja w handshake i wchodzi do hasha stanu: rozne wersje = rozne hashe od 
 3. `round++` po kazdej rozegranej turze. Koniec: czyjes HP = 0 albo `round >= 20`.
 4. `pvpStep` po zakonczeniu walki nic nie zmienia (zwraca `battleEnded`).
 
-Atakuje tylko strona, ktora wybrala ATTACK / QUICK / HEAVY. DODGE i REST nie zadaja obrazen
+Atakuje tylko strona, ktora wybrala ATTACK / QUICK / HEAVY / TYPE_A / TYPE_B. DODGE i REST nie zadaja obrazen
 (roznica wzgledem PvE, gdzie wrog zawsze kontratakuje).
 
 ## Wzory
 
 - Obrazenia: `battle_core::turnDamage` (jak PvE): atk, def, level, typ, luck; moc ATTACK 100%, QUICK 85%,
   HEAVY 125%, counter x1.5, limit 35% maxHp celu. Liczone w uint32 z clampem (bez zawijania uint16).
-- Typy: `battleTypeEffectPct(typ1 atakujacego, typy celu)`. maxHp: ta sama logika co `beginBattleRuntime`.
+- Typy: `battleTypeEffectPct(typ ataku, typy celu)`. Typ ataku daje `battleMoveType` (`battle_moves.cpp`):
+  ATTACK / QUICK / HEAVY to zawsze **Normal**; TYPE_A i TYPE_B (akcje 5 i 6) uzywaja typow gatunku.
+  Slot A = type1, slot B = type2, a gdy gatunek ma jeden typ, slot B bierze sie z tabeli uzupelniajacej
+  (np. Water -> Ice, Grass -> Poison; Fire i Flying nie maja drugiego ataku; czysty Normal ma jeden atak Fighting).
+  Kazdy Ghost dostaje Ghost i Dark; tylko Ghost z jednym typem dostaje Psychic zamiast Dark, gdy atk < spe (nie jest atakujacym fizycznym). Dwutypowy (np. Ghost/Poison) ma zawsze Dark. Typ Normal nie daje ataku typu.
+  Atak typu, ktorego gatunek nie ma, zamienia sie w zwykly ATTACK (po obu stronach tak samo).
+  Moc TYPE_A/B: 110% (`POWER_TYPE_PCT`), bez modyfikatora uniku (PvE: +5 pp, `DODGE_TYPE_DELTA`). Obrona: jak ATTACK.
+  Typy: gdy jeden typ celu jest slaby, a drugi odporny na atak, skutek jest neutralny (100%), jak 2 x 0.5 w grach.
+  maxHp: ta sama logika co `beginBattleRuntime`.
 - Unik z predkosci (cel nie wybral DODGE): szansa 10%, 18% gdy spe celu > spe atakujacego (scisle wieksze),
   clamp 0..45; **w PvP bez modyfikatorow akcji** (PvE: QUICK -9, HEAVY +22). Trafienie uniku:
   `(luckAtakujacego + spe_celu/2) % 100 < szansa`.

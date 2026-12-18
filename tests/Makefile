@@ -2,7 +2,7 @@ CXX ?= c++
 CXXFLAGS ?= -std=c++17 -Wall -Wextra -Werror -I../tests/stubs -I..
 
 PET_TEST_OBJS = build/pet_tests.o build/pet.o build/species_chirp.o build/thumb_format.o build/audio_stub.o build/trainer.o
-BATTLE_TEST_OBJS = build/battle_tests.o build/battle.o
+BATTLE_TEST_OBJS = build/battle_tests.o build/battle.o build/battle_moves.o
 
 .PHONY: test web-test clean
 
@@ -43,8 +43,11 @@ build/battle_tests: $(BATTLE_TEST_OBJS)
 build/battle_tests.o: battle_tests.cpp ../battle.h | build
 	$(CXX) $(CXXFLAGS) -c battle_tests.cpp -o $@
 
-build/battle.o: ../battle.cpp ../battle.h | build
+build/battle.o: ../battle.cpp ../battle.h ../battle_moves.h | build
 	$(CXX) $(CXXFLAGS) -c ../battle.cpp -o $@
+
+build/battle_moves.o: ../battle_moves.cpp ../battle_moves.h ../battle.h ../dex.h | build
+	$(CXX) $(CXXFLAGS) -c ../battle_moves.cpp -o $@
 
 I18N_TEST_OBJS = build/i18n_tests.o build/i18n.o build/pvp_strings.o
 
@@ -93,7 +96,7 @@ test: pvp-test
 # PvP battle engine tests: own object dir (no clash with generic build/pvp_%.o rules),
 # built with UBSan so out-of-range reads and signed overflow fail the run.
 PVP_BATTLE_SANITIZE ?= -fsanitize=undefined -fno-sanitize-recover=undefined
-PVP_BATTLE_TEST_OBJS = build/pvpbat/pvp_battle_tests.o build/pvpbat/pvp_battle.o build/pvpbat/battle.o
+PVP_BATTLE_TEST_OBJS = build/pvpbat/pvp_battle_tests.o build/pvpbat/pvp_battle.o build/pvpbat/battle.o build/pvpbat/battle_moves.o
 
 .PHONY: pvp-battle-test
 
@@ -112,8 +115,11 @@ build/pvpbat/pvp_battle_tests.o: pvp_battle_tests.cpp ../pvp_battle.h ../pvp_con
 build/pvpbat/pvp_battle.o: ../pvp_battle.cpp ../pvp_battle.h ../pvp_config.h ../battle_core.h ../battle.h | build/pvpbat
 	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -c ../pvp_battle.cpp -o $@
 
-build/pvpbat/battle.o: ../battle.cpp ../battle_core.h ../battle.h | build/pvpbat
+build/pvpbat/battle.o: ../battle.cpp ../battle_core.h ../battle.h ../battle_moves.h | build/pvpbat
 	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -c ../battle.cpp -o $@
+
+build/pvpbat/battle_moves.o: ../battle_moves.cpp ../battle_moves.h ../battle.h ../dex.h | build/pvpbat
+	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -c ../battle_moves.cpp -o $@
 
 test: pvp-battle-test
 build/battle.o: ../battle_core.h
@@ -147,14 +153,14 @@ PVP_CORE_HEADERS = ../pvp_in_packet.h ../pvp_link.h ../pvp_profile.h ../pvp_ledg
 build/pvp_validator.o build/pvp_match.o build/pvp_pump.o build/pvp_app.o build/pvp_app_events.o build/pvp_badges.o build/pvp_battle.o: $(PVP_CORE_HEADERS)
 
 # pet.cpp now uses the badge ring; its tests also cover the validator <-> Pet::calcStat contract
-PET_TEST_OBJS += build/pvp_badges.o build/pvp_validator.o build/pvp_battle.o build/pvp_packet.o build/battle.o
-build/pet_tests: build/pvp_badges.o build/pvp_validator.o build/pvp_battle.o build/pvp_packet.o build/battle.o
+PET_TEST_OBJS += build/pvp_badges.o build/pvp_validator.o build/pvp_battle.o build/pvp_packet.o build/battle.o build/battle_moves.o
+build/pet_tests: build/pvp_badges.o build/pvp_validator.o build/pvp_battle.o build/pvp_packet.o build/battle.o build/battle_moves.o
 build/pet_tests.o build/pet.o: ../pvp_badges.h ../pvp_validator.h
 
-PVP_VALIDATOR_TEST_OBJS = build/pvp_validator_tests.o build/pvp_validator.o build/pvp_battle.o build/pvp_packet.o build/battle.o
-PVP_MATCH_TEST_OBJS = build/pvp_match_tests.o build/pvp_match.o build/pvp_battle.o build/pvp_packet.o build/battle.o
+PVP_VALIDATOR_TEST_OBJS = build/pvp_validator_tests.o build/pvp_validator.o build/pvp_battle.o build/pvp_packet.o build/battle.o build/battle_moves.o
+PVP_MATCH_TEST_OBJS = build/pvp_match_tests.o build/pvp_match.o build/pvp_battle.o build/pvp_packet.o build/battle.o build/battle_moves.o
 PVP_BADGES_TEST_OBJS = build/pvp_badges_tests.o build/pvp_badges.o
-PVP_APP_TEST_OBJS = build/pvp_app_tests.o build/pvp_app.o build/pvp_app_events.o build/pvp_pump.o build/pvp_match.o build/pvp_validator.o build/pvp_badges.o build/pvp_battle.o build/pvp_packet.o build/pvp_peers.o build/pvp_reliable.o build/pvp_session.o build/pvp_session_handshake.o build/pvp_session_battle.o build/battle.o
+PVP_APP_TEST_OBJS = build/pvp_app_tests.o build/pvp_app.o build/pvp_app_events.o build/pvp_pump.o build/pvp_match.o build/pvp_validator.o build/pvp_badges.o build/pvp_battle.o build/pvp_packet.o build/pvp_peers.o build/pvp_reliable.o build/pvp_session.o build/pvp_session_handshake.o build/pvp_session_battle.o build/battle.o build/battle_moves.o
 
 .PHONY: pvp-core-test pvp-validator-test pvp-match-test pvp-badges-test pvp-app-test
 
@@ -227,7 +233,7 @@ build/power_status_tests: power_status_tests.cpp ../power_status.h | build
 	$(CXX) $(CXXFLAGS) power_status_tests.cpp -o $@
 
 # --- PvP battle screen rules (T4.3 UI): round log text, clock, thresholds ---
-PVP_UI_BATTLE_TEST_OBJS = build/pvp_ui_battle_logic_tests.o build/pvp_ui_battle_logic.o build/i18n.o build/pvp_strings.o build/battle.o
+PVP_UI_BATTLE_TEST_OBJS = build/pvp_ui_battle_logic_tests.o build/pvp_ui_battle_logic.o build/i18n.o build/pvp_strings.o build/battle.o build/battle_moves.o
 
 .PHONY: pvp-ui-battle-test
 
@@ -244,3 +250,24 @@ build/pvp_ui_battle_logic.o: ../pvp_ui_battle_logic.cpp ../pvp_ui_battle_logic.h
 	$(CXX) $(CXXFLAGS) -c ../pvp_ui_battle_logic.cpp -o $@
 
 test: pvp-ui-battle-test
+
+# --- Druzyna pokeboli (PetTeam): snapshot/restore, wymiana z dziennikiem, zanik zasilania ---
+PET_TEAM_TEST_OBJS = build/pet_team_tests.o build/pet_team.o $(filter-out build/pet_tests.o,$(PET_TEST_OBJS))
+
+.PHONY: pet-team-test
+
+pet-team-test: build/pet_team_tests
+	./build/pet_team_tests
+
+build/pet_team_tests: $(PET_TEAM_TEST_OBJS)
+	$(CXX) $(CXXFLAGS) $(PET_TEAM_TEST_OBJS) -o $@
+
+build/pet_team_tests.o: pet_team_tests.cpp ../pet.h ../pet_slot.h ../pet_team.h stubs/Preferences.h | build
+	$(CXX) $(CXXFLAGS) -c pet_team_tests.cpp -o $@
+
+build/pet_team.o: ../pet_team.cpp ../pet_team.h ../pet_slot.h ../pet.h | build
+	$(CXX) $(CXXFLAGS) -c ../pet_team.cpp -o $@
+
+build/pet.o: ../pet_slot.h
+
+test: pet-team-test

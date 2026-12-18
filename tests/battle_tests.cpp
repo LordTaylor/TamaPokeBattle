@@ -2,6 +2,7 @@
 #include <iostream>
 
 #include "battle.h"
+#include "battle_moves.h"
 #include "dex.h"
 
 static int failures = 0;
@@ -360,11 +361,88 @@ static void testTypeAdvantageLightlyChangesDamage() {
   BattleRuntime grassVsFire = beginBattleRuntime(grass, fire);
 
   BattleTurnResult neutralTurn = stepBattle(normalVsGrass, BATTLE_ATTACK, 50);
-  BattleTurnResult fireTurn = stepBattle(fireVsGrass, BATTLE_ATTACK, 50);
-  BattleTurnResult resistedTurn = stepBattle(grassVsFire, BATTLE_ATTACK, 50);
+  BattleTurnResult fireTurn = stepBattle(fireVsGrass, BATTLE_ATTACK_TYPE_A, 50);
+  BattleTurnResult resistedTurn = stepBattle(grassVsFire, BATTLE_ATTACK_TYPE_A, 50);
+  BattleRuntime plainFire = beginBattleRuntime(fire, grass);
+  BattleTurnResult plainFireTurn = stepBattle(plainFire, BATTLE_ATTACK, 50);
 
   EXPECT_TRUE(fireTurn.playerDamage > neutralTurn.playerDamage);
   EXPECT_TRUE(resistedTurn.playerDamage < neutralTurn.playerDamage);
+  // The plain attack is Normal-typed: no fire bonus.
+  EXPECT_EQ(plainFireTurn.playerMoveType, TYPE_NORMAL);
+  EXPECT_EQ(plainFireTurn.playerTypePct, 100);
+  EXPECT_EQ(fireTurn.playerMoveType, TYPE_FIRE);
+  EXPECT_EQ(fireTurn.playerTypePct, 120);
+}
+
+static BattleStats typed(uint8_t t1, uint8_t t2 = TYPE_NONE, uint16_t atk = 80, uint16_t spe = 50) {
+  return { 0, atk, 50, spe, 20, t1, t2 };
+}
+
+static void testTypeAttacksFollowSpeciesTypes() {
+  EXPECT_EQ(battleTypeMove(typed(TYPE_FIRE), 0), TYPE_FIRE);
+  EXPECT_EQ(battleTypeMove(typed(TYPE_FIRE), 1), TYPE_NONE);
+  EXPECT_EQ(battleTypeMove(typed(TYPE_FIRE, TYPE_FLYING), 0), TYPE_FIRE);
+  EXPECT_EQ(battleTypeMove(typed(TYPE_FIRE, TYPE_FLYING), 1), TYPE_FLYING);
+  EXPECT_EQ(battleTypeMove(typed(TYPE_WATER), 1), TYPE_ICE);
+  EXPECT_EQ(battleTypeMove(typed(TYPE_NORMAL), 0), TYPE_FIGHTING);
+  EXPECT_EQ(battleTypeMove(typed(TYPE_NORMAL, TYPE_FLYING), 0), TYPE_FLYING);
+  EXPECT_EQ(battleTypeMove(typed(TYPE_FIRE), 2), TYPE_NONE);
+}
+
+static void testGhostGetsDarkOrPsychic() {
+  EXPECT_EQ(battleTypeMove(typed(TYPE_GHOST, TYPE_NONE, 90, 40), 0), TYPE_GHOST);
+  EXPECT_EQ(battleTypeMove(typed(TYPE_GHOST, TYPE_NONE, 90, 40), 1), TYPE_DARK);     // physical
+  EXPECT_EQ(battleTypeMove(typed(TYPE_GHOST, TYPE_NONE, 40, 90), 1), TYPE_PSYCHIC);  // not physical
+  EXPECT_EQ(battleTypeMove(typed(TYPE_GHOST, TYPE_POISON, 40, 90), 1), TYPE_DARK);   // dual Ghost: always Dark
+  EXPECT_EQ(battleTypeMove(typed(TYPE_BUG, TYPE_GHOST, 90, 40), 0), TYPE_GHOST);
+  EXPECT_EQ(battleTypeMove(typed(TYPE_BUG, TYPE_GHOST, 90, 40), 1), TYPE_DARK);
+}
+
+static void testMissingTypeAttackFallsBackToPlainAttack() {
+  BattleStats fire = typed(TYPE_FIRE);
+  EXPECT_EQ(battleUsableAction(fire, BATTLE_ATTACK_TYPE_B), BATTLE_ATTACK);
+  EXPECT_EQ(battleUsableAction(fire, BATTLE_ATTACK_TYPE_A), BATTLE_ATTACK_TYPE_A);
+  EXPECT_EQ(battleUsableAction(fire, BATTLE_REST), BATTLE_REST);
+  BattleRuntime battle = beginBattleRuntime(fire, typed(TYPE_GRASS));
+  BattleTurnResult turn = stepBattle(battle, BATTLE_ATTACK_TYPE_B, 50);
+  EXPECT_EQ(turn.playerMoveType, TYPE_NORMAL);
+}
+
+static void testGhostResistsNormalAndFightingAttacks() {
+  BattleStats normal = typed(TYPE_NORMAL, TYPE_NONE, 80, 50);
+  BattleStats ghost = typed(TYPE_GHOST, TYPE_NONE, 80, 50);
+  BattleRuntime plain = beginBattleRuntime(normal, ghost);
+  BattleTurnResult plainTurn = stepBattle(plain, BATTLE_ATTACK, 50);
+  EXPECT_EQ(plainTurn.playerTypePct, 70);
+  BattleRuntime special = beginBattleRuntime(normal, ghost);
+  BattleTurnResult specialTurn = stepBattle(special, BATTLE_ATTACK_TYPE_A, 50);  // Fighting
+  EXPECT_EQ(specialTurn.playerMoveType, TYPE_FIGHTING);
+  EXPECT_EQ(specialTurn.playerTypePct, 70);
+  // A Ghost's own Dark attack is not resisted by Ghost (Dark vs Ghost is super effective).
+  BattleRuntime dark = beginBattleRuntime(ghost, ghost);
+  EXPECT_EQ(stepBattle(dark, BATTLE_ATTACK_TYPE_B, 50).playerTypePct, 120);
+}
+
+static void testMatchupsListWeaknessesAndResistances() {
+  uint8_t list[BATTLE_MATCHUP_MAX];
+  // Fire/Flying: Rock first because it is weak twice over; Ice (weak vs Flying, resisted by Fire) cancels out.
+  uint8_t n = battleMatchups(TYPE_FIRE, TYPE_FLYING, true, list);
+  EXPECT_EQ(n, 3);
+  EXPECT_EQ(battleTypeEffectPct(TYPE_ICE, TYPE_FIRE, TYPE_FLYING), 100);
+  EXPECT_EQ(list[0], TYPE_ROCK);
+  uint8_t r = battleMatchups(TYPE_FIRE, TYPE_FLYING, false, list);
+  EXPECT_TRUE(r >= 4);
+  EXPECT_TRUE(battleTypeEffectPct(list[0], TYPE_FIRE, TYPE_FLYING) <= battleTypeEffectPct(list[r - 1], TYPE_FIRE, TYPE_FLYING));
+  for (uint8_t i = 0; i < r; i++) EXPECT_TRUE(battleTypeEffectPct(list[i], TYPE_FIRE, TYPE_FLYING) < 100);
+}
+
+static void testWildEnemyPicksMostEffectiveMove() {
+  BattleRuntime battle = beginBattleRuntime(typed(TYPE_NORMAL), typed(TYPE_FIRE, TYPE_NONE));
+  BattleTurnResult vsNormal = stepBattle(battle, BATTLE_ATTACK, 50);
+  EXPECT_EQ(vsNormal.enemyMoveType, TYPE_NORMAL);  // Fire is neutral vs Normal: stay plain
+  BattleRuntime grass = beginBattleRuntime(typed(TYPE_GRASS), typed(TYPE_FIRE));
+  EXPECT_EQ(stepBattle(grass, BATTLE_ATTACK, 50).enemyMoveType, TYPE_FIRE);
 }
 
 static void testTypeEffectHelperHandlesDualTypes() {
@@ -430,6 +508,12 @@ int main() {
   testQuickAttackReducesIncomingDamageRisk();
   testTypeAdvantageLightlyChangesDamage();
   testTypeEffectHelperHandlesDualTypes();
+  testTypeAttacksFollowSpeciesTypes();
+  testGhostGetsDarkOrPsychic();
+  testMissingTypeAttackFallsBackToPlainAttack();
+  testGhostResistsNormalAndFightingAttacks();
+  testMatchupsListWeaknessesAndResistances();
+  testWildEnemyPicksMostEffectiveMove();
   testCounterDamageStillUsesTurnCap();
   testTurnBattleEndsAtRoundLimitByRemainingHp();
 

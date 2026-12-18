@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "../battle_menu_layout.h"
+#include "../dex.h"
 #include "../i18n.h"
 #include "../pvp_ui_battle_logic.h"
 
@@ -119,8 +121,26 @@ static void testRules() {
   expectInt(pvpPageCount(8, 5), 2, "8 items = two pages");
 }
 
+// Alt row: QUICK, HEAVY and one button per type attack, inside the round display, no overlap.
+static void testAltLayout() {
+  BattleStats fire = {};
+  fire.type1 = TYPE_FIRE;
+  BattleStats grassPoison = {};
+  grassPoison.type1 = TYPE_GRASS;
+  grassPoison.type2 = TYPE_POISON;
+  BattleAltButton row[BATTLE_ALT_MAX];
+  expectInt(battleAltLayout(fire, row), 3, "fire: quick, heavy, one type attack");
+  expectInt(row[2].action, BATTLE_ATTACK_TYPE_A, "fire third button");
+  expectInt(battleAltLayout(grassPoison, row), 4, "dual type: four buttons");
+  for (uint8_t i = 0; i < 4; i++) {
+    expectInt(row[i].x >= 40 && row[i].x + row[i].w <= 426, 1, "button inside display");
+    if (i) expectInt(row[i].x >= row[i - 1].x + row[i - 1].w, 1, "buttons do not overlap");
+  }
+}
+
 int main() {
   setLang(LANG_EN);
+  testAltLayout();
   testMineLine();
   testFoeLine();
   testClock();

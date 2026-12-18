@@ -19,6 +19,7 @@
 #include "species.h"
 #include "dex.h"
 #include "pet.h"
+#include "pet_team.h"
 #include "sdmon.h"
 #include "rtcbat.h"
 #include "pvp_ui.h"
@@ -26,6 +27,8 @@
 #include "i18n.h"
 #include "audio.h"
 #include "battle.h"
+#include "battle_menu_layout.h"
+#include "battle_moves.h"
 #include "time_utils.h"
 #include "dayphase.h"
 #include "imu.h"
@@ -60,6 +63,7 @@ Arduino_Canvas *gfx = new Arduino_Canvas(LCD_WIDTH, LCD_HEIGHT, panel);
 
 TouchDrvCST92xx touch;
 Pet pet;
+PetTeam petTeam(pet);  // 5 pokeboli obok aktywnego stworka (NVS)
 
 // sprite animado de la SD para la especie actual (si existe el archivo)
 SdMon mon;          // sprite B/N (respaldo y minijuego si no hay PMD)
@@ -98,8 +102,8 @@ bool kbOpen = false;          // teclado para renombrar al bicho
 char nameBuf[12] = "";
 uint8_t nameLen = 0;
 uint8_t kbTarget = 0;  // 0 = imie stworka, 1 = nick trenera (PvP)
-#define CARD_COUNT 10
-uint8_t cardPage = 0;         // 0 perfil ... 7 expedicion, 8 pasos/trail, 9 walka PvP
+#define CARD_COUNT 11
+uint8_t cardPage = 0;         // 0 perfil ... 7 expedicion, 8 pasos/trail, 9 walka PvP, 10 druzyna
 uint8_t boxPage = 0;
 uint8_t boxSort = 0;          // 0 dex, 1 tipo, 2 criados primero
 bool expeditionTrainChoiceOpen = false;
@@ -183,6 +187,9 @@ bool battleCatchOffered = false;
 bool battleCatchTried = false;
 bool battleCatchDone = false;
 bool battleCatchSuccess = false;
+bool battleKeepPending = false;  // zlapany: czekamy na "Zatrzymac? TAK/NIE"
+bool battleKept = false;         // trafil do druzyny
+bool battleTeamFull = false;     // zlapany, ale druzyna pelna: tylko dex
 bool battleRespectCatch = false;
 uint8_t battleCatchChance = 0;
 bool battleLowHpWarned = false;
@@ -414,6 +421,7 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(TP_INT), touchIsr, FALLING);
 
   pet.begin();
+  petTeam.begin();  // zaraz po pet.begin(): konczy ewentualnie przerwana wymiane druzyny
   Serial.printf("SAVE %s spec=%d lv=%u wins=%u losses=%u streak=%u\n",
                 pet.saveLoadedFromNvs ? "loaded" : "created",
                 pet.speciesId, pet.level(), pet.battleWins, pet.battleLosses, pet.battleStreak);
@@ -1095,6 +1103,8 @@ uint8_t boxPageCount();
 int sceneHour();
 uint8_t currentDayPhase();
 StrId dayPhaseTextId(uint8_t phase);
+bool teamCardTap(int16_t x, int16_t y);
+void teamCardReset();
 bool mainScreenReadyForShake();
 void maybeOfferMorning(uint32_t now);
 uint32_t pmdActTotalMs(const PmdAct &a);
@@ -1128,7 +1138,7 @@ void onSwipeV(int dir) {
   }
   if (dir > 0) {                    // deslizar abajo: ajustar hora
     if (!confirmUntil && !feedMenuUntil) openClock();
-  } else if (!pet.isEgg() && !confirmUntil && !feedMenuUntil) {
+  } else if (!pet.isEgg() && !confirmUntil && !feedMenuUntil && !choiceKind) {
     cardOpen = true;                // deslizar arriba: ficha
     cardPage = 0;
     cardDirty = true;
@@ -1155,7 +1165,7 @@ void onSwipe(int dir) {
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
     uint8_t old = cardPage;
     cardPage = (uint8_t)((p + CARD_COUNT) % CARD_COUNT);  // wraps in both directions
-    if (cardPage != old) { pvpCardResetSub(); expeditionTrainChoiceOpen = false; cardDirty = true; sfxPlay(SFX_MENU); }
+    if (cardPage != old) { pvpCardResetSub(); teamCardReset(); expeditionTrainChoiceOpen = false; cardDirty = true; sfxPlay(SFX_MENU); }
     return;
   }
   if (!galleryOpen) {
@@ -1336,6 +1346,8 @@ void onTap(int16_t x, int16_t y) {
       expeditionCardTap(x, y);
     } else if (cardPage == 9 && pvpCardTap(x, y)) {
       // handled by the PvP card page
+    } else if (cardPage == 10 && teamCardTap(x, y)) {
+      // handled by the team card page
     } else if (y >= 400) {
       cardOpen = false;
       markUiDirty();
@@ -1378,11 +1390,11 @@ void onTap(int16_t x, int16_t y) {
     }
     return;
   }
-  if (inExpeditionHudHit(x, y)) {
+  if (!choiceKind && !confirmUntil && inExpeditionHudHit(x, y)) {
     openExpeditionCard();
     return;
   }
-  if (inStepsHudHit(x, y)) {
+  if (!choiceKind && !confirmUntil && inStepsHudHit(x, y)) {
     openStepsCard();
     return;
   }
@@ -3067,6 +3079,9 @@ void closeBattle() {
   battleCatchTried = false;
   battleCatchDone = false;
   battleCatchSuccess = false;
+  battleKeepPending = false;
+  battleKept = false;
+  battleTeamFull = false;
   battleRespectCatch = false;
   battleCatchChance = 0;
   wildPmd.unload();
@@ -3102,6 +3117,9 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
   battleCatchTried = false;
   battleCatchDone = false;
   battleCatchSuccess = false;
+  battleKeepPending = false;
+  battleKept = false;
+  battleTeamFull = false;
   battleRespectCatch = false;
   battleCatchChance = 0;
   battleResolved = false;
@@ -3184,6 +3202,23 @@ void performBattleAction(BattleAction action) {
 
 void battleTap(int16_t x, int16_t y) {
   if (battleResolved) {
+    if (battleKeepPending) {
+      if (x >= 76 && x <= 224 && y >= 392 && y <= 448) {
+        int8_t slot = petTeam.firstFree();
+        PetSlot fresh = makeFreshSlot(battleDex, battleShiny, true, Pet::makeUid(),
+                                      (uint8_t)random(21), (uint8_t)random(21), (uint8_t)random(21));
+        battleKept = slot >= 0 && petTeam.put((uint8_t)slot, fresh);
+        battleTeamFull = !battleKept;  // zapis sie nie udal: gracz widzi komunikat, stworek zostaje w dexie
+        battleKeepPending = false;
+        battleDirty = true;
+        sfxPlay(battleKept ? SFX_ITEM_USE : SFX_DENY);
+      } else if (x >= 242 && x <= 390 && y >= 392 && y <= 448) {
+        battleKeepPending = false;
+        battleDirty = true;
+        sfxPlay(SFX_TAP);
+      }
+      return;
+    }
     if (battleCatchOffered && !battleCatchDone) {
       if (x >= 76 && x <= 224 && y >= 392 && y <= 448) {
         bool closeWin = battleRun.playerHp <= battleRun.playerMaxHp / 3;
@@ -3199,6 +3234,10 @@ void battleTap(int16_t x, int16_t y) {
           battleCatchChance = pet.catchChanceForWild(battleDex, battleLevel, battlePlayer.level, closeWin);
         }
         sfxPlay(battleCatchSuccess ? SFX_CATCH_OK : SFX_CATCH_FAIL);
+        if (battleCatchSuccess) {
+          battleKeepPending = petTeam.firstFree() >= 0 && !petTeam.journalPending();  // wolny slot: pytamy; inaczej tylko dex
+          battleTeamFull = !battleKeepPending;
+        }
         galleryDirty = true;
         battleDirty = true;
         return;
@@ -3216,13 +3255,13 @@ void battleTap(int16_t x, int16_t y) {
     return;
   }
   if (battleAttackMenuUntil) {
-    if (x >= 66 && x <= 232 && y >= 292 && y <= 352) {
-      performBattleAction(BATTLE_ATTACK_QUICK);
-      return;
-    }
-    if (x >= 234 && x <= 400 && y >= 292 && y <= 352) {
-      performBattleAction(BATTLE_ATTACK_HEAVY);
-      return;
+    BattleAltButton alt[BATTLE_ALT_MAX];
+    uint8_t altCount = battleAltLayout(battleRun.player, alt);
+    for (uint8_t i = 0; i < altCount; i++) {
+      if (x >= alt[i].x - 4 && x <= alt[i].x + alt[i].w + 4 && y >= 292 && y <= 352) {
+        performBattleAction(alt[i].action);
+        return;
+      }
     }
     battleAttackMenuUntil = 0;
     battleDirty = true;
@@ -3365,6 +3404,33 @@ int drawTypeChips(int x, int y, const DexEntry &d, bool alignRight) {
   return sx;
 }
 
+// Weaknesses ("x2", red) or resistances ("/2", green) of a species as chips on one row;
+// stops when the row is full.
+void drawMatchupRow(int y, const DexEntry &d, bool weak) {
+  uint8_t list[BATTLE_MATCHUP_MAX];
+  uint8_t count = battleMatchups(d.type1, d.type2, weak, list);
+  const int mark = 22;  // width of the "x2" / "/2" marker
+  int total = mark;
+  uint8_t shown = 0;
+  while (shown < count && total + 4 + typeChipWidth(list[shown]) <= 316) {
+    total += 4 + typeChipWidth(list[shown]);
+    shown++;
+  }
+  if (shown == 0) return;
+  int x = CX - total / 2;
+  gfx->setTextSize(1);
+  gfx->setTextColor(weak ? UI_BAR_BAD : UI_BAR_OK);
+  gfx->setCursor(x, y + 5);
+  gfx->print(weak ? "x2" : "/2");
+  x += mark;
+  for (uint8_t i = 0; i < shown; i++) {
+    x += 4;
+    drawTypeChip(x, y, list[i]);
+    x += typeChipWidth(list[i]);
+  }
+  gfx->setTextSize(2);
+}
+
 void drawWildPrompt() {
   gfx->fillRoundRect(82, 156, 302, 178, 18, UI_WHITE);
   gfx->drawRoundRect(82, 156, 302, 178, 18, UI_INK);
@@ -3494,9 +3560,12 @@ void renderBattle() {
     gfx->setTextSize(2);
     gfx->setCursor(CX - strlen(rounds) * 6, 334);
     gfx->print(rounds);
-    gfx->setCursor(CX - strlen(damage) * 6, 356);
-    gfx->print(damage);
-    if (battleTurn.playerWon) {
+    bool keepLineShown = battleCatchDone && battleCatchSuccess && (battleKeepPending || battleKept || battleTeamFull);
+    if (!keepLineShown) {  // y=356 zajmuje wtedy komunikat o druzynie
+      gfx->setCursor(CX - strlen(damage) * 6, 356);
+      gfx->print(damage);
+    }
+    if (battleTurn.playerWon && !(battleCatchDone && battleCatchTried)) {
       char reward[20];
       battleRewardText(reward, sizeof(reward));
       if (reward[0]) {
@@ -3523,12 +3592,27 @@ void renderBattle() {
         gfx->setTextSize(2);
         gfx->setCursor(CX - strlen(catchMsg) * 6, 378);
         gfx->print(catchMsg);
+        const char *keepMsg = battleKeepPending ? T(S_KEEP_Q) : battleKept ? T(S_KEPT)
+                              : (battleCatchSuccess && battleTeamFull) ? T(S_TEAM_FULL) : nullptr;
+        if (keepMsg) {
+          gfx->setTextColor(battleKeepPending ? UI_INK : UI_BAR_WARN);
+          gfx->setCursor(CX - strlen(keepMsg) * 6, 356);
+          gfx->print(keepMsg);
+        }
       }
-      gfx->fillRoundRect(118, 396, 230, 52, 14, UI_BAR_OK);
-      gfx->setTextColor(UI_BG_DAY);
-      gfx->setTextSize(3);
-      gfx->setCursor(CX - strlen(T(S_OK)) * 9, 413);
-      gfx->print(T(S_OK));
+      if (battleKeepPending) {
+        gfx->fillRoundRect(76, 396, 148, 52, 14, UI_BAR_OK);
+        gfx->fillRoundRect(242, 396, 148, 52, 14, UI_TRACK);
+        gfx->setTextColor(UI_BG_DAY);
+        drawBattleButtonLabel(76, 414, 148, T(S_YES));
+        drawBattleButtonLabel(242, 414, 148, T(S_NO));
+      } else {
+        gfx->fillRoundRect(118, 396, 230, 52, 14, UI_BAR_OK);
+        gfx->setTextColor(UI_BG_DAY);
+        gfx->setTextSize(3);
+        gfx->setCursor(CX - strlen(T(S_OK)) * 9, 413);
+        gfx->print(T(S_OK));
+      }
     }
   } else {
     char roundBuf[14];
@@ -3550,11 +3634,27 @@ void renderBattle() {
     }
 
     if (battleAttackMenuUntil) {
-      gfx->fillRoundRect(74, 298, 150, 46, 12, UI_BAR_BAD);
-      gfx->fillRoundRect(242, 298, 150, 46, 12, UI_BAR_WARN);
-      gfx->setTextColor(UI_BG_DAY);
-      drawBattleButtonLabel(74, 312, 150, T(S_QUICK_ATTACK));
-      drawBattleButtonLabel(242, 312, 150, T(S_HEAVY_ATTACK));
+      BattleAltButton alt[BATTLE_ALT_MAX];
+      uint8_t altCount = battleAltLayout(battleRun.player, alt);
+      for (uint8_t i = 0; i < altCount; i++) {
+        const BattleAltButton &b = alt[i];
+        const char *label;
+        uint16_t color;
+        if (b.action == BATTLE_ATTACK_QUICK) {
+          color = UI_BAR_BAD;
+          label = T(S_QUICK_ATTACK);
+        } else if (b.action == BATTLE_ATTACK_HEAVY) {
+          color = UI_BAR_WARN;
+          label = T(S_HEAVY_ATTACK);
+        } else {
+          uint8_t moveType = battleMoveType(battleRun.player, b.action);
+          color = battleTypeColor(moveType);
+          label = battleTypeName(moveType);
+        }
+        gfx->fillRoundRect(b.x, 298, b.w, 46, 12, color);
+        gfx->setTextColor(UI_BG_DAY);
+        drawBattleButtonLabel(b.x, 312, b.w, label);
+      }
     }
 
     gfx->fillRoundRect(58, 358, 108, 58, 13, UI_BAR_BAD);
@@ -5052,6 +5152,152 @@ void expeditionCardTap(int16_t x, int16_t y) {
   }
 }
 
+// ---------- pagina 10: druzyna (aktywny + 5 pokeboli) ----------
+
+static const int TEAM_ROW_Y = 92;
+static const int TEAM_ROW_STEP = 38;
+static const uint8_t TEAM_NO_SEL = 0xFF;
+uint8_t teamSel = TEAM_NO_SEL;        // zaznaczony slot druzyny (0..TEAM_SIZE-1)
+bool teamConfirmRelease = false;
+StrId teamMsg = STR_COUNT;            // STR_COUNT = brak komunikatu
+
+void teamCardReset() {
+  teamSel = TEAM_NO_SEL;
+  teamConfirmRelease = false;
+  teamMsg = STR_COUNT;
+}
+
+static void petSlotLabel(const PetSlot &s, char *out, size_t len) {
+  char lvl[12];
+  snprintf(lvl, sizeof(lvl), T(S_LEVEL_SHORT_FMT), (unsigned)levelForAgeMinutes(s.ageMinutes));
+  snprintf(out, len, "%s %s", s.nick[0] ? s.nick : dexName(s.speciesId), lvl);
+}
+
+void renderCardTeam() {
+  gfx->setTextColor(UI_INK);
+  gfx->setTextSize(3);
+  gfx->setCursor(CX - strlen(T(S_TEAM)) * 9, 42);
+  gfx->print(T(S_TEAM));
+
+  for (uint8_t r = 0; r <= TEAM_SIZE; r++) {
+    int y = TEAM_ROW_Y + r * TEAM_ROW_STEP;
+    bool active = r == 0;
+    PetSlot s = active ? pet.snapshot() : petTeam.slot(r - 1);
+    bool filled = !petSlotEmpty(s);
+    bool sel = !active && teamSel == r - 1;
+    uint16_t border = active ? UI_BAR_OK : sel ? UI_INK : filled ? DEX_TBL[s.speciesId].accent : UI_TRACK;
+    gfx->fillRoundRect(58, y, 350, 34, 9, UI_WHITE);
+    gfx->drawRoundRect(58, y, 350, 34, 9, border);
+    if (active || sel) gfx->drawRoundRect(59, y + 1, 348, 32, 8, border);
+    gfx->setTextSize(2);
+    if (filled) {
+      char label[32];
+      petSlotLabel(s, label, sizeof(label));
+      gfx->setTextColor(UI_INK);
+      gfx->setCursor(72, y + 9);
+      gfx->print(label);
+      if (s.flags & SLOT_FLAG_SHINY) {
+        gfx->setTextColor(UI_BAR_WARN);
+        gfx->setCursor(380, y + 9);
+        gfx->print("*");
+      }
+    } else if (active && pet.isEgg()) {
+      gfx->setTextColor(UI_INK);
+      gfx->setCursor(72, y + 9);
+      gfx->print(T(S_EGG_HDR));
+    } else {
+      gfx->setTextColor(UI_TRACK);
+      gfx->setCursor(CX - strlen(T(S_SLOT_EMPTY)) * 6, y + 9);
+      gfx->print(T(S_SLOT_EMPTY));
+    }
+  }
+
+  bool haveSel = teamSel < TEAM_SIZE && petTeam.occupied(teamSel);
+  gfx->setTextSize(2);
+  if (haveSel && teamConfirmRelease) {
+    char q[40];
+    const PetSlot &rs = petTeam.slot(teamSel);
+    snprintf(q, sizeof(q), T(S_RELEASE_FMT), rs.nick[0] ? rs.nick : dexName(rs.speciesId));
+    gfx->setTextColor(UI_BAR_BAD);
+    gfx->setCursor(CX - strlen(q) * 6, 326);
+    gfx->print(q);
+  } else if (teamMsg != STR_COUNT) {
+    gfx->setTextColor(UI_BAR_WARN);
+    gfx->setCursor(CX - strlen(T(teamMsg)) * 6, 326);
+    gfx->print(T(teamMsg));
+  }
+  if (haveSel) {
+    gfx->fillRoundRect(76, 350, 148, 40, 12, teamConfirmRelease ? UI_BAR_BAD : UI_BAR_OK);
+    gfx->fillRoundRect(242, 350, 148, 40, 12, UI_TRACK);
+    gfx->setTextColor(UI_BG_DAY);
+    drawBattleButtonLabel(76, 362, 148, teamConfirmRelease ? T(S_YES) : T(S_SWAP));
+    drawBattleButtonLabel(242, 362, 148, teamConfirmRelease ? T(S_NO) : T(S_RELEASE_BTN));
+  }
+}
+
+static StrId swapBlockText(SwapBlock b) {
+  switch (b) {
+    case SWAP_EGG: return S_SWAP_EGG;
+    case SWAP_EXPEDITION: return S_SWAP_EXPEDITION;
+    case SWAP_SLEEPING: return S_SWAP_SLEEPING;
+    default: return S_SWAP_NO;
+  }
+}
+
+bool teamCardTap(int16_t x, int16_t y) {
+  if (y >= 400) return false;  // dolny pasek: wyjscie z karty (obsluguje wywolujacy)
+  int bottom = TEAM_ROW_Y + (TEAM_SIZE + 1) * TEAM_ROW_STEP;
+  if (y >= TEAM_ROW_Y && y < bottom && x >= 58 && x <= 408) {
+    int r = (y - TEAM_ROW_Y) / TEAM_ROW_STEP;
+    teamSel = (r >= 1 && petTeam.occupied((uint8_t)(r - 1))) ? (uint8_t)(r - 1) : TEAM_NO_SEL;
+    teamConfirmRelease = false;
+    teamMsg = STR_COUNT;
+    cardDirty = true;
+    sfxPlay(SFX_TAP);
+    return true;
+  }
+  if (teamSel < TEAM_SIZE && y >= 350 && y <= 390) {
+    bool left = x >= 76 && x <= 224;
+    bool right = x >= 242 && x <= 390;
+    if (teamConfirmRelease) {
+      if (left) {
+        if (petTeam.release(teamSel)) {
+          teamSel = TEAM_NO_SEL;
+          sfxPlay(SFX_BYE);
+        } else {
+          teamMsg = S_SWAP_NO;
+          sfxPlay(SFX_DENY);
+        }
+        teamConfirmRelease = false;
+      } else if (right) {
+        teamConfirmRelease = false;
+        sfxPlay(SFX_TAP);
+      }
+    } else if (left) {
+      bool busy = pvpAppActive() || pvpAppRadioOn() || choiceKind || confirmUntil || feedMenuUntil ||
+                  kbOpen || battleOpen || wildPromptUntil;
+      SwapBlock b = petTeam.swapBlock(teamSel, busy);
+      if (b == SWAP_OK && petTeam.swapWith(teamSel, busy)) {
+        // dialogi i menu otwarte dla poprzedniego stworka nie moga zadzialac na nowym
+        choiceKind = 0; confirmUntil = 0; feedMenuUntil = 0; petEventUntil = 0; wildPromptUntil = 0;
+        beh.mode = 0;
+        teamMsg = S_SWAPPED;
+        teamSel = TEAM_NO_SEL;
+        sfxPlay(SFX_MENU);
+      } else {
+        teamMsg = swapBlockText(b == SWAP_OK ? SWAP_JOURNAL : b);
+        sfxPlay(SFX_DENY);
+      }
+    } else if (right) {
+      teamConfirmRelease = true;
+      sfxPlay(SFX_TAP);
+    }
+    cardDirty = true;
+    return true;
+  }
+  return true;  // reszta obszaru karty nic nie robi
+}
+
 void renderCard() {
   if (pvpAppActive()) { renderPvpApp(); return; }
   cardDirty = false;
@@ -5065,7 +5311,8 @@ void renderCard() {
   else if (cardPage == 6) renderCardProgress();
   else if (cardPage == 7) renderCardExpedition();
   else if (cardPage == 8) renderCardSteps();
-  else renderCardPvp();
+  else if (cardPage == 9) renderCardPvp();
+  else renderCardTeam();
 
   // indicador de paginas + ayuda
   int dotsX = CX - ((CARD_COUNT - 1) * 24) / 2;
@@ -5257,6 +5504,10 @@ void renderGallery() {
     } else {
       const uint8_t *t = thumbs.get(galleryDetail);
       if (t) drawThumb(t, CX - GAL_CELL, 135, 4, !known);
+    }
+    if (known) {
+      drawMatchupRow(310, d, true);
+      drawMatchupRow(330, d, false);
     }
     if (reg) {
       const char *mark = T(S_RAISED_MARK);

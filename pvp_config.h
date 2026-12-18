@@ -6,7 +6,7 @@
 
 // --- Wire format ---
 constexpr uint16_t PVP_MAGIC = 0x5450;
-constexpr uint8_t PVP_PROTO_VERSION = 4;  // 4: dex limit 395 (Gen 6 Kalos starters); 3: dex limit 389; 2: CHALLENGE/ACCEPT carry nick+level, HELLO has no busy flag
+constexpr uint8_t PVP_PROTO_VERSION = 4;  // 4: dex limit 395 (Gen 6 Kalos starters); 3: type attacks (actions 5, 6); 2: CHALLENGE/ACCEPT carry nick+level
 constexpr uint8_t PVP_HEADER_SIZE = 13;     // magic2 proto1 type1 session4 seq2 len1 crc2
 constexpr uint8_t PVP_ESPNOW_MAX = 250;     // ESP-NOW payload limit
 constexpr uint8_t PVP_MAX_PACKET = 48;      // our largest packet (header + payload) fits here
@@ -38,7 +38,7 @@ constexpr uint16_t PVP_STAT_MAX = 999;      // atk/def/spe; game maximum is abou
 // accepts 0..999, so the wire limit matches it.
 constexpr uint16_t PVP_HP_MAX = 999;
 constexpr uint8_t PVP_TYPE_MAX = 18;        // TYPE_FAIRY in dex.h (0 = none)
-constexpr uint8_t PVP_ACTION_COUNT = 5;     // BattleAction 0..4
+constexpr uint8_t PVP_ACTION_COUNT = 7;     // BattleAction 0..6
 constexpr uint8_t PVP_DEFAULT_ACTION = 0;   // BATTLE_ATTACK
 
 // --- Timing ---

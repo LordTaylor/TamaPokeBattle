@@ -4,7 +4,7 @@
 
 #include "pvp_time.h"
 
-static_assert(PVP_ACTION_COUNT == BATTLE_REST + 1, "PvP actions must match BattleAction");
+static_assert(PVP_ACTION_COUNT == BATTLE_ATTACK_TYPE_B + 1, "PvP actions must match BattleAction");
 
 namespace {
 

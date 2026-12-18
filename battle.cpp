@@ -1,5 +1,6 @@
 #include "battle.h"
 #include "battle_core.h"
+#include "battle_moves.h"
 #include "dex.h"
 
 namespace {
@@ -111,23 +112,26 @@ int8_t typeRelation(uint8_t attackType, uint8_t defendType) {
 uint8_t effectPctFor(uint8_t attackType, uint8_t defendType1, uint8_t defendType2) {
   uint32_t pct = 100;
   const uint8_t defendTypes[2] = { defendType1, defendType2 };
+  bool anySuper = false;
+  bool anyResisted = false;
   for (uint8_t i = 0; i < 2; i++) {
     int8_t relation = typeRelation(attackType, defendTypes[i]);
-    if (relation > 0) pct = pct * 120 / 100;
-    else if (relation == -1) pct = pct * 85 / 100;
-    else if (relation == -2) pct = pct * 70 / 100;
+    if (relation > 0) { pct = pct * 120 / 100; anySuper = true; }
+    else if (relation == -1) { pct = pct * 85 / 100; anyResisted = true; }
+    else if (relation == -2) { pct = pct * 70 / 100; anyResisted = true; }
   }
+  if (anySuper && anyResisted) pct = 100;  // one weakness cancels one resistance, like 2 x 0.5 in the games
   if (pct < 1) pct = 1;
   return pct > 255 ? 255 : (uint8_t)pct;
 }
 
-uint16_t applyTypeMultiplier(uint16_t damage, const BattleStats &attacker, const BattleStats &defender) {
-  uint32_t scaled = (uint32_t)damage * effectPctFor(attacker.type1, defender.type1, defender.type2) / 100;
+uint16_t applyTypeMultiplier(uint16_t damage, uint8_t moveType, const BattleStats &defender) {
+  uint32_t scaled = (uint32_t)damage * effectPctFor(moveType, defender.type1, defender.type2) / 100;
   if (scaled < 1) scaled = 1;
   return scaled > 65535 ? 65535 : (uint16_t)scaled;
 }
 
-uint16_t damageFor(const BattleStats &attacker, const BattleStats &defender, uint8_t luck) {
+uint16_t damageFor(const BattleStats &attacker, const BattleStats &defender, uint8_t luck, uint8_t moveType) {
   uint16_t level = attacker.level > 0 ? attacker.level : 1;
   uint32_t pressure = (uint32_t)attacker.atk * (10 + level / 4);
   uint32_t guard = (uint32_t)defender.def + 35;
@@ -136,7 +140,7 @@ uint16_t damageFor(const BattleStats &attacker, const BattleStats &defender, uin
   uint32_t damage = base * variation / 100;
   if (damage == 0) damage = 1;
   if (damage > 65535) damage = 65535;
-  return applyTypeMultiplier((uint16_t)damage, attacker, defender);
+  return applyTypeMultiplier((uint16_t)damage, moveType, defender);
 }
 
 void applyHit(uint16_t &hpLeft, uint16_t damage, uint16_t &damageTotal) {
@@ -158,8 +162,9 @@ uint16_t cappedTurnDamage(const BattleStats &attacker,
                           uint16_t defenderMaxHp,
                           uint8_t luck,
                           bool counter,
-                          uint8_t powerPct) {
-  uint32_t damage = (uint32_t)damageFor(attacker, defender, luck) * powerPct / 100;
+                          uint8_t powerPct,
+                          uint8_t moveType) {
+  uint32_t damage = (uint32_t)damageFor(attacker, defender, luck, moveType) * powerPct / 100;
   if (damage == 0) damage = 1;
   if (counter) damage = damage * battle_core::COUNTER_PCT / 100;
   uint32_t cap = (uint32_t)defenderMaxHp * battle_core::TURN_CAP_PCT / 100;
@@ -179,19 +184,43 @@ bool winner(const BattleRuntime &battle) {
 }
 
 bool isAttackAction(BattleAction action) {
-  return action == BATTLE_ATTACK || action == BATTLE_ATTACK_QUICK || action == BATTLE_ATTACK_HEAVY;
+  return action == BATTLE_ATTACK || action == BATTLE_ATTACK_QUICK || action == BATTLE_ATTACK_HEAVY ||
+         battleIsTypeAttack(action);
 }
 
 uint8_t attackPowerPct(BattleAction action) {
   if (action == BATTLE_ATTACK_QUICK) return battle_core::POWER_QUICK_PCT;
   if (action == BATTLE_ATTACK_HEAVY) return battle_core::POWER_HEAVY_PCT;
+  if (battleIsTypeAttack(action)) return battle_core::POWER_TYPE_PCT;
   return 100;
+}
+
+int8_t attackDodgeDelta(BattleAction action) {
+  if (action == BATTLE_ATTACK_QUICK) return battle_core::DODGE_QUICK_DELTA;
+  if (action == BATTLE_ATTACK_HEAVY) return battle_core::DODGE_HEAVY_DELTA;
+  if (battleIsTypeAttack(action)) return battle_core::DODGE_TYPE_DELTA;
+  return 0;
+}
+
+// Wild Pokemon pick their most effective attack: plain Normal unless a type attack hits harder.
+uint8_t enemyMoveType(const BattleStats &enemy, const BattleStats &player) {
+  uint8_t best = TYPE_NORMAL;
+  uint8_t bestPct = effectPctFor(TYPE_NORMAL, player.type1, player.type2);
+  for (uint8_t slot = 0; slot < BATTLE_TYPE_SLOTS; slot++) {
+    uint8_t type = battleTypeMove(enemy, slot);
+    if (type == TYPE_NONE) continue;
+    uint8_t pct = effectPctFor(type, player.type1, player.type2);
+    if (pct > bestPct) {
+      best = type;
+      bestPct = pct;
+    }
+  }
+  return best;
 }
 
 uint8_t enemyDodgeChance(const BattleRuntime &battle, BattleAction action) {
   int chance = battle.enemy.spe > battle.player.spe ? battle_core::DODGE_FAST_TARGET_PCT : battle_core::DODGE_BASE_PCT;
-  if (action == BATTLE_ATTACK_QUICK) chance += battle_core::DODGE_QUICK_DELTA;
-  else if (action == BATTLE_ATTACK_HEAVY) chance += battle_core::DODGE_HEAVY_DELTA;
+  chance += attackDodgeDelta(action);
   if (chance < 0) chance = 0;
   if (chance > battle_core::DODGE_MAX_PCT) chance = battle_core::DODGE_MAX_PCT;
   return (uint8_t)chance;
@@ -302,8 +331,14 @@ BattleTurnResult stepBattle(BattleRuntime &battle, BattleAction action, uint8_t 
   }
 
   uint8_t luck = clampedLuck(luckRoll);
-  turn.playerTypePct = battleTypeEffectPct(battle.player.type1, battle.enemy.type1, battle.enemy.type2);
-  turn.enemyTypePct = battleTypeEffectPct(battle.enemy.type1, battle.player.type1, battle.player.type2);
+  action = battleUsableAction(battle.player, action);
+  const uint8_t playerMove = battleMoveType(battle.player, action);
+  const uint8_t enemyMove = enemyMoveType(battle.enemy, battle.player);
+  turn.playerMoveType = playerMove;
+  turn.enemyMoveType = enemyMove;
+  turn.playerTypePct = playerMove == TYPE_NONE ? 100
+      : battleTypeEffectPct(playerMove, battle.enemy.type1, battle.enemy.type2);
+  turn.enemyTypePct = battleTypeEffectPct(enemyMove, battle.player.type1, battle.player.type2);
   if (action == BATTLE_REST && battle.restUsesLeft == 0) {
     turn.playerRested = true;
     turn.restFailed = true;
@@ -326,7 +361,7 @@ BattleTurnResult stepBattle(BattleRuntime &battle, BattleAction action, uint8_t 
     if (!turn.enemyDodged) {
       turn.counterUsed = battle.counterReady;
       turn.playerDamage = cappedTurnDamage(battle.player, battle.enemy, battle.enemyMaxHp,
-                                           luck, battle.counterReady, attackPowerPct(action));
+                                           luck, battle.counterReady, attackPowerPct(action), playerMove);
       battle.counterReady = false;
       applyHit(battle.enemyHp, turn.playerDamage, battle.playerDamageTotal);
     }
@@ -334,7 +369,7 @@ BattleTurnResult stepBattle(BattleRuntime &battle, BattleAction action, uint8_t 
 
   bool enemyActs = battle.enemyHp > 0 && (!turn.enemyDodged || action == BATTLE_ATTACK_HEAVY);
   if (enemyActs) {
-    uint16_t enemyHit = cappedTurnDamage(battle.enemy, battle.player, battle.playerMaxHp, 99 - luck, false, 100);
+    uint16_t enemyHit = cappedTurnDamage(battle.enemy, battle.player, battle.playerMaxHp, 99 - luck, false, 100, enemyMove);
     if (action == BATTLE_DODGE) {
       if (luck < battle_core::DODGE_LUCK_LIMIT) {
         turn.playerDodged = true;
@@ -377,8 +412,8 @@ BattleResult resolveBattle(const BattleStats &player,
 
   const uint8_t luck = clampedLuck(options.luckRoll);
   const bool playerFirst = player.spe == enemy.spe ? luck >= 50 : player.spe > enemy.spe;
-  const uint16_t playerHit = damageFor(player, enemy, luck);
-  const uint16_t enemyHit = damageFor(enemy, player, 99 - luck);
+  const uint16_t playerHit = damageFor(player, enemy, luck, player.type1);
+  const uint16_t enemyHit = damageFor(enemy, player, 99 - luck, enemy.type1);
 
   for (uint8_t round = 0; round < MAX_BATTLE_ROUNDS; round++) {
     result.rounds = round + 1;
@@ -414,7 +449,9 @@ bool isAttackAction(BattleAction action) { return ::isAttackAction(action); }
 uint8_t attackPowerPct(BattleAction action) { return ::attackPowerPct(action); }
 uint16_t turnMaxHp(const BattleStats &stats) { return turnHpFor(stats); }
 uint16_t turnDamage(const BattleStats &attacker, const BattleStats &defender,
-                    uint16_t defenderMaxHp, uint8_t luck, bool counter, uint8_t powerPct) {
-  return cappedTurnDamage(attacker, defender, defenderMaxHp, luck, counter, powerPct);
+                    uint16_t defenderMaxHp, uint8_t luck, bool counter, uint8_t powerPct,
+                    uint8_t moveType) {
+  return cappedTurnDamage(attacker, defender, defenderMaxHp, luck, counter, powerPct, moveType);
 }
+int8_t attackDodgeDelta(BattleAction action) { return ::attackDodgeDelta(action); }
 }  // namespace battle_core
