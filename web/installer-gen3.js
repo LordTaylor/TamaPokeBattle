@@ -245,7 +245,7 @@ async function getBackup() {
   await writeSerial(encoder.encode('SAVEGET\n'));
   const header = await readLine(); const match = /^SAVE (\d+)$/.exec(header);
   if (!match) throw new Error('Board rejected backup request'); const size = Number(match[1]);
-  if (size < 16 || size > 512) throw new Error('Invalid backup size');
+  if (size < 16 || size > 576) throw new Error('Invalid backup size');
   const encoded = await readLine(10000); const hex = encoded.startsWith('SAVEHEX ') ? encoded.slice(8) : '';
   if (hex.length !== size * 2 || !/^[0-9A-F]+$/.test(hex)) throw new Error('Backup data is invalid');
   const data = new Uint8Array(size); for (let i=0; i<size; i++) data[i] = Number.parseInt(hex.slice(i*2, i*2+2), 16);
@@ -262,7 +262,7 @@ document.getElementById('restore').onclick = () => document.getElementById('back
 document.getElementById('backup-file').onchange = async (event) => {
   const file = event.target.files[0]; event.target.value=''; if (!file || serialBusy) return;
   const data = new Uint8Array(await file.arrayBuffer());
-  if (data.length < 16 || data.length > 512) { log('Restore rejected: invalid backup file.'); return; }
+  if (data.length < 16 || data.length > 576) { log('Restore rejected: invalid backup file.'); return; }
   serialBusy=true; setConnectedUi(true);
   try {
     await runBackup('-before-restore'); log('Safety backup downloaded.');

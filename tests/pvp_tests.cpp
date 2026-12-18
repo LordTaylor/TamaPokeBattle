@@ -162,7 +162,7 @@ static void testValueRanges() {
   r = ok; r.level = 101;                      EXPECT_TRUE(!pvpValidReady(r));
   r = ok; r.dex = 0;                          EXPECT_TRUE(!pvpValidReady(r));
   r = ok; r.dex = 395;                        EXPECT_TRUE(pvpValidReady(r));   // Delphox, last Kalos slot
-  r = ok; r.dex = 396;                        EXPECT_TRUE(!pvpValidReady(r));
+  r = ok; r.dex = PVP_DEX_MAX + 1;                        EXPECT_TRUE(!pvpValidReady(r));
   r = ok; r.hp = 0;                           EXPECT_TRUE(pvpValidReady(r));  // 0 = receiver derives HP
   r = ok; r.hp = 983;                         EXPECT_TRUE(pvpValidReady(r));  // game maximum
   r = ok; r.hp = 999;                         EXPECT_TRUE(pvpValidReady(r));

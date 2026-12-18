@@ -41,7 +41,7 @@ build/audio_stub.o: audio_stub.cpp ../audio.h | build
 build/battle_tests: $(BATTLE_TEST_OBJS)
 	$(CXX) $(CXXFLAGS) $(BATTLE_TEST_OBJS) -o $@
 
-build/battle_tests.o: battle_tests.cpp ../battle.h | build
+build/battle_tests.o: battle_tests.cpp ../battle.h ../regions.h ../dex.h | build
 	$(CXX) $(CXXFLAGS) -c battle_tests.cpp -o $@
 
 build/battle.o: ../battle.cpp ../battle.h ../battle_moves.h | build

@@ -55,11 +55,17 @@ BATTLE_TYPE_IDS = {
 
 
 def main():
+    from regions import extend, NATIONAL
+    extend(DEX, BASE_STATS, BATTLE_TYPES, LOCALIZED_NAMES, RARE, LEGENDARY, EVOLUTION_EXTRA, TYPE_ACCENTS)
     out = []
     out.append("#pragma once\n#include <stdint.h>\n\n")
     out.append("// GENERADO por tools/gen_dex.py desde tools/dex_data.py - no editar\n\n")
     out.append(f"#define DEX_COUNT {len(DEX)}\n")
     out.append("#define DEX_BITMAP_BYTES ((DEX_COUNT + 7) / 8)\n")
+    out.append("static const uint16_t NATIONAL_ID[] = {\n")
+    for start in range(0, len(NATIONAL), 16):
+        out.append("  " + ", ".join(map(str, NATIONAL[start:start+16])) + ",\n")
+    out.append("};\n")
     out.append("#define DEX_EEVEE 133  // rama: 134/135/136/196/197\n\n")
     out.append("#define DEX_LANG_COUNT 6\n\n")
     out.append(

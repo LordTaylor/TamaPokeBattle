@@ -18,6 +18,7 @@
 #include "pin_config.h"
 #include "species.h"
 #include "dex.h"
+#include "regions.h"
 #include "pet.h"
 #include "accessory.h"
 #include "pet_team.h"
@@ -53,7 +54,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.36.2-touch"
+#define FW_VERSION "1.37.0-world"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -99,8 +100,8 @@ bool galleryDirty = false;
 int galleryPage = 0;        // 10 paginas de 16
 int16_t galleryDetail = 0;  // dex en vista detalle, 0 = rejilla
 uint8_t galleryFilter = 0;  // 0 todos, 1 criados, 2 capturados
-uint8_t galleryRegion = 0;  // 0 all, 1 Kanto, 2 Johto, 3 Hoenn, 4 Kalos (#387+)
-#define GALLERY_REGION_COUNT 5
+uint8_t galleryRegion = 0;  // 0 = all, otherwise one-based region
+constexpr int GALLERY_REGION_COUNT=REGION_COUNT+1;
 
 bool screenOff = false;       // pulsacion corta del boton PWR
 bool cardOpen = false;        // ficha del bicho (deslizar vertical)
@@ -275,16 +276,7 @@ static const uint16_t STARS[][2] = { {120,140},{330,120},{370,210},{95,230},{280
 
 bool wasPressed = false;
 // eleccion de inicial (primera partida): primero region, despues 3 starters.
-#define STARTER_REGION_COUNT 4
-static const int16_t STARTER_DEX[STARTER_REGION_COUNT][3] = {
-  { 1, 4, 7 },       // Kanto
-  { 152, 155, 158 }, // Johto
-  { 252, 255, 258 }, // Hoenn
-  { 390, 393, 387 }, // Kalos: Chespin, Fennekin, Froakie
-};
-static const StrId STARTER_REGION_LABELS[STARTER_REGION_COUNT] = {
-  S_RANK_KANTO, S_RANK_JOHTO, S_RANK_HOENN, S_REGION_KALOS
-};
+uint8_t starterPage=0;
 uint8_t starterRegion = 0xFF;  // se elige en cada arranque si el starter sigue pendiente
 uint8_t starterPreview = 0xff;
 // boton-CTA de evolucion (centrado, mitad de pantalla)
@@ -1286,10 +1278,17 @@ void onTap(int16_t x, int16_t y) {
   }
   if (pet.awaitingStarter()) {  // primera partida: region y despues inicial
     if (starterRegion == 0xFF) {
-      for (uint8_t i = 0; i < STARTER_REGION_COUNT; i++) {
+      if(pages::left.hit(x,y) || pages::right.hit(x,y)) {
+        if(pages::left.hit(x,y) && starterPage) --starterPage;
+        if(pages::right.hit(x,y) && (starterPage+1)*4<REGION_COUNT) ++starterPage;
+        starterDirty=true;
+        lockTouchBrief();
+        return;
+      }
+      for(int i=0;i<4 && starterPage*4+i<REGION_COUNT;i++) {
         if (balls::regions[i].hit(x,y)) {
-          starterPreview = 0xff;
-          starterRegion = i;
+          starterPreview=0xff;
+          starterRegion=starterPage*4+i;
           starterDirty = true;
           lockTouchBrief();
           sfxPlay(SFX_TAP);
@@ -1301,12 +1300,12 @@ void onTap(int16_t x, int16_t y) {
     int i=balls::pick(x,y,true);
     if (i>=0) {
       starterPreview=i;
-      speciesChirpPlay(STARTER_DEX[starterRegion][i]);
+      speciesChirpPlay(regions[starterRegion].starters[i]);
     } else if (balls::cancel.hit(x,y)) {
       starterRegion=starterPreview=0xff;
       sfxPlay(SFX_TAP);
     } else if (starterPreview<3 && balls::accept.hit(x,y)) {
-      pet.chooseStarter(STARTER_DEX[starterRegion][starterPreview]);
+      pet.chooseStarter(regions[starterRegion].starters[starterPreview]);
       starterRegion=starterPreview=0xff;
       markUiDirty();
       sfxPlay(SFX_TAP);
@@ -1839,13 +1838,19 @@ void renderStarterRegionSelect() {
   v.scene(false);
   v.panel({98,44,270,43},18,pocket::ink);
   v.label(CX,65,252,22,gLang==LANG_PL?"Wybierz krainę":T(S_CHOOSE_REGION));
-  for (int i=0;i<STARTER_REGION_COUNT;i++) {
+  for(int i=0;i<4 && starterPage*4+i<REGION_COUNT;i++) {
+    const auto &region=regions[starterPage*4+i];
     auto r=balls::regions[i];
     v.panel(r,18,pocket::cream);
-    v.label(156,r.cy(),138,21,T(STARTER_REGION_LABELS[i]),pocket::ink);
+    v.label(156,r.cy(),138,21,region.name,pocket::ink);
     for (int j=0;j<3;j++)
-      balls::portrait(v,thumbs.get(STARTER_DEX[i][j]),249+j*53,r.cy(),41);
+      balls::portrait(v,thumbs.get(region.starters[j]),249+j*53,r.cy(),41);
   }
+  if(starterPage) v.button(pages::left,"<",pocket::ice);
+  if((starterPage+1)*4<REGION_COUNT) v.button(pages::right,">",pocket::ice);
+  char page[12];
+  snprintf(page,sizeof page,"%d / %d",starterPage+1,(REGION_COUNT+3)/4);
+  v.label(CX,417,106,18,page);
   flushStampedFrame();
 }
 
@@ -1853,11 +1858,11 @@ void renderStarterSelect() {
   if (!starterDirty) { perfRenderSkipCount++; return; }
   starterDirty=false;
   pocket::View v{gfx->getFramebuffer()};
-  const auto *ids=STARTER_DEX[starterRegion];
+  const auto *ids=regions[starterRegion].starters;
   bool pl=gLang==LANG_PL;
   if (starterPreview<3) {
     int id=ids[starterPreview];
-    balls::stage(v,T(STARTER_REGION_LABELS[starterRegion]),dexName(id),thumbs.get(id));
+    balls::stage(v,regions[starterRegion].name,dexName(id),thumbs.get(id));
     v.button(balls::accept,pl?"Wybieram":T(S_OK),pocket::mint);
   } else {
     v.scene(false);
@@ -2977,7 +2982,7 @@ bool maybeOfferStepEncounter(uint32_t now) {
   if (!mainScreenReadyForWild()) return false;
   stepEncounterPending = false;
   stepsToEncounter = stepEncounterGoal((uint8_t)random(100));
-  offerWildPrompt(now, pickWildSpecies((uint8_t)random(100), currentDayPhase()));
+  offerWildPrompt(now, pickWildSpecies(random(10000000), currentDayPhase()));
   return true;
 }
 
@@ -2991,7 +2996,7 @@ void maybeOfferWildEncounter(uint32_t now) {
   lastWildCheck = now;
   if (deadlineActive(now, nextWildEligible)) return;
   if (!mainScreenReadyForWild()) return;
-  int16_t cand = pickWildSpecies((uint8_t)random(100), currentDayPhase());
+  int16_t cand = pickWildSpecies(random(10000000), currentDayPhase());
   uint8_t phase = currentDayPhase();
   uint8_t chance = (phase == 3) ? 4 : (phase == 0 ? 7 : 8);
   if (phase == 3 && cand >= 1 && cand <= DEX_COUNT) {
@@ -3108,7 +3113,7 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
     battleDex = forcedDex;
     battleLevel = forcedLevel ? forcedLevel : wildLevelFor(pet.level(), (uint8_t)random(100));
   } else {
-    uint8_t speciesRoll = random(100);
+    uint32_t speciesRoll = random(10000000);
     uint8_t levelRoll = random(100);
     battleDex = pickWildSpecies(speciesRoll, currentDayPhase());
     battleLevel = wildLevelFor(pet.level(), levelRoll);
@@ -4182,7 +4187,7 @@ void renderCardBox() {
     char types[40];
     typeText(types,sizeof types,DEX_TBL[id]);
     char name[36];
-    snprintf(name,sizeof name,"#%03d %s",id,dexName(id));
+    snprintf(name,sizeof name,"#%03d %s",NATIONAL_ID[id],dexName(id));
     balls::entry(v,i,thumbs.get(id),name,types,pet.isRegistered(id));
   }
   if (boxPage) v.button(balls::prev,"<",pocket::ice,24);
@@ -4831,10 +4836,7 @@ void keyboardTap(int16_t x, int16_t y) {
 
 bool galleryDexVisible(int16_t dex) {
   if (dex < 1 || dex > DEX_COUNT) return false;
-  if (galleryRegion == 1 && dex > 151) return false;
-  if (galleryRegion == 2 && (dex < 152 || dex > 251)) return false;
-  if (galleryRegion == 3 && (dex < 252 || dex > 386)) return false;
-  if (galleryRegion == 4 && dex < 387) return false;
+  if (!inRegion(dex,galleryRegion)) return false;
   if (galleryFilter == 1) return pet.isRegistered(dex);
   if (galleryFilter == 2) return pet.isCaught(dex);
   if (galleryFilter == 3) return pet.isShinyRegistered(dex);
@@ -4890,7 +4892,7 @@ void renderGallery() {
     bool caught = pet.isCaught(galleryDetail);
     bool known = reg || caught;
     char head[24];
-    snprintf(head, sizeof(head), "N.%03d %s%s", galleryDetail,
+    snprintf(head, sizeof(head), "#%03d %s%s", NATIONAL_ID[galleryDetail],
              pet.isShinyRegistered(galleryDetail) ? "*" : "", known ? dexName(galleryDetail) : "???");
     pen.setTextColor(known ? d.accent : UI_INK);
     pages::heading(v,head);
@@ -4944,9 +4946,8 @@ void renderGallery() {
   v.label(CX,35,206,21,title,pocket::gold);
   snprintf(title,sizeof title,T(S_RAISED_CAUGHT_FMT),pet.registeredCount(),pet.caughtCount());
   v.label(CX,61,265,15,title);
-  const char *regions[]={T(S_FILTER_ALL),"Kanto","Johto","Hoenn",T(S_REGION_KALOS)};
   const char *filters[]={T(S_FILTER_ALL),T(S_RAISED_MARK),T(S_CAUGHT_MARK),"Shiny"};
-  snprintf(title,sizeof title,"%s >",galleryRegion?regions[galleryRegion]:gLang==LANG_PL?"Krainy":regions[0]);
+  snprintf(title,sizeof title,"%s >",galleryRegion?regions[galleryRegion-1].name:gLang==LANG_PL?"Krainy":T(S_FILTER_ALL));
   v.button(pages::region,title,pocket::ice,17);
   snprintf(title,sizeof title,"%s >",galleryFilter?filters[galleryFilter]:gLang==LANG_PL?"Wszystkie":filters[0]);
   v.button(pages::filter,title,pocket::mint,17);

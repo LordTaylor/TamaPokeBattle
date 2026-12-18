@@ -12,7 +12,7 @@
 
 // Bump on every change of a rule, constant or formula that affects results.
 // Mixed into the state hash (NOT in the handshake): bump PVP_PROTO_VERSION together with it.
-constexpr uint8_t PVP_RULES_VERSION = 4;
+constexpr uint8_t PVP_RULES_VERSION = 5;
 
 enum PvpSideId : uint8_t { PVP_SIDE_A = 0, PVP_SIDE_B = 1 };
 

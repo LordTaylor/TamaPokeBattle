@@ -1,6 +1,6 @@
 # Runde Spielansicht auf dem ESP32-S3
 
-Die lokale Version `1.36.2-pages` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
+Die lokale Version `1.37.0-world` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
 
 ## Bedienung
 
@@ -61,3 +61,9 @@ Die Vorschau verwendet Beispieldaten. Auf den Profilseiten wechseln die Pfeile u
 Die Ausflugsseite trennt die Auswahl von Ort und Dauer vom Rucksack. Ein Tipp auf die Dauer startet wie bisher den Ausflug. „Otwórz plecak“ öffnet die Gegenstände. Die technischen Angaben stehen in den Einstellungen unter „O urządzeniu“. Die Hilfe erklärt auf acht Seiten die wichtigsten Aktionen.
 
 Gemeinsame Tasten, Schriften und Seitenränder stehen in `pocket_pages.h`. Die PvP-Ansichten verwenden die gemeinsame Schrift und die bisherigen Aktionsfelder. Die Darstellung der Spielwelt und die Physik der Minispiele bleiben unabhängig von der Navigation.
+
+## Lokaler Katalog
+
+Die internen Nummern 1–395 bleiben erhalten, insbesondere Froakie als 387. Neue Einträge folgen der festen Reihenfolge in `tools/regions.csv`. Die Anzeige und Regionsfilter verwenden die nationale Nummer. Hisui verwendet die drei bereits vorhandenen Grundformen. Fehlende Grafiken und alternative Formen sind keine separaten Arten. Bei fehlender Vorstufe sowie bei Feelinara bleibt die direkte Begegnung möglich.
+
+Mit `python3 tools/gen_dex.py` lässt sich der Katalog erzeugen. Die Metadaten stammen aus [PokéAPI](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv). Für den lokalen Build `python3 tools/pack_regions.py /pfad/zur/sdcard /tmp/regionen` auf den eigenen Verzeichnissen mons und all ausführen. Die erzeugte region_assets.h gehört in das temporäre Arduino-Sketchverzeichnis. Die Datei enthält Miniaturen und Ruheanimationen für Geräte ohne SD. Für zusätzliche Animationen können die Dateien r984_*.bin und r984.idx nach /mons auf die SD kopiert werden. Die Indexdatei zuletzt übertragen. Keine bestehenden Dateien ersetzen. Alte Geräte mit kleineren Katalogen dürfen nach dem Upgrade keine erweiterten Spielstände schreiben.
