@@ -2,6 +2,7 @@
 // Round log and the five action buttons; the scene itself is pvp_ui_battle_scene.cpp.
 #include <stdio.h>
 
+#include "battle_menu_layout.h"
 #include "pvp_app.h"
 #include "pvp_time.h"
 #include "pvp_ui_battle_logic.h"
@@ -20,17 +21,39 @@ struct ActionButton {
   int x, y, w, h;
   uint8_t action;
   uint16_t color;
-  StrId label;
+  const char *label;
 };
 
-// Main row = the PvE geometry (ATTACK / DODGE / REST); QUICK and HEAVY are a fixed second row.
-const ActionButton BUTTONS[PVP_ACTION_COUNT] = {
-    {BATTLE_MAIN_X[0], BATTLE_MAIN_Y0, BATTLE_MAIN_W, BATTLE_MAIN_H, BATTLE_ATTACK, COL_ACT_ATTACK, S_ATTACK},
-    {BATTLE_MAIN_X[1], BATTLE_MAIN_Y0, BATTLE_MAIN_W, BATTLE_MAIN_H, BATTLE_DODGE, COL_ACT_DODGE, S_DODGE},
-    {BATTLE_MAIN_X[2], BATTLE_MAIN_Y0, BATTLE_MAIN_W, BATTLE_MAIN_H, BATTLE_REST, COL_ACT_REST, S_REST},
-    {BATTLE_ALT_X[0], BATTLE_ALT_Y0, BATTLE_ALT_W, BATTLE_ALT_H, BATTLE_ATTACK_QUICK, COL_ACT_QUICK, S_QUICK_ATTACK},
-    {BATTLE_ALT_X[1], BATTLE_ALT_Y0, BATTLE_ALT_W, BATTLE_ALT_H, BATTLE_ATTACK_HEAVY, COL_ACT_HEAVY, S_HEAVY_ATTACK},
-};
+constexpr uint8_t MAX_BUTTONS = PVP_ACTION_COUNT;
+
+// Main row = the PvE geometry (ATTACK / DODGE / REST); QUICK, HEAVY and the type attacks of
+// the species are a fixed second row (battle_menu_layout.h).
+uint8_t layoutButtons(const PvpApp &app, ActionButton out[MAX_BUTTONS]) {
+  const PvpMatch &match = app.match();
+  const BattleStats &mine = pvpMySide(match.runtime(), match.side()).stats;
+  uint8_t n = 0;
+  out[n++] = {BATTLE_MAIN_X[0], BATTLE_MAIN_Y0, BATTLE_MAIN_W, BATTLE_MAIN_H, BATTLE_ATTACK, COL_ACT_ATTACK, T(S_ATTACK)};
+  out[n++] = {BATTLE_MAIN_X[1], BATTLE_MAIN_Y0, BATTLE_MAIN_W, BATTLE_MAIN_H, BATTLE_DODGE, COL_ACT_DODGE, T(S_DODGE)};
+  out[n++] = {BATTLE_MAIN_X[2], BATTLE_MAIN_Y0, BATTLE_MAIN_W, BATTLE_MAIN_H, BATTLE_REST, COL_ACT_REST, T(S_REST)};
+  BattleAltButton alt[BATTLE_ALT_MAX];
+  uint8_t count = battleAltLayout(mine, alt);
+  for (uint8_t i = 0; i < count; i++) {
+    const BattleAction action = alt[i].action;
+    ActionButton b = {alt[i].x, BATTLE_ALT_Y0, alt[i].w, BATTLE_ALT_H, action, COL_ACT_QUICK, nullptr};
+    if (action == BATTLE_ATTACK_QUICK) {
+      b.label = T(S_QUICK_ATTACK);
+    } else if (action == BATTLE_ATTACK_HEAVY) {
+      b.color = COL_ACT_HEAVY;
+      b.label = T(S_HEAVY_ATTACK);
+    } else {
+      const uint8_t moveType = battleMoveType(mine, action);
+      b.color = battleTypeColor(moveType);
+      b.label = battleTypeName(moveType);
+    }
+    out[n++] = b;
+  }
+  return n;
+}
 
 uint32_t noRestUntil = 0;  // "no rest left" note shown until this time (0 = off)
 
@@ -102,11 +125,14 @@ void drawButtons(const PvpApp &app, uint16_t ink) {
   const PvpUiModel &m = app.model();
   bool chosen = m.phase != PVP_UI_CHOOSE;
   uint8_t left = restLeft(app);
-  for (const ActionButton &b : BUTTONS) {
+  ActionButton buttons[MAX_BUTTONS];
+  const uint8_t count = layoutButtons(app, buttons);
+  for (uint8_t i = 0; i < count; i++) {
+    const ActionButton &b = buttons[i];
     bool picked = chosen && m.myAction == b.action;
     bool spent = b.action == BATTLE_REST && left == 0;
     bool muted = (chosen && !picked) || spent;
-    pvpDrawButton(b.x, b.y, b.x + b.w, b.y + b.h, muted ? COL_MUTED : b.color, muted ? ink : COL_BG, T(b.label));
+    pvpDrawButton(b.x, b.y, b.x + b.w, b.y + b.h, muted ? COL_MUTED : b.color, muted ? ink : COL_BG, b.label);
     if (picked) drawOutline(b);
     if (b.action == BATTLE_REST) drawRestPill(b, left);
   }
@@ -115,7 +141,10 @@ void drawButtons(const PvpApp &app, uint16_t ink) {
 constexpr uint32_t CHOOSE_TAP_LOCK_MS = 400;  // local guard after entering CHOOSE (spec E.2 lock is 250 ms on the core side)
 
 bool tapAction(PvpApp &app, int16_t x, int16_t y, uint32_t now) {
-  for (const ActionButton &b : BUTTONS) {
+  ActionButton buttons[MAX_BUTTONS];
+  const uint8_t count = layoutButtons(app, buttons);
+  for (uint8_t i = 0; i < count; i++) {
+    const ActionButton &b = buttons[i];
     if (!pvpHit(x, y, b.x, b.y, b.x + b.w, b.y + b.h)) continue;
     if (app.model().phase != PVP_UI_CHOOSE) return true;  // chosen already: ignored quietly
     if (!pvpElapsed(now, pvpUiPhaseSinceMs(), CHOOSE_TAP_LOCK_MS)) return true;  // a stray tap from the last round

@@ -1,5 +1,7 @@
 #include "pvp_battle.h"
 #include "battle_core.h"
+#include "battle_moves.h"
+#include "dex.h"
 
 namespace {
 static_assert(PVP_DODGE_HEAT_MAX > PVP_DODGE_HEAT_LOW_MAX, "heat must be able to reach band 2");
@@ -19,9 +21,10 @@ struct Hit {
 
 uint8_t sideIndex(PvpSideId id) { return (uint8_t)id; }
 
+// Failed REST becomes DODGE; a type attack the species does not have becomes the plain ATTACK.
 BattleAction effectiveAction(const PvpSide &side, BattleAction requested, bool &restFailed) {
   restFailed = requested == BATTLE_REST && side.restUsesLeft == 0;
-  return restFailed ? BATTLE_DODGE : requested;
+  return restFailed ? BATTLE_DODGE : battleUsableAction(side.stats, requested);
 }
 
 uint8_t dodgeChancePct(const PvpSide &target, const PvpSide &attacker, BattleAction attack) {
@@ -43,9 +46,9 @@ uint8_t incomingGuardPct(BattleAction defenderAction, BattleAction attackerActio
   switch (defenderAction) {
     case BATTLE_REST: return battle_core::GUARD_REST_PCT;
     case BATTLE_ATTACK_QUICK:
-      if (attackerAction == BATTLE_ATTACK) return battle_core::GUARD_QUICK_PCT;
-      return attackerAction == BATTLE_ATTACK_HEAVY ? PVP_GUARD_QUICK_VS_HEAVY_PCT
-                                                   : PVP_GUARD_QUICK_VS_QUICK_PCT;
+      if (attackerAction == BATTLE_ATTACK_QUICK) return PVP_GUARD_QUICK_VS_QUICK_PCT;
+      if (attackerAction == BATTLE_ATTACK_HEAVY) return PVP_GUARD_QUICK_VS_HEAVY_PCT;
+      return battle_core::GUARD_QUICK_PCT;  // plain and type attacks
     case BATTLE_ATTACK_HEAVY: return battle_core::GUARD_HEAVY_PCT;
     default: return 0;
   }
@@ -68,7 +71,8 @@ Hit resolveHit(const PvpSide &att, const PvpSide &def, BattleAction attAct,
                BattleAction defAct, uint8_t luckAtt, uint8_t luckDef) {
   Hit hit = {};
   uint16_t raw = battle_core::turnDamage(att.stats, def.stats, def.maxHp, luckAtt,
-                                         att.counterReady, battle_core::attackPowerPct(attAct));
+                                         att.counterReady, battle_core::attackPowerPct(attAct),
+                                         battleMoveType(att.stats, attAct));
   if (defAct == BATTLE_DODGE) {
     if (luckDef < dodgeLimitFor(def, attAct)) {
       hit.blocked = true;
@@ -97,7 +101,9 @@ void fillSideTurn(PvpSideTurn &out, const PvpSide &self, const PvpSide &other,
                   BattleAction action, bool restFailed, const Hit &mine, const Hit &incoming) {
   out.action = action;
   out.restFailed = restFailed;
-  out.typePct = battleTypeEffectPct(self.stats.type1, other.stats.type1, other.stats.type2);
+  out.moveType = battleMoveType(self.stats, action);
+  out.typePct = out.moveType == TYPE_NONE ? 100
+      : battleTypeEffectPct(out.moveType, other.stats.type1, other.stats.type2);
   out.rested = action == BATTLE_REST;
   out.counterUsed = mine.counterUsed;
   out.evaded = incoming.evaded;
