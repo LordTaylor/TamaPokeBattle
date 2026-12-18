@@ -54,7 +54,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.37.1-world"
+#define FW_VERSION "1.37.2-world"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -770,9 +770,23 @@ void handleSerial() {
   if(exchangeGame.active()) return;
   if (sdSerialCommand(line)) return;
 #ifdef TAMAPOKE_SCREEN_CAPTURE
-  // Local USB verification, limited to the home screen and wild battles.
-  if (line == "FRAME") {
-    if (screenOff || catchRing.active || (!battleOpen && !hats.active && strcmp(screenName(),"main") != 0)) {
+  // Render the actual starter pages on USB without choosing a starter or writing a save.
+  bool regionFrame=line.startsWith("FRAME REGION ");
+  if (line == "FRAME" || regionFrame) {
+    if (regionFrame) {
+      int page=line.substring(13).toInt();
+      if(page<1 || page>(REGION_COUNT+3)/4 || battleOpen || pvpAppActive() ||
+         (!pet.awaitingStarter() && strcmp(screenName(),"main")!=0)) {
+        Serial.println("BUSY");
+        return;
+      }
+      uint8_t oldPage=starterPage;
+      starterPage=page-1;
+      starterDirty=true;
+      renderStarterRegionSelect();
+      starterPage=oldPage;
+      starterDirty=keyboardDirty=uiDirty=true;
+    } else if (screenOff || catchRing.active || (!battleOpen && !hats.active && strcmp(screenName(),"main") != 0 && strcmp(screenName(),"starter") != 0)) {
       Serial.println("BUSY");
       return;
     }
@@ -3024,7 +3038,8 @@ bool mainScreenReadyForWild() {
 
 // Pierwsze uruchomienie (takze po aktualizacji starego save'a): obowiazkowy nick trenera.
 void maybeAskTrainerName() {
-  if (pet.hasTrainer() || kbOpen || screenOff) return;
+  // Start with the region picker. Ask for the trainer name after the choice.
+  if (pet.awaitingStarter() || pet.hasTrainer() || kbOpen || screenOff) return;
   if (battleOpen || gameOpen || gameMenuOpen || sackOpen || cardOpen || galleryOpen || clockOpen || helpOpen) return;
   if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || wildPromptUntil || petEventUntil) return;
   if (pet.evolving() || pet.ceremony) return;

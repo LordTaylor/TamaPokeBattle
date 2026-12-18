@@ -1,4 +1,4 @@
-# 1.37.0-world
+# 1.37.2-world
 
 Przesuń ekran domu w bok, otwórz Pokédex i dotknij „Krainy”.
 Kolejne dotknięcia zmieniają filtr. W nowej grze krainy mają trzy strony.
