@@ -1,5 +1,6 @@
 # TamaPoke World
 
+[![Install over USB](https://img.shields.io/badge/Install_over_USB-GitHub_Pages-07584a)](https://lordtaylor.github.io/TamaPokeBattle/)
 [![Get the release](https://img.shields.io/badge/download-1.37.2--world-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.37.2-world)
 ![Pokédex](https://img.shields.io/badge/species-984-e45242)
 ![Regions](https://img.shields.io/badge/regions-10-4857a5)
@@ -8,13 +9,17 @@ Raise a companion on the **Waveshare ESP32-S3-Touch-AMOLED-1.75**. Walk to meet 
 
 > **Thank you, [ShadowEnemyx](https://github.com/ShadowEnemyx/TamaPoke), for sharing the expanded TamaPoke project that we forked to build World.** Your work on the round display, care and exploration gave us a game we could pick up and play together. Thank you to [socquique](https://github.com/socquique/TamaPoke) for creating the original TamaPoke, and to the SpriteCollab artists for bringing these companions to life.
 
-**[Download the installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.37.2-world/TamaPoke-World-1.37.2.zip)** · [All files and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.37.2-world) · [Instrukcja po polsku](WORLD_PL.md)
+**[Install in your browser](https://lordtaylor.github.io/TamaPokeBattle/)** · [Download the installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.37.2-world/TamaPoke-World-1.37.2.zip) · [All files and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.37.2-world) · [Instrukcja po polsku](WORLD_PL.md)
 
 ![Three pages of the region picker captured on a 466 × 466 board](docs/pocket/Regiony.png)
 
 These three screen captures show all ten regions in Polish. **New games start in English.** To change languages after setup, swipe down on the home screen and tap the language control. Existing language choices are preserved. Some newer prompts use English outside Polish.
 
 ## Install World
+
+Open the **[World USB installer](https://lordtaylor.github.io/TamaPokeBattle/)** in desktop Chrome or Edge. Back up your game, connect the board with a USB data cable, click **Connect & install** and choose the board’s port. Leave **Erase device** unchecked. Wait for the board to restart. You can play without a microSD card.
+
+### Alternative local installer
 
 1. Download and extract **TamaPoke-World-1.37.2.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
 2. Open a terminal in the extracted folder containing `world.html`. Run `python3 -m http.server 8000 --bind 127.0.0.1` (Windows: `py -m http.server 8000 --bind 127.0.0.1`).
