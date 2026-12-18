@@ -3,10 +3,10 @@
 #include <cstdio>
 #include <cstring>
 
-#include "../battle_menu_layout.h"
-#include "../dex.h"
-#include "../i18n.h"
-#include "../pvp_ui_battle_logic.h"
+#include "battle_menu_layout.h"
+#include "dex.h"
+#include "i18n.h"
+#include "pvp_ui_battle_logic.h"
 
 static int failures = 0;
 

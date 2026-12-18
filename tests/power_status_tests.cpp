@@ -1,7 +1,7 @@
 #include <cstdio>
 
-#include "../power_status.h"
-#include "../display_idle.h"
+#include "power_status.h"
+#include "display_idle.h"
 
 uint32_t gMockMillis = 0;
 

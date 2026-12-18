@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include "../pvp_ui_text.h"
+#include "pvp_ui_text.h"
 
 static int failures = 0;
 

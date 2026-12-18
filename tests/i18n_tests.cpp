@@ -2,9 +2,9 @@
 #include <cstring>
 #include <string>
 
-#include "../i18n.h"
-#include "../pet.h"
-#include "../pvp_strings.h"
+#include "i18n.h"
+#include "pet.h"
+#include "pvp_strings.h"
 
 
 static int failures = 0;

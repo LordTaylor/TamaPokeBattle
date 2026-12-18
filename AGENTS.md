@@ -6,12 +6,12 @@ Arbeitsordner: `/Volumes/2TB SSD/Backup bot/Apps/tamapoke/TamaPoke` (Branch `loc
 ## Lesereihenfolge
 
 1. `PROJEKT_KONTEXT.md` – dauerhafte Technik, Dateien, Tests, Arbeitsregeln (kompakt).
-2. `AI_HANDOFF.md` – ausführlicher Stand, Versionschronik, Verifikations-Checkliste.
-3. `progress.md` – aktueller Fortschritt und Installer-Pfade.
-4. `HOENN_WALK_LOCAL.md` – nur bei Arbeit am lokalen Kandidaten `1.36.2-hoenn-walk-local`.
+2. `docs/history/AI_HANDOFF.md` – ausführlicher Stand, Versionschronik, Verifikations-Checkliste.
+3. `docs/history/progress.md` – aktueller Fortschritt und Installer-Pfade.
+4. `docs/history/HOENN_WALK_LOCAL.md` – nur bei Arbeit am lokalen Kandidaten `1.36.2-hoenn-walk-local`.
 5. `web/README.md`, `tools/assets/README.md` – nur bei Installer- bzw. Sprite-Arbeit.
 
-Verbindliche Versionen stehen im Code: `FW_VERSION` in `TamaPoke.ino`, `tools/build_web_gen3.sh`,
+Verbindliche Versionen stehen im Code: `FW_VERSION` in `firmware/TamaPoke.ino`, `tools/build_web_gen3.sh`,
 `tools/build_web_local.sh` und den Manifesten in `web/`. Bei Abweichungen zählt der Code; die Doku danach angleichen.
 
 ## Harte Regeln
@@ -45,9 +45,9 @@ Das Laufwerk ist ExFAT: vor `make test` im Ordner `tests` ggf. `dot_clean -m tes
 ## Dokumentation pflegen
 
 - Gemeinsame Regeln stehen hier in `AGENTS.md`; `CLAUDE.md` bindet sie per `@AGENTS.md` ein.
-- Beim Versionssprung `PROJEKT_KONTEXT.md`, `AI_HANDOFF.md`, `progress.md`, `web/README.md` und `README.md` gemeinsam angleichen.
-- Sprache: Projektdoku für Entwickler auf Deutsch mit echten Umlauten und ß (`AI_HANDOFF.md`, `PROJEKT_KONTEXT.md`), öffentliche Dateien auf Englisch
-  (`README.md`, `CREDITS.md`, `web/README.md`, `tools/assets/README.md`, `progress.md`, `HOENN_WALK_LOCAL.md`).
+- Beim Versionssprung `PROJEKT_KONTEXT.md`, `docs/history/AI_HANDOFF.md`, `docs/history/progress.md`, `web/README.md` und `README.md` gemeinsam angleichen.
+- Sprache: Projektdoku für Entwickler auf Deutsch mit echten Umlauten und ß (`docs/history/AI_HANDOFF.md`, `PROJEKT_KONTEXT.md`), öffentliche Dateien auf Englisch
+  (`README.md`, `CREDITS.md`, `web/README.md`, `tools/assets/README.md`, `docs/history/progress.md`, `docs/history/HOENN_WALK_LOCAL.md`).
 
 <!-- skill-routing:start v2 – von Hand für ESP32-Firmware angelegt; gemeinsame Regeln in AGENTS.md; CLAUDE.md bindet sie ein -->
 ## Skill-Zuordnung

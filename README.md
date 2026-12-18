@@ -89,6 +89,16 @@ not complete unseen in the background.
 The `-B` model's supplied protective case does not fit the linked Pokéball case;
 the separate `1.75C` is a different board.
 
+## Repository map
+
+| Folder | Contents |
+| --- | --- |
+| [firmware](firmware/) | Arduino entry point, game logic, battles, catalog, languages, hardware, UI, PvP and diagnostics |
+| [tools](tools/) | Build scripts, generators and compressed regional assets |
+| [web](web/) | Installer, manifests and firmware images |
+| [tests](tests/) | Native tests, device stubs and browser protocol tests |
+| [docs](docs/) | Game reference, screen previews and [development history](docs/history/) |
+
 ## Build from source
 
 Use Arduino CLI with ESP32 core 3.3.10, GFX Library for Arduino 1.6.7, SensorLib 0.4.1 and XPowersLib 0.3.3. Run from the repository root with Python 3 and Bash.

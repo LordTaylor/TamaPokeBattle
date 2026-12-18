@@ -1,5 +1,5 @@
 #include "pvp_test_harness.h"
-#include "../pvp_in_packet.h"
+#include "pvp_in_packet.h"
 
 static const uint8_t SRC[6] = {0x34, 0x85, 0x18, 0xAA, 0xBB, 0xCC};
 

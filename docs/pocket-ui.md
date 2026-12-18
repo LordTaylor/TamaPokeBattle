@@ -10,7 +10,7 @@ Die lokale Version `1.37.2-world` verwendet dieselben 466 × 466 Pixel für Dars
 
 ## Lokaler Build
 
-Für den vollständigen Build mit eingebetteten Grafiken `bash tools/build_world.sh` verwenden. Für die lokale Diagnose die generierte `region_assets.h` und die Sketch-Dateien einschließlich `pvp_strings.def` in ein separates Verzeichnis namens `TamaPoke` kopieren. Der folgende Aufruf baut nur die lokale Firmware. Er ändert weder die Web-Manifeste noch den Gerätespeicher.
+Für den vollständigen Build mit eingebetteten Grafiken `bash tools/build_world.sh` verwenden. Für die lokale Diagnose zuerst `bash tools/stage_sketch.sh TamaPoke` in einem frischen Checkout ausführen und die generierte `region_assets.h` in dieses Verzeichnis kopieren. Der folgende Aufruf baut nur die lokale Firmware. Er ändert weder die Web-Manifeste noch den Gerätespeicher.
 
 ```sh
 arduino-cli compile --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB \
