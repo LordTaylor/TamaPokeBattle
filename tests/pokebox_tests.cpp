@@ -224,12 +224,54 @@ static void testSequenceWrapStillPicksNewest() {
   Preferences nv;
   Pokebox box(fl, nv);
   box.begin();
-  box.add(mon(1));
-  // dopisujemy poprawna generacje o seq = 0xFFFFFFFF recznie: kopia gen 0 z przepisanym naglowkiem
-  // (sprawdzamy tylko porownanie z zawinieciem, wiec wystarczy, ze seq 1 < 0x7FFFFFFF)
+  box.add(mon(1));  // gen 0, seq 1
+  box.add(mon(2));  // gen 1, seq 2
+  // ustawiamy seq: gen 0 = 0xFFFFFFFF, gen 1 = 0 (po zawinieciu nowsza), z poprawnym CRC
+  auto setSeq = [&](int gen, uint32_t sq) {
+    uint8_t *g = fl.mem.data() + gen * PBX_GEN_BYTES;
+    memcpy(g + 8, &sq, 4);
+    uint32_t crc = petSlotCrcUpdate(PET_SLOT_CRC_INIT, g, 12);
+    crc = petSlotCrcUpdate(crc, g + PBX_HEADER_BYTES, PBX_CAPACITY * sizeof(PetSlot));
+    memcpy(g + 12, &crc, 4);
+  };
+  setSeq(0, 0xFFFFFFFFu);
+  setSeq(1, 0u);
   Pokebox again(fl, nv);
   again.begin();
   EXPECT_EQ(again.state(), PBX_OK);
+  EXPECT_TRUE(again.find(2) >= 0);  // wygrala generacja z seq 0
+  EXPECT_TRUE(again.add(mon(3)) >= 0);  // trafia do gen 0 z seq 1
+  Pokebox third(fl, nv);
+  third.begin();
+  EXPECT_TRUE(third.find(3) >= 0 && third.find(2) >= 0);
+}
+
+static void testNewerGenerationBesideValidBlocksWrites() {
+  FakeFlash fl(PBX_FLASH_BYTES);
+  Preferences nv;
+  Pokebox box(fl, nv);
+  box.begin();
+  box.add(mon(1));
+  box.add(mon(2));
+  fl.mem[PBX_GEN_BYTES + 4] = 9;  // gen 1 w formacie "v9"
+  std::vector<uint8_t> before = fl.mem;
+  Pokebox again(fl, nv);
+  again.begin();
+  EXPECT_EQ(again.state(), PBX_NEWER);
+  EXPECT_EQ(again.add(mon(3)), -1);
+  EXPECT_TRUE(before == fl.mem);
+}
+
+static void testReadErrorBlocksInsteadOfRollingBack() {
+  FakeFlash fl(PBX_FLASH_BYTES);
+  Preferences nv;
+  Pokebox box(fl, nv);
+  box.begin();
+  box.add(mon(1));
+  fl.failRead = true;
+  Pokebox again(fl, nv);
+  again.begin();
+  EXPECT_TRUE(!again.writable());
 }
 
 // --- transfer z druzyna ---
@@ -320,8 +362,12 @@ static void testStowFailureLeavesSourceAndBoxUntouched() {
   EXPECT_TRUE(w.team.occupied(0));
   EXPECT_EQ(w.box.count(), 0);
   fl.failErase = false;
-  // release() w druzynie nie powiodlo sie (NVS pelne): wstawienie jest cofniete
-  PetTestAccess::prefs(w.pet).failWrites = false;
+  // release() w druzynie nie powiodlo sie (NVS pelne): wstawienie do Pokeboksu jest cofniete
+  PetTestAccess::prefs(w.pet).failRemoves = true;
+  EXPECT_EQ(stow(w.team, w.box, 0, false), TR_WRITE_FAILED);
+  PetTestAccess::prefs(w.pet).failRemoves = false;
+  EXPECT_EQ(w.box.count(), 0);
+  EXPECT_TRUE(w.team.occupied(0));
   EXPECT_EQ(stow(w.team, w.box, 0, false), TR_OK);
   // take: druzyna nie przyjmuje (NVS pelne) -> Pokebox nietkniety
   PetTestAccess::prefs(w.pet).failWrites = true;
@@ -578,6 +624,8 @@ int main() {
   testForeignAndNoPartition();
   testFlashErrorsRevertRam();
   testSequenceWrapStillPicksNewest();
+  testNewerGenerationBesideValidBlocksWrites();
+  testReadErrorBlocksInsteadOfRollingBack();
   testStowAndTakeHappyPath();
   testTransferLimits();
   testStowFailureLeavesSourceAndBoxUntouched();

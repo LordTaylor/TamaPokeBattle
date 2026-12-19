@@ -63,7 +63,7 @@ private:
   uint32_t seq = 0;
   int8_t winner = -1;  // generacja z aktualnymi danymi, -1 = brak
 
-  enum GenClass : int8_t { G_VALID = 1, G_BLANK = 0, G_CORRUPT = -1, G_FOREIGN = -2, G_NEWER = -3, G_INVALIDATED = 2 };
+  enum GenClass : int8_t { G_VALID = 1, G_BLANK = 0, G_CORRUPT = -1, G_FOREIGN = -2, G_NEWER = -3, G_IOERR = -4, G_INVALIDATED = 2 };
   GenClass classify(uint8_t gen, uint32_t &seqOut);
   bool verifyGen(uint8_t gen, uint32_t expectSeq);
   bool commit();

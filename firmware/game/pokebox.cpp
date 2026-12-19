@@ -42,7 +42,7 @@ int16_t Pokebox::pbxDexCount() { return DEX_COUNT; }
 Pokebox::GenClass Pokebox::classify(uint8_t gen, uint32_t &seqOut) {
   Header h;
   uint32_t base = gen * PBX_GEN_BYTES;
-  if (!flash.read(base, &h, sizeof(h))) return G_FOREIGN;
+  if (!flash.read(base, &h, sizeof(h))) return G_IOERR;
   if (allFF(&h, sizeof(h))) return G_BLANK;
   if (h.magic == 0 && allZero(&h, sizeof(h))) return G_INVALIDATED;  // swiadomie uniewazniona po nieudanym zapisie
   if (h.magic != PBX_MAGIC) return G_FOREIGN;
@@ -52,7 +52,7 @@ Pokebox::GenClass Pokebox::classify(uint8_t gen, uint32_t &seqOut) {
   uint8_t chunk[256];
   for (size_t off = 0; off < PBX_PAYLOAD; off += sizeof(chunk)) {
     size_t n = PBX_PAYLOAD - off < sizeof(chunk) ? PBX_PAYLOAD - off : sizeof(chunk);
-    if (!flash.read(base + PBX_HEADER_BYTES + off, chunk, n)) return G_CORRUPT;
+    if (!flash.read(base + PBX_HEADER_BYTES + off, chunk, n)) return G_IOERR;
     crc = petSlotCrcUpdate(crc, chunk, n);
   }
   if (crc != h.crc) return G_CORRUPT;
@@ -86,6 +86,15 @@ void Pokebox::begin() {
   GenClass cls[PBX_GEN_COUNT];
   for (uint8_t g = 0; g < PBX_GEN_COUNT; g++) cls[g] = classify(g, seqs[g]);
   for (uint8_t g = 0; g < PBX_GEN_COUNT; g++) {
+    // blad odczytu albo nowszy format w ktorejkolwiek generacji: nie wiemy, co jest najnowsze, wiec nie zapisujemy
+    if (cls[g] == G_IOERR) {
+      st = PBX_NOPART;
+      Serial.printf("POKEBOX: blad odczytu flash, zapis zablokowany do restartu\n");
+      return;
+    }
+  }
+  bool anyNewer = cls[0] == G_NEWER || cls[1] == G_NEWER;
+  for (uint8_t g = 0; g < PBX_GEN_COUNT; g++) {
     if (cls[g] != G_VALID) continue;
     // porownanie z zawinieciem licznika; remis zostawia nizsza generacje
     if (winner < 0 || (int32_t)(seqs[g] - seqs[winner]) > 0) winner = (int8_t)g;
@@ -99,8 +108,14 @@ void Pokebox::begin() {
       return;
     }
     seq = seqs[winner];
-    for (uint16_t i = 0; i < PBX_CAPACITY; i++) slots[i].nick[sizeof(slots[i].nick) - 1] = 0;
     recount();
+    for (uint16_t i = 0; i < PBX_CAPACITY; i++)
+      if (occupied(i)) slots[i].nick[sizeof(slots[i].nick) - 1] = 0;
+    if (anyNewer) {
+      st = PBX_NEWER;  // dane v1 widoczne, ale nic nie zapisujemy: nie skasujemy nowszej generacji
+      Serial.printf("POKEBOX: nowszy format, zapis zablokowany\n");
+      return;
+    }
     st = PBX_OK;
     markInitialized();
     return;
@@ -209,7 +224,11 @@ uint16_t Pokebox::removeIf(bool (*pred)(uint32_t uid, void *ctx), void *ctx) {
   }
   if (!n) return 0;
   recount();
-  if (!commit()) Serial.printf("POKEBOX dedup: zapis sie nie udal, powtorze przy starcie\n");
+  if (!commit()) {
+    Serial.printf("POKEBOX dedup: zapis sie nie udal, duplikaty zostaja do nastepnej proby\n");
+    begin();  // RAM znowu zgodny z flash (duplikaty widoczne), kolejna akcja powtorzy dedup
+    return 0;
+  }
   return n;
 }
 

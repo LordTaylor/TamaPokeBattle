@@ -419,8 +419,8 @@ void setup() {
   petTeam.begin();  // zaraz po pet.begin(): konczy ewentualnie przerwana wymiane druzyny
   pokeboxMarker.begin("pokebox", false);
   pokebox.begin();  // po petTeam.begin(): druzyna i aktywny sa zrodlem prawdy przy duplikatach
-  Serial.printf("POKEBOX state=%u count=%u dup=%u\n", (unsigned)pokebox.state(), (unsigned)pokebox.count(),
-                (unsigned)pokebox_transfer::reconcile(petTeam, pokebox));
+  unsigned pbxDup = pokebox_transfer::reconcile(petTeam, pokebox);
+  Serial.printf("POKEBOX state=%u count=%u dup=%u\n", (unsigned)pokebox.state(), (unsigned)pokebox.count(), pbxDup);
   Serial.printf("SAVE %s spec=%d lv=%u wins=%u losses=%u streak=%u\n",
                 pet.saveLoadedFromNvs ? "loaded" : "created",
                 pet.speciesId, pet.level(), pet.battleWins, pet.battleLosses, pet.battleStreak);
@@ -4963,6 +4963,7 @@ static StrId pokeboxResultText(pokebox_transfer::Result r) {
     case TR_TEAM_FULL: return S_TEAM_FULL;
     case TR_UNAVAILABLE: return S_PBX_LOCKED;
     case TR_BUSY: case TR_JOURNAL: case TR_BAD_INDEX: return S_SWAP_NO;
+    case TR_LEFT_COPY: return S_PBX_TOOK;  // stworek jest po stronie docelowej, kopia zrodlowa zniknie przy dedupie
     default: return S_PBX_FAILED;
   }
 }
@@ -5002,7 +5003,7 @@ void renderCardPokebox() {
     return;
   }
   v.scene(false, true);
-  uint16_t view[PBX_CAPACITY];
+  static uint16_t view[PBX_CAPACITY];  // nie na stosie petli: tapniecie schodzi do NVS i flash
   uint16_t n = pokeboxView(view);
   uint8_t pages = (uint8_t)((n + PB_ROWS - 1) / PB_ROWS);
   if (!pages) pages = 1;
@@ -5011,7 +5012,7 @@ void renderCardPokebox() {
   v.label(CX, 46, 263, 23, title, pocket::gold);
   if (!pokebox.writable()) v.label(CX, 84, 300, 18, T(S_PBX_LOCKED), 0xfacf);
   else if (pbMsg != STR_COUNT) v.label(CX, 84, 300, 18, T(pbMsg), pocket::mint);
-  if (!n) {
+  if (!n && pokebox.writable()) {
     balls::ball(v, CX, 190, 49, 0xf228, true);
     v.panel({43, 258, 380, 60}, 22, pocket::ink);
     v.label(CX, 288, 358, 22, T(S_PBX_EMPTY), pocket::gold);
@@ -5042,12 +5043,12 @@ bool pokeboxCardTap(int16_t x, int16_t y) {
     bool left = balls::accept.hit(x, y), right = balls::cancel.hit(x, y);
     if (pbConfirmRelease) {
       if (left) {
-        lockTouchBrief(400);
+        lockTouchBrief(1800);
         pokeboxApply(pokebox_transfer::release(petTeam, pokebox, pbSelUid), STR_COUNT);
         pbMode = PBM_LIST; pbSelUid = 0; pbConfirmRelease = false;
       } else if (right) { pbConfirmRelease = false; sfxPlay(SFX_TAP); }
     } else if (left) {
-      lockTouchBrief(400);
+      lockTouchBrief(1800);
       auto r = pokebox_transfer::take(petTeam, pokebox, pbSelUid, pokeboxBusy());
       pokeboxApply(r, S_PBX_TOOK);
       if (r == pokebox_transfer::TR_OK) { pbMode = PBM_LIST; pbSelUid = 0; }
@@ -5064,7 +5065,7 @@ bool pokeboxCardTap(int16_t x, int16_t y) {
       pbTeamSel = petTeam.occupied(r - 1) ? (uint8_t)(r - 1) : TEAM_NO_SEL;
       pbMsg = STR_COUNT; sfxPlay(SFX_TAP);
     } else if (balls::accept.hit(x, y) && pbTeamSel < TEAM_SIZE) {
-      lockTouchBrief(400);
+      lockTouchBrief(1800);
       auto res = pokebox_transfer::stow(petTeam, pokebox, pbTeamSel, pokeboxBusy());
       pokeboxApply(res, S_PBX_STOWED);
       if (res == pokebox_transfer::TR_OK) { pbTeamSel = TEAM_NO_SEL; if (!petTeam.count()) pbMode = PBM_LIST; }
@@ -5073,7 +5074,7 @@ bool pokeboxCardTap(int16_t x, int16_t y) {
     }
     return true;
   }
-  uint16_t view[PBX_CAPACITY];
+  static uint16_t view[PBX_CAPACITY];  // nie na stosie petli: tapniecie schodzi do NVS i flash
   uint16_t n = pokeboxView(view);
   uint8_t pages = (uint8_t)((n + PB_ROWS - 1) / PB_ROWS);
   if (balls::prev.hit(x, y) && pbPage > 0) { pbPage--; sfxPlay(SFX_TAP); return true; }

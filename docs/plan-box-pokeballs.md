@@ -358,3 +358,17 @@ Review planu v3 znalazło 3 blokery i kilka uwag ważnych. Wynik i co z tym zrob
   brak backupu Pokeboksu poza urządzeniem; tabela partycji jest częścią formatu (zmiana offsetu `ffat` = utrata Pokeboksu);
   `CORRUPT` z markerem nie ma ścieżki ratunkowej poza `WIPE`; `Trade::receive` nie zna Pokeboksu (klon usuwa dedup).
 - Pamięć: 16 KB statycznie (nie PSRAM): `PetSlot` ma 40 B, nie 72 B.
+
+## Etap 2: po review kodu (Opus)
+
+Poprawione: `PBX_NEWER` także gdy obok poprawnej generacji leży generacja nowszego formatu (downgrade nie skasuje
+nowszych danych); błąd odczytu flash przy starcie blokuje zapis do restartu (nie cofa stanu do starszej generacji);
+nieudany dedup przeładowuje RAM z flash (duplikaty są widoczne i ponawiane przy kolejnej akcji); bufor widoku
+Pokeboksu statyczny (nie na stosie pętli); zablokowany Pokebox nie pokazuje „pusty”; nick rekordów niepoprawnych nie jest
+modyfikowany; `release` duplikatu zwraca `TR_BAD_INDEX`; `LEFT_COPY` pokazuje „wyjęto”; `lockTouchBrief` 1,8 s.
+Testy: zawinięcie `seq` naprawdę sprawdzone, nowsza generacja, błąd odczytu, cofnięcie `stow` po nieudanym `release`.
+Znane, świadomie zostawione: brak fallbacku do Pokeboksu, gdy `put` do drużyny zawiedzie na NVS; `Trade::receive` i
+wyklucie nie sprawdzają `uid` w Pokeboksie (kolizja ~400/2^32, wtedy dedup usuwa mieszkańca Pokeboksu); `WIPE` po
+nieudanym formacie Pokeboksu loguje „skipped”, ale kasuje NVS; w trybie „Wsadź” bez zaznaczenia widać aktywnego.
+Nie zrobione: test na płytce (wymaga zgody), przed/po z prawdziwym ekranem (mockup natywny z tych samych funkcji
+rysujących), aktualizacja `AI_HANDOFF.md`/`README.md` (bez zmian wersji firmware).

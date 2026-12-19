@@ -47,6 +47,7 @@ Result release(const PetTeam &team, Pokebox &box, uint32_t uid) {
   if (box.find(uid) < 0) return TR_BAD_INDEX;
   if (!box.writable()) return TR_UNAVAILABLE;
   reconcile(team, box);
+  if (box.find(uid) < 0) return TR_BAD_INDEX;  // byl duplikatem druzyny: posprzatane
   return box.removeUid(uid) ? TR_OK : TR_WRITE_FAILED;
 }
 
