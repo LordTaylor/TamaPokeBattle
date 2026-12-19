@@ -335,3 +335,26 @@ wracały stwory. Przy blokadzie (CORRUPT/FOREIGN) `WIPE` Pokeboksu nie rusza i l
 - Brak backupu Pokeboksu poza urządzeniem (zadanie późniejsze: kopia na SD). „Erase device” w instalatorze
   kasuje też Pokebox: opisać w UI/README (bez zmian w `web/`, poza zakresem).
 - Test na płytce (zasilanie wyłączone w trakcie zapisu) tylko za zgodą Jarka.
+
+## Etap 2: zmiany po review Opusa (planu)
+
+Review planu v3 znalazło 3 blokery i kilka uwag ważnych. Wynik i co z tym zrobiłam:
+
+- **FOREIGN/CORRUPT po przerwanym pierwszym zapisie blokowały na stałe.** Dodany marker `init` w osobnej przestrzeni NVS
+  (`pokebox`): ustawiany po pierwszej poprawnej generacji. Bez markera wszystko, co nie jest poprawną generacją
+  (stare dane w `ffat`, ślady przerwanego pierwszego zapisu), to `BLANK` i jest inicjalizowane przy pierwszym zapisie.
+  Z markerem brak poprawnej generacji = `CORRUPT`/`FOREIGN`, zapis zablokowany; wyjście: `WIPE` (jawny format).
+  Nowy stan `PBX_NEWER` (nasz magic, nieznana wersja = nowszy firmware): zawsze zablokowany, `format()` odmawia.
+- **Ciche kasowanie rekordów niepoprawnych.** RAM trzyma surowy obraz; rekord niepusty, ale niepoprawny (`petSlotValid`),
+  zajmuje miejsce, jest ukryty i przepisywany bajt w bajt.
+- **Rozjazd RAM/flash po błędzie po zapisie nagłówka.** Po nieudanym zapisie lub weryfikacji nowy nagłówek jest
+  unieważniany (zapis zer, NOR pozwala 1→0), klasa `G_INVALIDATED` jest traktowana jak pusta; remis `seq` wygrywa niższa generacja.
+- Transfer po `uid`, nie po indeksie widoku. Transfery odmawiają przy trwającym trade/PvP/dzienniku (`TR_BUSY`).
+  `stow/take/release` oraz tapnięcie na stronie drużyny najpierw usuwają duplikaty (`reconcile`), więc klon po nieudanym
+  `removeUid` nie przeżyje wymiany ani zwolnienia. Łapanie: unikalny `uid` także względem Pokeboksu, pełna drużyna → Pokebox
+  (dopuszczone też przy `journalPending`, bo Pokebox nie dotyka slotów drużyny).
+- `WIPE`: `pokebox.format()` przed `factoryReset()`.
+- Znane ograniczenia: zapis blokuje pętlę do ~1,6 s w najgorszym przypadku (4 sektory × maks. 400 ms; `lockTouchBrief(400)`);
+  brak backupu Pokeboksu poza urządzeniem; tabela partycji jest częścią formatu (zmiana offsetu `ffat` = utrata Pokeboksu);
+  `CORRUPT` z markerem nie ma ścieżki ratunkowej poza `WIPE`; `Trade::receive` nie zna Pokeboksu (klon usuwa dedup).
+- Pamięć: 16 KB statycznie (nie PSRAM): `PetSlot` ma 40 B, nie 72 B.

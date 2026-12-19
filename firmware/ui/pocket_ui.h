@@ -233,7 +233,7 @@ struct View {
     button(rest,text,run.restUsesLeft?cream:ice,16);
     label(233,433,120,16,pl?"Uciekaj":T(S_RUN_BATTLE));
   }
-  void caughtControls(const char *name,int freeSlots) {
+  void caughtControls(const char *name,int freeSlots,bool boxRoom=false) {
     char text[64];
     const bool pl=gLang==LANG_PL;
     snprintf(text,sizeof text,"%s %s!",pl?"Złapano":T(S_CAUGHT_OK),name);
@@ -248,7 +248,7 @@ struct View {
     }
     oval(233,246,82,12,0x552c);
     label(233,267,318,20,caption(Destination),ink);
-    button(keep,freeSlots?(pl?"Do drużyny":T(S_TEAM)):T(S_TEAM_FULL),freeSlots?gold:0x94f3,22);
+    button(keep,freeSlots?(pl?"Do drużyny":T(S_TEAM)):boxRoom?T(S_PBX_TITLE):T(S_TEAM_FULL),freeSlots||boxRoom?gold:0x94f3,22);
     button(collect,pl?"Do pudełka":T(S_BOX),mint,21);
     snprintf(text,sizeof text,"%s: %d",caption(Slots),freeSlots);
     label(233,429,216,14,text);
