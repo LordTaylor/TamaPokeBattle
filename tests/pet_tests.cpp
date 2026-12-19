@@ -510,14 +510,7 @@ static void testNewPetResetsInteractionAndDecisionDeferrals() {
   pet.eggTap();
   pet.eggTap();
   pet.ageMinutes = FAREWELL_AGE_MIN;
-  pet.declineFarewell();
-  pet.newEgg();
-  pet.chooseStarter(6);
-  pet.eggTap();
-  pet.eggTap();
-  pet.eggTap();
-  pet.ageMinutes = FAREWELL_AGE_MIN;
-  EXPECT_TRUE(pet.wantFarewellButton());
+  EXPECT_TRUE(!pet.wantFarewellButton());  // despedida desactivada: nunca se ofrece
 }
 
 static void testLevelCapsAtOneHundred() {
@@ -645,8 +638,12 @@ static void testCareBonusCapsStreakContribution() {
 static void testFarewellAndRunawayReadiness() {
   Pet pet = hatchedPet(6);
   pet.ageMinutes = FAREWELL_AGE_MIN;
+  EXPECT_TRUE(!pet.canFarewellNow());  // forma final tras 3 dias: ya no se despide
 
-  EXPECT_TRUE(pet.canFarewellNow());
+  pet.ageMinutes = 99UL * MINUTES_PER_LEVEL;  // nivel 100
+  EXPECT_EQ(pet.level(), 100);
+  EXPECT_TRUE(!pet.canFarewellNow());
+  EXPECT_TRUE(!pet.wantFarewellButton());
 
   pet.sleeping = true;
   EXPECT_TRUE(!pet.canFarewellNow());

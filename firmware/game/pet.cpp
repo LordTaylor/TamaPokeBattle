@@ -777,11 +777,10 @@ bool Pet::resolveWildCatch(int16_t dex, bool hit, bool respect, bool shinyVarian
   return true;
 }
 
-// forma final que ya cumplio su ciclo (7 dias): lista para despedirse. La
-// despedida la dispara el usuario con el boton (no salta sola, para que la vea)
+// La despedida automatica ya no existe: el stworek se queda para siempre (a peticion
+// de los jugadores). Soltarlo sigue siendo posible a mano; BYE solo en pruebas por serie.
 bool Pet::canFarewellNow() const {
-  return !isEgg() && !sleeping && ceremony == CER_NONE &&
-         !hasEvolutionPath(speciesId) && ageMinutes >= FAREWELL_AGE_MIN;
+  return false;
 }
 
 // abandono total durante 1h: lista para escaparse. La dispara el usuario con el
