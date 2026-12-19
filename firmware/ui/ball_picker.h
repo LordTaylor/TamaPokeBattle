@@ -6,6 +6,7 @@ using namespace pocket;
 constexpr Rect regions[]={{78,104,310,61},{78,174,310,61},{78,244,310,61},{78,314,310,61}};
 constexpr Rect accept{76,343,148,48}, cancel{242,343,148,48};
 constexpr Rect sortBox{296,75,97,40}, prev{76,344,94,46}, next{296,344,94,46};
+constexpr Rect releaseActive{173,300,120,30};  // profile card: release the active companion
 inline Rect tile(int i) {
   return {i<3?48+i*126:111+(i-3)*126,i<3?123:232,118,102};
 }

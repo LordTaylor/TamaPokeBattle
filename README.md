@@ -75,12 +75,12 @@ the cadence filter confirms real rhythmic steps. Single bumps are rejected.
 - Swipe up: Profile, Personality, Daily, Box, Battle, Medals, Progress,
   Expedition and Steps/Trail cards.
 - Swipe down: clock, language, sound, power saving and help.
-- Hold the Pokémon for three seconds: release dialog.
+- Open the profile: tap the name to rename, or tap **Release** to let the companion go (a confirmation follows).
 - Short PWR press: display on/off. Long PWR press: full power-off.
 
 Four needs decay over time: **FOOD, JOY, ENE and HYG**. Evolution requires the
 species' level and at least three of those four values strictly above 40.
-Evolution, farewell, release and runaway are always shown as decisions and do
+Evolution, release and runaway are always shown as decisions and do
 not complete unseen in the background.
 
 ## Hardware
