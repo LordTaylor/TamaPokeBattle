@@ -1178,14 +1178,6 @@ void handleTouch() {
   } else if (pressed) {  // sigue apoyado
     tXl = x;
     tYl = y;
-    // pulsacion larga sin moverse sobre el bicho -> dialogo de soltar
-    if (!holdFired && !swallowGesture && !galleryOpen && !cardOpen && !kbOpen && !clockOpen && !helpOpen && millis() - tStart > 3000 &&
-        abs(tXl - tX0) < 30 && abs(tYl - tY0) < 30 && inPetZone(tX0, tY0) && tY0 < 260 &&
-        !battleOpen && !gameOpen && !gameMenuOpen && !sackOpen && !feedMenuUntil &&
-        !pet.isEgg() && !confirmUntil && !pet.ceremony) {
-      confirmUntil = millis() + 10000;
-      holdFired = true;
-    }
   } else if (wasPressed) {  // levanta el dedo: resolver gesto
     lastInteract = millis();
     int dx = tXl - tX0, dy = tYl - tY0;
@@ -1448,6 +1440,13 @@ void onTap(int16_t x, int16_t y) {
     }
     else if (cardPage == 0 && inProfilePetPortrait(x, y)) {
       speciesChirpPlay(pet.speciesId, true);
+    }
+    else if (cardPage == 0 && !pet.isEgg() && !pet.ceremony && !pet.evolving() && balls::releaseActive.hit(x,y)) {
+      cardOpen = false; teamCardReset(); pvpCardResetSub();  // the dialog is drawn on the home screen
+      confirmUntil = millis() + 10000;
+      markUiDirty();
+      lockTouchBrief();
+      sfxPlay(SFX_MENU);
     }
     else if (cardPage == 0 && y < 84) openKeyboard(0);  // tocar el nombre = renombrar
     else if (cardPage == 0 && y >= 354 && y < 390) {
@@ -4033,7 +4032,7 @@ void renderCardProfile() {
   snprintf(info, sizeof(info), T(S_INFO_FMT), berry,
            (unsigned long)(pet.ageMinutes / 1440));
   view.label(CX,288,350,16,info,pocket::ink);
-  view.label(CX,317,361,16,gLang==LANG_PL?"Dotknij imienia, żeby je zmienić":T(S_RENAME_HINT),pocket::track);
+  if(!pet.isEgg()) view.button(balls::releaseActive,gLang==LANG_PL?"Wypuść":T(S_RELEASE_BTN),pocket::ice);
   char known[56],frame[32],count[28];
   snprintf(count,sizeof count,T(S_KNOWN_FMT),pet.knownDexCount(),DEX_COUNT);
   snprintf(known,sizeof known,"%s   %s",T((StrId)(S_RANK_TRAINER+pet.collectionRank())),count);
