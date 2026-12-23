@@ -20,7 +20,7 @@ struct Journal {
 #pragma pack(pop)
 
 bool slotValid(const PetSlot &s) {
-  return s.version == PET_SLOT_VERSION && s.speciesId >= 1 && s.speciesId <= DEX_COUNT && s.uid != 0;
+  return petSlotValid(s, DEX_COUNT);
 }
 
 uint32_t journalCrc(const Journal &j) { return petSlotCrc(&j, offsetof(Journal, crc)); }

@@ -14,6 +14,7 @@ class Preferences {
 public:
   int crashAfter = -1;
   bool failWrites = false;  // putBytes zwraca 0 (np. pelne NVS)
+  bool failRemoves = false; // remove zwraca false
 
   void begin(const char *, bool) {}
   void end() {}
@@ -26,6 +27,7 @@ public:
     std::string k(key);
     if (!values.count(k) && !blobs.count(k)) return false;
     tick();
+    if (failRemoves) return false;
     return values.erase(k) + blobs.erase(k) > 0;
   }
 

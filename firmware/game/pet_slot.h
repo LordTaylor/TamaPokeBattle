@@ -44,12 +44,20 @@ static_assert(sizeof(PetSlot) == 40, "PetSlot layout is stored in NVS: bump PET_
 
 inline bool petSlotEmpty(const PetSlot &s) { return s.speciesId <= 0; }
 
-// FNV-1a po bajtach
-inline uint32_t petSlotCrc(const void *data, size_t len) {
+// Slot nadajacy sie do zapisu/odczytu: jedna regula dla druzyny i Pokeboksu
+inline bool petSlotValid(const PetSlot &s, int16_t dexCount) {
+  return s.version == PET_SLOT_VERSION && s.speciesId >= 1 && s.speciesId <= dexCount && s.uid != 0;
+}
+
+// FNV-1a po bajtach; petSlotCrcUpdate() pozwala liczyc CRC kawalkami (start: PET_SLOT_CRC_INIT)
+constexpr uint32_t PET_SLOT_CRC_INIT = 2166136261UL;
+inline uint32_t petSlotCrcUpdate(uint32_t v, const void *data, size_t len) {
   const uint8_t *p = static_cast<const uint8_t *>(data);
-  uint32_t v = 2166136261UL;
   for (size_t i = 0; i < len; i++) v = (v ^ p[i]) * 16777619UL;
   return v;
+}
+inline uint32_t petSlotCrc(const void *data, size_t len) {
+  return petSlotCrcUpdate(PET_SLOT_CRC_INIT, data, len);
 }
 
 // Swiezy osobnik poziomu 1 (zlapany stworek). Rzuty genow (0..20) i uid wstrzykiwane.

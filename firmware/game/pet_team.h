@@ -18,6 +18,7 @@ public:
   int8_t firstFree() const;  // -1 = brak wolnego slotu
   bool hasUid(uint32_t uid) const;
   bool journalPending() const;
+  uint32_t activeUid() const { return pet.uid; }
 
   // externalBusy: wywolujacy (UI) zglasza PvP poza walka, modale, walke z dzikim
   SwapBlock swapBlock(uint8_t i, bool externalBusy) const;

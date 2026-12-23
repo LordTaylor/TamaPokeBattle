@@ -297,3 +297,24 @@ build/pocket_tests: pocket_pages.h species.h
 build/trade.o: trade.cpp trade.h pet_team.h pvp_config.h | build
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 build/pet_team_tests.o: trade.h pvp_config.h
+
+# --- Pokebox (400 osobnikow w surowym flash A/B), transfer z druzyna, awarie zasilania ---
+POKEBOX_TEST_OBJS = build/pokebox_tests.o build/pokebox.o build/pokebox_transfer.o build/pet_team.o build/trade.o $(filter-out build/pet_tests.o,$(PET_TEST_OBJS))
+
+.PHONY: pokebox-test
+test: pokebox-test
+
+pokebox-test: build/pokebox_tests
+	./build/pokebox_tests
+
+build/pokebox_tests: $(POKEBOX_TEST_OBJS)
+	$(CXX) $(CXXFLAGS) $(POKEBOX_TEST_OBJS) -o $@
+
+build/pokebox_tests.o: pokebox_tests.cpp pokebox.h pokebox_flash.h pokebox_transfer.h pet_team.h pet_slot.h stubs/FakeFlash.h stubs/Preferences.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+build/pokebox.o: pokebox.cpp pokebox.h pokebox_flash.h pet_slot.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+build/pokebox_transfer.o: pokebox_transfer.cpp pokebox_transfer.h pokebox.h pet_team.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@

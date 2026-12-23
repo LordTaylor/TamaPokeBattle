@@ -1,0 +1,31 @@
+#pragma once
+#include "pet_team.h"
+#include "pokebox.h"
+
+// Przenoszenie osobnikow miedzy druzyna (NVS) a Pokeboksem (flash). Zawsze najpierw zapis w miejscu
+// docelowym, potem kasowanie zrodla: zanik zasilania w srodku zostawia duplikat, nigdy strate.
+// Duplikat usuwa reconcile() przy starcie (druzyna i aktywny sa zrodlem prawdy).
+namespace pokebox_transfer {
+
+enum Result : uint8_t {
+  TR_OK,
+  TR_BAD_INDEX,      // pusta kulka / brak rekordu o tym uid
+  TR_UNAVAILABLE,    // Pokebox zablokowany (CORRUPT/FOREIGN/NEWER/NOPART)
+  TR_BOX_FULL,
+  TR_TEAM_FULL,
+  TR_JOURNAL,        // niedokonczona wymiana w druzynie
+  TR_BUSY,           // trwa wymiana z innym graczem (trade) albo zajety UI: slot druzyny nie moze sie zmienic
+  TR_WRITE_FAILED,   // zapis nie wyszedl, nic sie nie zmienilo
+  TR_LEFT_COPY,      // stworek jest w miejscu docelowym, ale zrodlo nie dalo sie skasowac (duplikat do startu)
+};
+
+// busy: wywolujacy zglasza trwajacy trade (exchangeGame.active()/pending()) i inne blokady slotow druzyny.
+// Wszystkie trzy najpierw usuwaja z Pokeboksu duplikaty druzyny/aktywnego (jednym zapisem, tylko gdy sa).
+Result stow(PetTeam &team, Pokebox &box, uint8_t teamIndex, bool busy);  // druzyna -> Pokebox
+Result take(PetTeam &team, Pokebox &box, uint32_t uid, bool busy);       // Pokebox -> pierwsza wolna kulka
+Result release(const PetTeam &team, Pokebox &box, uint32_t uid);         // zwolnienie z Pokeboksu, bez nagrody
+
+// Po petTeam.begin(): usuwa z Pokeboksu osobniki, ktore sa tez aktywne lub w druzynie. Zwraca liczbe.
+uint16_t reconcile(const PetTeam &team, Pokebox &box);
+
+}  // namespace pokebox_transfer

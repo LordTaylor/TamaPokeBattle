@@ -236,3 +236,139 @@ Nadal otwarte:
 - brak porównania przed/po (`ui-before-after`) i testu ekranu na płytce poza uruchomieniem;
 - `AI_HANDOFF.md`, `progress.md`, `README.md`, `web/README.md` nieaktualizowane (krok 6);
 - `CARD_COUNT` wynosi teraz 11; Pokebox (etap 2) podbije go do 12.
+
+# Etap 2: Pokebox (wersja 3 planu)
+
+Status: PLAN PRZED KODEM, do review Opusa. Zakres: magazyn 400 osobników (opcja B), transfer drużyna ↔ Pokebox,
+dedup po `uid`, strona UI. Etap 1 (drużyna, `teamsw`) jest w main.
+
+## Rozpoznanie (krok 0)
+
+- Płytka Jarka (`1.37.2-world`, tylko komendy odczytu): save wczytany, drużyna 2/5, wolny stos 258 KB.
+  `NVSSTAT` nie istnieje w publicznym buildzie (diagnostyka), więc wolnego miejsca w NVS nie zmierzyłam i nie
+  będę budować na nim: Pokebox w ogóle nie używa NVS.
+- Partycje (`app3M_fat9M_16MB`): `nvs` 0x9000/20 KB, `app0` 0x10000/3 MB, `app1` 0x310000/3 MB,
+  `ffat` **0x610000, 0x9E0000 (ok. 10,1 MB)**, `coredump` 0xFF0000. Firmware nigdzie nie montuje FFat
+  (grep `FFat|esp_partition` w `firmware/`: brak), więc `ffat` jest wolna.
+- RAM: `PetSlot` ma **40 B**, nie 72 B (plan v1/v2 liczył za dużo). 400 × 40 = **16 000 B**, razem z nagłówkiem
+  16 016 B = 4 sektory po 4 KB. Kopia w RAM to 16 KB statycznie (nie PSRAM: nie ma sensu przy tej wielkości).
+- Czasy flash (z noty układu, nie zmierzone): kasowanie sektora zwykle ~45 ms (maks. ~400 ms), zapis strony 256 B
+  <1 ms. Zapis generacji = 4 sektory ≈ 0,2 s typowo. Pomiar na płytce wymaga zgody (wgranie aplikacji): opisany
+  w „Test na płytce”.
+
+## Magazyn: dwie generacje, surowy flash
+
+- Dwie generacje po 4 sektory (`PBX_GEN_BYTES = 0x4000`) na początku partycji `ffat`: gen 0 = offset 0,
+  gen 1 = offset 0x4000. Reszta partycji nietknięta.
+- Układ generacji: `[0..16)` nagłówek `{magic 'PBX1', version, seq u32, count u16, crc u32}`, `[16..16016)` 400 rekordów
+  `PetSlot` po 40 B (puste = zera). CRC (FNV z `pet_slot.h`) obejmuje całą ładunkową część + pola nagłówka.
+- **Zapis**: zmiana w RAM → wybór generacji niebędącej obecnie zwycięską → kasowanie 4 sektorów → zapis rekordów →
+  zapis nagłówka **na końcu** (nagłówek poprawny = całość zapisana) → odczyt zwrotny i weryfikacja CRC → dopiero wtedy
+  zmiana uznana (`seq+1`, zamiana generacji). Błąd na dowolnym kroku: zmiana w RAM cofnięta, stan na flash bez zmian
+  (poprzednia generacja nietknięta).
+- **Odczyt przy starcie**: obie generacje; poprawna = magic + wersja + CRC; wygrywa większy `seq`.
+  Stany: `PBX_OK` (≥1 poprawna), `PBX_BLANK` (obie z nagłówkiem samych 0xFF: świeża partycja → pusty Pokebox, zapis dozwolony),
+  `PBX_CORRUPT` (jakikolwiek nagłówek z magic, ale żadna generacja poprawna → **zapis zablokowany**, nic nie nadpisujemy),
+  `PBX_FOREIGN` (nagłówek nie jest ani 0xFF, ani magic: partycja ma cudze dane, np. FAT; **zapis zablokowany**),
+  `PBX_NOPART` (brak partycji `ffat`: zapis zablokowany).
+- Zużycie: każdy transfer to jeden zapis, generacje na przemian: przy 100 tys. cykli kasowania sektora to rząd 200 tys.
+  transferów na generację. Nieistotne dla gry.
+- Rekord po wczytaniu przechodzi `slotValid()`; zły rekord jest pomijany (log), reszta zostaje.
+
+## Abstrakcja i testy
+
+- `pokebox_store.h`: interfejs `PokeboxFlash` (`size()`, `read`, `eraseGen`, `write`). Produkcja: `esp_partition_*`
+  (`pokebox_flash_esp.cpp`, tylko ESP). Test: `FakeFlash` w pamięci z modelem NOR (zapis tylko 1→0, kasowanie do 0xFF),
+  wstrzyknięciem awarii „po N operacjach” z **rwanym zapisem** (część bajtów zapisana) oraz błędem odczytu/zapisu/kasowania.
+- `pokebox.h/.cpp`: klasa `Pokebox` (jedna klasa na plik): `begin()`, `state()`, `writable()`, `count()`, `at(i)`,
+  `find(uid)`, `add(slot)` (pierwszy wolny indeks), `removeAt(i)`, `clear()` (dla `WIPE`), `dedup(...)`.
+
+## Transfer (zachowuje reguły planu v2)
+
+- **Wsadź** (team i → Pokebox): wymagane `writable()`, wolne miejsce, brak `uid` w Pokeboksie. Kolejność:
+  `box.add(slot)` (zapis + weryfikacja) → `team.release(i)`. Zanik zasilania pomiędzy = duplikat, nigdy strata.
+  Jeśli `release` się nie powiedzie, `box.removeAt` cofa wstawienie (zostaje w drużynie).
+- **Wyjmij** (Pokebox i → wolny slot drużyny): `team.put(slot)` → `box.removeAt(i)`. Zanik między = duplikat.
+  Jeśli usunięcie z Pokeboksu się nie uda, stworek jest w drużynie, a w Pokeboksie zostaje kopia (zostanie
+  usunięta przy starcie przez dedup; w runtime toast ostrzegawczy, bez utraty).
+- **Dedup przy starcie** (po `petTeam.begin()`): każdy rekord Pokeboksu, którego `uid` jest u aktywnego albo w drużynie,
+  usuwamy, **jednym zapisem** generacji. Nigdy odwrotnie (drużyna jest źródłem prawdy, bo wymiana aktywnego
+  idzie przez dziennik).
+- Aktywny ↔ Pokebox tylko przez drużynę. Blokada wymiany ma sens tylko dla aktywnego, transfer drużyna ↔ Pokebox
+  nie rusza aktywnego, więc nie podlega `SwapBlock` (blokuje go `journalPending()` i `exchangeGame.pending()`).
+- Zamrożenie: osobniki w Pokeboksie są rekordami, nie `Pet`, więc nic ich nie tyka.
+
+## Łapanie
+
+Zmiana względem etapu 1: pełna drużyna → złapany idzie do Pokeboksu (pytanie „Zatrzymać?” bez zmian). Brak miejsca
+w obu albo Pokebox zablokowany (`!writable()`) → tylko dex + komunikat (jak dziś przy pełnej drużynie).
+
+## WIPE
+
+`factoryReset()` czyści NVS; dodaję `pokebox.clear()` (zapis pustej generacji) w komendzie `WIPE`, żeby po wipe nie
+wracały stwory. Przy blokadzie (CORRUPT/FOREIGN) `WIPE` Pokeboksu nie rusza i loguje to.
+
+## UI
+
+- Nowa strona karty **11** (`CARD_COUNT` 11 → 12): „Pokebox n/400”, 5 wierszy na stronę (`balls::entry`), paginacja
+  `<` `>`, sortowanie po numerze dexu (stabilnie po `uid`), dotknięcie wiersza = zaznaczenie, przycisk **Wyjmij**
+  (aktywny tylko przy wolnej kulce) i **Zwolnij** (potwierdzenie). **Wsadź**: na stronie drużyny (kulka zaznaczona),
+  przycisk „Do Pokeboksu” zastępuje „Wypuść”? Nie: dochodzi czwarty mały przycisk; do ustalenia na przed/po.
+- Stany błędu: `CORRUPT/FOREIGN/NOPART` → strona pokazuje komunikat, akcje wyłączone.
+- Teksty w 7 językach w `i18n.cpp`, test i18n musi przejść. Przed/po ekranu.
+
+## Testy natywne (nowe, tylko pamięć)
+
+1. round-trip: wypełniony Pokebox 400, restart, wszystkie pola identyczne;
+2. awaria po każdej operacji flash (`erase`, `write`, `write` nagłówka) przy `add`: po restarcie stan = przed albo po, nigdy nic pośredniego;
+3. rwany zapis nagłówka: generacja odrzucona, poprzednia wygrywa;
+4. uszkodzenie jednego bajtu w zwycięskiej generacji: fallback na poprzednią; w obu: `CORRUPT`, zapis zablokowany, dane nietknięte;
+5. `BLANK` vs `FOREIGN`;
+6. dedup: duplikat po awarii `Wsadź` i `Wyjmij`, jedna zmiana flash;
+7. transfer end-to-end z `PetTeam` i stubem NVS: przerwanie po każdym zapisie (NVS i flash), stan końcowy zawsze bez straty (suma uid zachowana);
+8. pełny Pokebox, `uid` zduplikowany, błąd zapisu (`failWrites`), cofnięcie w RAM.
+
+## Ryzyka etapu 2
+
+- Zapis 4 sektorów blokuje loop ~0,2–0,5 s (cache flash wyłączony na czas kasowania; ESP-NOW/PvP zablokowane
+  przez transfer, który jest akcją gracza): transfer odrzucany w PvP (`pvpAppActive()`).
+- Brak backupu Pokeboksu poza urządzeniem (zadanie późniejsze: kopia na SD). „Erase device” w instalatorze
+  kasuje też Pokebox: opisać w UI/README (bez zmian w `web/`, poza zakresem).
+- Test na płytce (zasilanie wyłączone w trakcie zapisu) tylko za zgodą Jarka.
+
+## Etap 2: zmiany po review Opusa (planu)
+
+Review planu v3 znalazło 3 blokery i kilka uwag ważnych. Wynik i co z tym zrobiłam:
+
+- **FOREIGN/CORRUPT po przerwanym pierwszym zapisie blokowały na stałe.** Dodany marker `init` w osobnej przestrzeni NVS
+  (`pokebox`): ustawiany po pierwszej poprawnej generacji. Bez markera wszystko, co nie jest poprawną generacją
+  (stare dane w `ffat`, ślady przerwanego pierwszego zapisu), to `BLANK` i jest inicjalizowane przy pierwszym zapisie.
+  Z markerem brak poprawnej generacji = `CORRUPT`/`FOREIGN`, zapis zablokowany; wyjście: `WIPE` (jawny format).
+  Nowy stan `PBX_NEWER` (nasz magic, nieznana wersja = nowszy firmware): zawsze zablokowany, `format()` odmawia.
+- **Ciche kasowanie rekordów niepoprawnych.** RAM trzyma surowy obraz; rekord niepusty, ale niepoprawny (`petSlotValid`),
+  zajmuje miejsce, jest ukryty i przepisywany bajt w bajt.
+- **Rozjazd RAM/flash po błędzie po zapisie nagłówka.** Po nieudanym zapisie lub weryfikacji nowy nagłówek jest
+  unieważniany (zapis zer, NOR pozwala 1→0), klasa `G_INVALIDATED` jest traktowana jak pusta; remis `seq` wygrywa niższa generacja.
+- Transfer po `uid`, nie po indeksie widoku. Transfery odmawiają przy trwającym trade/PvP/dzienniku (`TR_BUSY`).
+  `stow/take/release` oraz tapnięcie na stronie drużyny najpierw usuwają duplikaty (`reconcile`), więc klon po nieudanym
+  `removeUid` nie przeżyje wymiany ani zwolnienia. Łapanie: unikalny `uid` także względem Pokeboksu, pełna drużyna → Pokebox
+  (dopuszczone też przy `journalPending`, bo Pokebox nie dotyka slotów drużyny).
+- `WIPE`: `pokebox.format()` przed `factoryReset()`.
+- Znane ograniczenia: zapis blokuje pętlę do ~1,6 s w najgorszym przypadku (4 sektory × maks. 400 ms; `lockTouchBrief(400)`);
+  brak backupu Pokeboksu poza urządzeniem; tabela partycji jest częścią formatu (zmiana offsetu `ffat` = utrata Pokeboksu);
+  `CORRUPT` z markerem nie ma ścieżki ratunkowej poza `WIPE`; `Trade::receive` nie zna Pokeboksu (klon usuwa dedup).
+- Pamięć: 16 KB statycznie (nie PSRAM): `PetSlot` ma 40 B, nie 72 B.
+
+## Etap 2: po review kodu (Opus)
+
+Poprawione: `PBX_NEWER` także gdy obok poprawnej generacji leży generacja nowszego formatu (downgrade nie skasuje
+nowszych danych); błąd odczytu flash przy starcie blokuje zapis do restartu (nie cofa stanu do starszej generacji);
+nieudany dedup przeładowuje RAM z flash (duplikaty są widoczne i ponawiane przy kolejnej akcji); bufor widoku
+Pokeboksu statyczny (nie na stosie pętli); zablokowany Pokebox nie pokazuje „pusty”; nick rekordów niepoprawnych nie jest
+modyfikowany; `release` duplikatu zwraca `TR_BAD_INDEX`; `LEFT_COPY` pokazuje „wyjęto”; `lockTouchBrief` 1,8 s.
+Testy: zawinięcie `seq` naprawdę sprawdzone, nowsza generacja, błąd odczytu, cofnięcie `stow` po nieudanym `release`.
+Znane, świadomie zostawione: brak fallbacku do Pokeboksu, gdy `put` do drużyny zawiedzie na NVS; `Trade::receive` i
+wyklucie nie sprawdzają `uid` w Pokeboksie (kolizja ~400/2^32, wtedy dedup usuwa mieszkańca Pokeboksu); `WIPE` po
+nieudanym formacie Pokeboksu loguje „skipped”, ale kasuje NVS; w trybie „Wsadź” bez zaznaczenia widać aktywnego.
+Nie zrobione: test na płytce (wymaga zgody), przed/po z prawdziwym ekranem (mockup natywny z tych samych funkcji
+rysujących), aktualizacja `AI_HANDOFF.md`/`README.md` (bez zmian wersji firmware).
