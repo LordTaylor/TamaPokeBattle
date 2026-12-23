@@ -2,6 +2,13 @@
 
 Stand: 2026-11-05 (Versionsangaben abgeglichen; Chronik bis 1.36.1 und lokaler 1.36.2-Kandidat ergänzt)
 
+## World-Edition (LordTaylor/TamaPokeBattle)
+
+Aktueller öffentlicher Release: `1.38.0-world`, gebaut mit `tools/build_world.sh`, Installer unter
+<https://lordtaylor.github.io/TamaPokeBattle/> (Quelle `web/pages/`). Neu: Pokébox, Favoriten, Dex-Filter und
+vollständige Sicherung im Format TBK5 (`firmware/game/backup_*`, `web/pages/backup*.js`, `tools/backup_cli.py`).
+Die Angaben unten beschreiben die ältere Gen-3-Linie.
+
 ## Projekt und Hardware
 
 Dieses Repository ist eine stark erweiterte, community-orientierte Firmware für

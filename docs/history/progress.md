@@ -2,6 +2,13 @@
 
 Stand: 2026-11-05
 
+## World edition
+
+- Public release `1.38.0-world`, built with `tools/build_world.sh` and served from `web/pages/` at
+  <https://lordtaylor.github.io/TamaPokeBattle/>.
+- New since 1.37.2: Pokébox for 400 creatures, favourites, Dex filters, full TBK5 backup with restore and undo.
+- The sections below describe the older Gen‑3 line.
+
 ## Current state
 
 - Active branch: `local/full-gen3`; rollback tag: `local-before-gen3`.

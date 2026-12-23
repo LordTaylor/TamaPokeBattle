@@ -1,5 +1,12 @@
 # TamaPoke web installers
 
+## World installer
+
+`pages/` is the source of <https://lordtaylor.github.io/TamaPokeBattle/>. `tools/build_pages.py` stages it with
+`manifest-world.json` and the four `1.38.0-world` images. `pages/backup.js` speaks the backup protocol of
+`firmware/game/backup_usb.h`, `pages/backup-ui.js` holds the buttons and texts.
+`world.html` is the same firmware for a local server.
+
 ## Current public installer
 
 End users currently use:

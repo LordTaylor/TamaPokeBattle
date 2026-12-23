@@ -1,7 +1,7 @@
 # TamaPoke World
 
 [![Install over USB](https://img.shields.io/badge/Install_over_USB-GitHub_Pages-07584a)](https://lordtaylor.github.io/TamaPokeBattle/)
-[![Get the release](https://img.shields.io/badge/download-1.37.2--world-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.37.2-world)
+[![Get the release](https://img.shields.io/badge/download-1.38.0--world-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.38.0-world)
 ![Pokédex](https://img.shields.io/badge/species-984-e45242)
 ![Regions](https://img.shields.io/badge/regions-10-4857a5)
 
@@ -9,7 +9,7 @@ Raise a companion on the **Waveshare ESP32-S3-Touch-AMOLED-1.75**. Walk to meet 
 
 > **Thank you, [ShadowEnemyx](https://github.com/ShadowEnemyx/TamaPoke), for sharing the expanded TamaPoke project that we forked to build World.** Your work on the round display, care and exploration gave us a game we could pick up and play together. Thank you to [socquique](https://github.com/socquique/TamaPoke) for creating the original TamaPoke, and to the SpriteCollab artists for bringing these companions to life.
 
-**[Install in your browser](https://lordtaylor.github.io/TamaPokeBattle/)** · [Download the installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.37.2-world/TamaPoke-World-1.37.2.zip) · [All files and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.37.2-world) · [Instrukcja po polsku](WORLD_PL.md)
+**[Install in your browser](https://lordtaylor.github.io/TamaPokeBattle/)** · [Download the installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.38.0-world/TamaPoke-World-1.38.0.zip) · [All files and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.38.0-world) · [Instrukcja po polsku](WORLD_PL.md)
 
 ![Three pages of the region picker captured on a 466 × 466 board](docs/pocket/Regiony.png)
 
@@ -21,12 +21,22 @@ Open the **[World USB installer](https://lordtaylor.github.io/TamaPokeBattle/)**
 
 ### Alternative local installer
 
-1. Download and extract **TamaPoke-World-1.37.2.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
+1. Download and extract **TamaPoke-World-1.38.0.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
 2. Open a terminal in the extracted folder containing `world.html`. Run `python3 -m http.server 8000 --bind 127.0.0.1` (Windows: `py -m http.server 8000 --bind 127.0.0.1`).
-3. Open [the local installer](http://127.0.0.1:8000/world.html), click **Install 1.37.2-world**, and select the board. Wait for the restart, then stop the server with Ctrl+C.
-4. The built-in graphics work without a card. For more animations, extract **TamaPoke-World-1.37.2-microSD.zip** to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
+3. Open [the local installer](http://127.0.0.1:8000/world.html), click **Install 1.38.0-world**, and select the board. Wait for the restart, then stop the server with Ctrl+C.
+4. The built-in graphics work without a card. For more animations, extract **TamaPoke-World-1.38.0-microSD.zip** to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
 
-> **Updating?** Back up your game first. Keep **Erase device** unchecked and use the same 16 MB partition layout. A game export alone does not include the reserve team or trainer name. Keep a full NVS backup if you need to restore those. The older Gen 3 installer in `web/index.html` serves 1.36.2. Use **world.html** for this release.
+> **Updating?** Back up your game first. Keep **Erase device** unchecked and use the same 16 MB partition layout. On versions before 1.38 the backup holds only the active companion and progress, without the reserve team or trainer name. Save again after updating to get the full file. The older Gen 3 installer in `web/index.html` serves 1.36.2. Use **world.html** for this release.
+
+## Back up and restore
+
+Open the [installer page](https://lordtaylor.github.io/TamaPokeBattle/#backup) in desktop Chrome or Edge.
+
+- **Save backup** writes one file with your active companion, team, Pokébox, Pokédex, progress and settings. It stays on your computer. It also contains the nicknames from your battle history and the board IDs behind your badges.
+- **Restore from file** checks the file, shows what will change and saves your current game first. The board then restarts. If power is lost, it finishes on the next start.
+- **Undo last restore** brings back the game from before the restore.
+
+Full restore and undo need version 1.38 or newer on the board. Keep it connected until the page says it is done. From a terminal, `python3 tools/backup_cli.py save` does the same (it needs `pyserial`).
 
 ## Your first game
 
@@ -42,7 +52,11 @@ Check the effectiveness percentage before choosing an attack. When you get a cha
 
 ### Collect and trade
 
-**Box** records species. **Team** holds one active companion and up to five playable reserves. For trading, keep the catch in a free team slot.
+**Box** records species. **Team** holds one active companion and up to five playable reserves. The **Pokébox** stores up to 400 more. For trading, keep the catch in a free team slot.
+
+- Mark a favourite with the heart. It cannot be released, traded away or run off.
+- To release a creature, hold the button for two seconds.
+- Filter the Pokébox by favourites, Shiny or region, and the Pokédex by missing species.
 
 1. On both boards, open **Team**, select an occupied reserve ball and tap **Trade**.
 2. Compare the four-digit code and both offers. Only confirm if both screens agree. Keep the devices close until both finish.
