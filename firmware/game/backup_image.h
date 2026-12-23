@@ -106,4 +106,8 @@ PetSlot slotAt(const uint8_t *records, uint16_t index);
 
 uint32_t crc32(const void *data, size_t length, uint32_t previous = 0);
 
+// Odroznia obrazy. Suma calego pliku sie do tego nie nadaje: plik konczy sie wlasnym CRC,
+// wiec CRC32 kazdego poprawnego pliku razem z nim jest ta sama stala.
+uint32_t imageId(const uint8_t *data, size_t length);
+
 }  // namespace backup_image

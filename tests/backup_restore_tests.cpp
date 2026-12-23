@@ -574,7 +574,7 @@ struct Usb {
       EXPECT_EQ(crc32(chunk, got), sum);
       out.insert(out.end(), chunk, chunk + got);
     }
-    EXPECT_EQ(crc32(out.data(), out.size()), crc);
+    EXPECT_EQ(imageId(out.data(), out.size()), crc);
     return out;
   }
   static std::string chunkLine(const Bytes &file, size_t at, size_t n) {
@@ -586,7 +586,7 @@ struct Usb {
   }
   std::string upload(const Bytes &file) {
     char crc[12];
-    snprintf(crc, sizeof(crc), "%08x", (unsigned)crc32(file.data(), file.size()));
+    snprintf(crc, sizeof(crc), "%08x", (unsigned)imageId(file.data(), file.size()));
     EXPECT_TRUE(ask("BKPUT " + std::to_string(file.size()) + " " + crc) == "BK PUT ok");
     for (size_t at = 0; at < file.size(); at += BackupUsb::CHUNK_BYTES)
       ask(chunkLine(file, at, std::min<size_t>(BackupUsb::CHUNK_BYTES, file.size() - at)));
@@ -595,6 +595,20 @@ struct Usb {
 };
 
 static bool has(const std::string &line, const char *part) { return line.find(part) != std::string::npos; }
+
+// Dwa rozne obrazy nie moga miec tej samej sumy w dzienniku ani w potwierdzeniu
+static void testImageId() {
+  Storage a = game("ALFA", 1000, 4, 12), b = game("BETA", 5000, 4, 12);
+  const Bytes x = fileOf(a), y = fileOf(b);
+  EXPECT_EQ(crc32(x.data(), x.size()), crc32(y.data(), y.size()));  // dlatego nie calosc
+  EXPECT_TRUE(imageId(x.data(), x.size()) != imageId(y.data(), y.size()));
+  Usb u(a);
+  u.upload(x);
+  char other[24];
+  snprintf(other, sizeof(other), "BKCOMMIT %08x", (unsigned)imageId(y.data(), y.size()));
+  EXPECT_TRUE(u.ask(other) == "BK ERR crc");
+  u.ask("BKEND");
+}
 
 static void testUsb() {
   Storage a = game("ALFA", 1000, 4, 30), b = game("BETA", 5000, 1, 7);
@@ -624,7 +638,7 @@ static void testUsb() {
     EXPECT_TRUE(u.ask("BKPUT 99999 0") == "BK ERR too-big");
     EXPECT_TRUE(u.ask("BKUNDO") == "BK ERR no-undo");
     char put[40];
-    snprintf(put, sizeof(put), "BKPUT %u %08x", (unsigned)file.size(), (unsigned)crc32(file.data(), file.size()));
+    snprintf(put, sizeof(put), "BKPUT %u %08x", (unsigned)file.size(), (unsigned)imageId(file.data(), file.size()));
     u.ask(put);
     u.usb.tick(gMockMillis - 1);  // zegar petli sprzed polecenia nie zwalnia bufora
     EXPECT_TRUE(u.ask(Usb::chunkLine(file, 1024, 100)) == "BK ERR gap");
@@ -716,6 +730,7 @@ int main() {
   testFailures();
   testDamagedBoxUndo();
   testUnknownTeamSlot();
+  testImageId();
   testPrepare();
   testUsb();
   testBase64();

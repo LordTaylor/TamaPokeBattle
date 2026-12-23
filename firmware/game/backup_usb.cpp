@@ -173,7 +173,7 @@ BackupUsb::Result BackupUsb::get(const char *args) {
       return error("no-image");
     }
     received = bytes;
-    snprintf(line, sizeof(line), "BK GET bytes=%u crc=%08lx", (unsigned)bytes, (unsigned long)crc32(buffer, bytes));
+    snprintf(line, sizeof(line), "BK GET bytes=%u crc=%08lx", (unsigned)bytes, (unsigned long)imageId(buffer, bytes));
     os.send(line);
     return HANDLED;
   }
@@ -189,7 +189,7 @@ BackupUsb::Result BackupUsb::get(const char *args) {
   }
   received = bytes = report.bytes;
   snprintf(line, sizeof(line), "BK GET bytes=%u crc=%08lx hasbox=%d damaged=%u duplicates=%u unknown=%u", (unsigned)bytes,
-           (unsigned long)crc32(buffer, bytes), report.hasBox, report.damagedTeam, report.duplicates, report.boxUnknown);
+           (unsigned long)imageId(buffer, bytes), report.hasBox, report.damagedTeam, report.duplicates, report.boxUnknown);
   os.send(line);
   return HANDLED;
 }
@@ -241,7 +241,7 @@ BackupUsb::Result BackupUsb::restore(const char *args, bool commit) {
   if (commit && !number(args, confirmed, 16)) return error("args");
   if (!buffer || !bytes) return error("no-file");
   if (received != bytes) return error("incomplete");
-  if (crc32(buffer, bytes) != wantCrc || (commit && confirmed != wantCrc)) return error("crc");
+  if (imageId(buffer, bytes) != wantCrc || (commit && confirmed != wantCrc)) return error("crc");
   const char *why = blocked();
   if (why) return error("busy", why);
   if (box.state() == PBX_NOPART || box.state() == PBX_NEWER) return error("box-locked");
@@ -291,7 +291,7 @@ BackupUsb::Result BackupUsb::undo(const char *args) {
   Info before;
   const size_t n = store.load(BackupStore::PREVIOUS, image.data, before);
   if (!n) return error("no-undo");
-  const uint32_t crc = crc32(image.data, n);
+  const uint32_t crc = imageId(image.data, n);
   if (!*args) {
     char line[200];
     snprintf(line, sizeof(line), "BK UNDO crc=%08lx created=%lu active=%d team=%u box=%u rawbox=%d now_active=%d now_team=%u now_box=%u",

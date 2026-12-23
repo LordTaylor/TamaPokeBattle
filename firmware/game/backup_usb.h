@@ -4,6 +4,7 @@
 
 // Protokol kopii zapisu przez USB: jedna linia polecenia, odpowiedzi zaczynaja sie od "BK ".
 // Dane ida kawalkami do 1 KiB w base64 z CRC, wiec zgubiony kawalek mozna powtorzyc.
+// <crc> calego pliku to imageId(): CRC32 bez czterech ostatnich bajtow.
 //
 //   BKINFO <n>                  stan plytki; n wraca w odpowiedzi
 //   BKGET [PREV|NEXT]           kopia do bufora (albo obraz z poczekalni)

@@ -1,4 +1,5 @@
 #include "backup_store.h"
+#include "backup_codec.h"
 #include "backup_restore.h"
 #include <stddef.h>
 #include <string.h>
@@ -53,7 +54,7 @@ size_t BackupStore::load(Which which, uint8_t *buffer, Info &info) {
   const uint8_t i = which == TARGET ? j.target : 1 - j.target;
   const uint32_t n = j.bytes[i];
   if (!stage.present() || !buffer || !n || n > MAX_BYTES || !stage.read(i * AREA_BYTES, buffer, n)) return 0;
-  if (crc32(buffer, n) != j.crc[i] || parseStored(buffer, n, info) != IMG_OK) return 0;
+  if (imageId(buffer, n) != j.crc[i] || parseStored(buffer, n, info) != IMG_OK) return 0;
   uint32_t raw;
   if ((info.header.kind & KIND_BOX_RAW) && (!flashCrc(stage, RAW_AT, PBX_FLASH_BYTES, raw) || raw != j.rawCrc)) return 0;
   return n;
@@ -62,8 +63,9 @@ size_t BackupStore::load(Which which, uint8_t *buffer, Info &info) {
 bool BackupStore::writeImage(uint8_t index, const uint8_t *data, size_t bytes) {
   uint32_t got;
   const uint32_t at = index * AREA_BYTES;
-  return bytes && bytes <= MAX_BYTES && stage.erase(at, AREA_BYTES) && stage.write(at, data, bytes) &&
-         flashCrc(stage, at, bytes, got) && got == crc32(data, bytes);
+  return bytes > CRC_BYTES && bytes <= MAX_BYTES && stage.erase(at, AREA_BYTES) && stage.write(at, data, bytes) &&
+         flashCrc(stage, at, bytes, got) && got == crc32(data, bytes) &&
+         flashCrc(stage, at, bytes - CRC_BYTES, got) && got == imageId(data, bytes);
 }
 
 // Surowe bajty Pokeboksu w jedna albo druga strone
@@ -95,9 +97,9 @@ BackupStore::Stage BackupStore::commit(const uint8_t *target, size_t targetBytes
   if (boxDamaged() && !copyBox(true, next.rawCrc)) return ST_WRITE_FAILED;
   if (!writeImage(previous, current, currentBytes) || !writeImage(next.target, target, targetBytes)) return ST_WRITE_FAILED;
   next.bytes[previous] = (uint32_t)currentBytes;
-  next.crc[previous] = crc32(current, currentBytes);
+  next.crc[previous] = imageId(current, currentBytes);
   next.bytes[next.target] = (uint32_t)targetBytes;
-  next.crc[next.target] = crc32(target, targetBytes);
+  next.crc[next.target] = imageId(target, targetBytes);
   return decide(next);
 }
 
@@ -109,7 +111,7 @@ BackupStore::Stage BackupStore::commitUndo(const uint8_t *current, size_t curren
   const uint8_t wanted = 1 - j.target;
   Header h = {};
   uint32_t got;
-  if (!j.bytes[wanted] || !flashCrc(stage, wanted * AREA_BYTES, j.bytes[wanted], got) || got != j.crc[wanted] ||
+  if (j.bytes[wanted] <= CRC_BYTES || !flashCrc(stage, wanted * AREA_BYTES, j.bytes[wanted] - CRC_BYTES, got) || got != j.crc[wanted] ||
       !stage.read(wanted * AREA_BYTES, &h, sizeof(h))) return ST_NO_UNDO;
   if (boxDamaged()) {
     if (h.kind & KIND_BOX_RAW) return ST_RAW_IN_USE;
@@ -117,7 +119,7 @@ BackupStore::Stage BackupStore::commitUndo(const uint8_t *current, size_t curren
   }
   if (!writeImage(j.target, current, currentBytes)) return ST_WRITE_FAILED;  // obraz do cofniecia zostaje nietkniety
   next.bytes[j.target] = (uint32_t)currentBytes;
-  next.crc[j.target] = crc32(current, currentBytes);
+  next.crc[j.target] = imageId(current, currentBytes);
   next.target = wanted;
   return decide(next);
 }

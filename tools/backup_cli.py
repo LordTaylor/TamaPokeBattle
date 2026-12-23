@@ -27,6 +27,11 @@ class BackupError(Exception):
     pass
 
 
+def file_id(data):
+    """CRC without the file's own trailing CRC; including it would give the same number for every valid file."""
+    return zlib.crc32(data[:-4])
+
+
 class Board:
     def __init__(self, port):
         self.port = port
@@ -111,12 +116,12 @@ class Board:
                     break
             else:
                 raise BackupError("transfer failed: damaged data")
-        if zlib.crc32(data) != int(head["crc"], 16):
+        if file_id(data) != int(head["crc"], 16):
             raise BackupError("transfer failed: wrong checksum")
         return data, head
 
     def upload(self, data):
-        crc = f"{zlib.crc32(data):08x}"
+        crc = f"{file_id(data):08x}"
         self.command(f"BKPUT {len(data)} {crc}")
         for at in range(0, len(data), CHUNK):
             chunk = data[at:at + CHUNK]
