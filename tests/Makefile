@@ -240,6 +240,16 @@ test: pvp-ui-text-test
 build/power_status_tests: power_status_tests.cpp power_status.h display_idle.h stubs/Arduino.h | build
 	$(CXX) $(CXXFLAGS) power_status_tests.cpp -o $@
 
+# --- Indeks widocznych gatunkow Pokedexu (filtry, krainy, strony) ---
+.PHONY: dex-index-test
+test: dex-index-test
+
+dex-index-test: build/dex_index_tests
+	./build/dex_index_tests
+
+build/dex_index_tests: dex_index_tests.cpp dex_index.h regions.h dex.h | build
+	$(CXX) $(CXXFLAGS) dex_index_tests.cpp -o $@
+
 # --- PvP battle screen rules (T4.3 UI): round log text, clock, thresholds ---
 PVP_UI_BATTLE_TEST_OBJS = build/pvp_ui_battle_logic_tests.o build/pvp_ui_battle_logic.o build/i18n.o build/pvp_strings.o build/battle.o build/battle_moves.o
 
