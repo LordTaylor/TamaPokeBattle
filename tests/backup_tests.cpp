@@ -72,6 +72,10 @@ struct World {
     pet.battleWins = 43;
     pet.stepsTotal = 123456;
     PetTestAccess::save(pet);
+    nvs().putUChar("lang", 6);  // ustawienia zapisuja inne moduly
+    nvs().putUChar("sndm", 2);
+    nvs().putBool("snd", true);
+    nvs().putBool("psave", true);
     team.begin();
     for (unsigned i = 0; i < members; i++) EXPECT_TRUE(team.put((uint8_t)i, mon(1000 + i)));
     box.begin();
@@ -126,7 +130,7 @@ static void reseal(Bytes &b) {
   memcpy(&h, b.data(), sizeof(h));
   h.total = (uint32_t)b.size();
   memcpy(b.data(), &h, sizeof(h));
-  size_t at = sizeof(h);
+  size_t at = h.headerBytes;
   for (int i = 0; i < h.sections; i++) {
     SectionHeader s;
     memcpy(&s, b.data() + at, sizeof(s));
@@ -305,6 +309,20 @@ static void testVersions() {
   editHeader(b, [](Header &h) { h.minReader = FORMAT + 1; });
   EXPECT_EQ(check(b), IMG_NEWER);
   b = good;
+  editHeader(b, [](Header &h) { h.dexCount = DEX_COUNT + 1; });
+  EXPECT_EQ(check(b), IMG_NEWER);
+  b = good;
+  b.insert(b.begin() + sizeof(Header), 5, 0xEE);  // dluzszy naglowek z przyszlosci
+  editHeader(b, [](Header &h) { h.headerBytes += 5; });
+  EXPECT_EQ(check(b), IMG_OK);
+  for (uint16_t n : { (uint16_t)0, (uint16_t)(sizeof(Header) - 1), (uint16_t)0xFFFF }) {
+    b = good;
+    memcpy(b.data() + offsetof(Header, headerBytes), &n, 2);
+    const uint32_t crc = crc32(b.data(), b.size() - 4);
+    memcpy(b.data() + b.size() - 4, &crc, 4);
+    EXPECT_EQ(check(b), IMG_DAMAGED);
+  }
+  b = good;
   editHeader(b, [](Header &h) { h.format = FORMAT + 1; });  // nowszy, ale zgodny wstecz
   EXPECT_EQ(check(b), IMG_OK);
   Pet old;
@@ -434,6 +452,15 @@ static void testExportDropsDuplicates() {
   EXPECT_EQ(check(b, &info), IMG_OK);
   EXPECT_EQ(info.header.boxCount, 3);
   EXPECT_EQ(info.header.teamCount, 2);
+
+  World same(2, 0);  // aktywny lezy tez w slocie druzyny (przerwana zamiana przy pelnym NVS)
+  same.pet.uid = 1000;
+  PetTestAccess::save(same.pet);
+  EXPECT_EQ(same.make(b, rep), IMG_OK);
+  EXPECT_EQ(rep.duplicates, 1);
+  EXPECT_EQ(check(b, &info), IMG_OK);
+  EXPECT_EQ(info.header.teamCount, 1);
+  EXPECT_EQ(slotAt(info.team, 1).uid, 1001u);
 }
 
 static void testExportReportsDamagedTeam() {
@@ -446,6 +473,10 @@ static void testExportReportsDamagedTeam() {
   BuildReport rep;
   EXPECT_EQ(build(w.nvs(), reloaded, w.box, "x", 0, b.data(), b.size(), rep), IMG_OK);
   EXPECT_EQ(rep.damagedTeam, 1);
+  b.resize(rep.bytes);
+  Info info;
+  EXPECT_EQ(check(b, &info), IMG_OK);
+  EXPECT_EQ(info.header.damagedTeam, 1);
 }
 
 static void testExportWithoutBox() {

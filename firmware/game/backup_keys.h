@@ -132,6 +132,10 @@ constexpr BackupKey BACKUP_KEYS[] = {
 };
 constexpr size_t BACKUP_KEY_COUNT = sizeof(BACKUP_KEYS) / sizeof(BACKUP_KEYS[0]);
 
+// Pliki przechowuja te bloby w calosci. Zmiana rozmiaru = kod czytajacy stara dlugosc, inaczej gra odrzuci stare kopie.
+static_assert(DAILY_GOAL_COUNT == 3 && EXP_ITEM_COUNT == 4 && PVP_HISTORY_SIZE * sizeof(PvpHistoryEntry) == 100 &&
+              PVP_BADGE_BLOB_BYTES == 240, "blob sizes are stored in TBK5 files");
+
 // Celowo poza kopia.
 constexpr const char *BACKUP_SKIPPED[] = {
   "seen",      // przywracanie go usuwa: bez glodu za czas od zrobienia kopii

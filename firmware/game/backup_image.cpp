@@ -59,13 +59,14 @@ int64_t readNumber(uint8_t type, const uint8_t *data) {
   return type == BK_I16 ? (int64_t)(int16_t)raw : (int64_t)raw;
 }
 
-int64_t loadNumber(Preferences &nvs, const BackupKey &k) {
+// fallback wraca takze przy bledzie odczytu, dlatego exportKey() czyta z dwoma roznymi
+int64_t loadNumber(Preferences &nvs, const BackupKey &k, uint8_t fallback) {
   switch (k.type) {
-    case BK_BOOL: return nvs.getBool(k.name, false);
-    case BK_U8: return nvs.getUChar(k.name, 0);
-    case BK_U16: return nvs.getUShort(k.name, 0);
-    case BK_I16: return nvs.getShort(k.name, 0);
-    default: return nvs.getUInt(k.name, 0);
+    case BK_BOOL: return nvs.getBool(k.name, fallback != 0);
+    case BK_U8: return nvs.getUChar(k.name, fallback);
+    case BK_U16: return nvs.getUShort(k.name, fallback);
+    case BK_I16: return nvs.getShort(k.name, fallback);
+    default: return nvs.getUInt(k.name, fallback);
   }
 }
 
@@ -96,7 +97,8 @@ bool exportKey(Writer &w, Preferences &nvs, const BackupKey &k) {
     putKey(w, k, text, (uint16_t)strlen(text));
     return true;
   }
-  const int64_t v = loadNumber(nvs, k);
+  const int64_t v = loadNumber(nvs, k, 0);
+  if (v != loadNumber(nvs, k, 1)) return false;
   uint8_t raw[4];
   const uint8_t n = numberBytes(k.type);
   for (uint8_t i = 0; i < n; i++) raw[i] = (uint8_t)((uint64_t)v >> (8 * i));
@@ -234,7 +236,8 @@ Result parseCreatures(Info &info) {
 }
 
 Result parseSections(const uint8_t *data, size_t end, Info &info) {
-  size_t at = sizeof(Header);
+  size_t at = info.header.headerBytes;
+  if (at < sizeof(Header) || at > end) return IMG_DAMAGED;
   for (uint8_t n = 0; n < info.header.sections; n++) {
     SectionHeader s;
     if (end - at < sizeof(s)) return IMG_DAMAGED;
@@ -305,7 +308,7 @@ Result parse(const uint8_t *data, size_t length, Info &info) {
   uint32_t stored;
   memcpy(&stored, data + end, sizeof(stored));
   if (stored != crc32(data, end)) return IMG_DAMAGED;  // przed wersja: uszkodzony plik nie udaje nowszego
-  if (info.header.minReader > FORMAT) return IMG_NEWER;
+  if (info.header.minReader > FORMAT || info.header.dexCount > DEX_COUNT) return IMG_NEWER;
   Result r = parseSections(data, end, info);
   if (r == IMG_OK) r = parseKeys(info);
   if (r == IMG_OK) r = parseCreatures(info);
@@ -336,8 +339,15 @@ Result build(Preferences &nvs, const PetTeam &team, const Pokebox &box, const ch
     PetSlot s = {};
     key[4] = (char)('0' + i);
     if (team.occupied(i)) {
-      s = team.slot(i);
-      h.teamCount++;
+      const uint32_t uid = team.slot(i).uid;
+      bool repeated = uid == team.activeUid();
+      for (uint8_t k = 0; k < i; k++) repeated |= team.occupied(k) && team.slot(k).uid == uid;
+      if (repeated) {
+        report.duplicates++;
+      } else {
+        s = team.slot(i);
+        h.teamCount++;
+      }
     } else if (nvs.isKey(key)) {
       report.damagedTeam++;
     }
@@ -361,12 +371,16 @@ Result build(Preferences &nvs, const PetTeam &team, const Pokebox &box, const ch
     }
     w.closeSection(section, SEC_BOX);
     h.sections++;
+    report.hasBox = true;
   }
   if (w.overflow) return IMG_TOO_BIG;
 
   memcpy(h.magic, MAGIC, sizeof(MAGIC));
   h.format = h.minReader = FORMAT;
   h.total = (uint32_t)(w.at + CRC_BYTES);
+  h.headerBytes = sizeof(h);
+  h.dexCount = DEX_COUNT;
+  h.damagedTeam = report.damagedTeam;
   h.created = created;
   strncpy(h.fw, fw, sizeof(h.fw) - 1);
   h.activeSpecies = nvs.getShort("dexn", 0);
@@ -376,6 +390,7 @@ Result build(Preferences &nvs, const PetTeam &team, const Pokebox &box, const ch
 
   Info check;
   const Result r = parse(out, h.total, check);
+  report.boxUnknown = check.boxUnknown;
   if (r == IMG_OK) report.bytes = h.total;
   else setWhat(report.what, check.what);
   return r;
