@@ -129,7 +129,7 @@ the separate `1.75C` is a different board.
 | [tools](tools/) | Build scripts, generators and compressed regional assets |
 | [web](web/) | Installer, manifests and firmware images |
 | [tests](tests/) | Native tests, device stubs and browser protocol tests |
-| [docs](docs/) | Game reference, screen previews and [development history](docs/history/) |
+| [docs](docs/) | [World roadmap for Claude Code (PL)](docs/TamaPoke-World-PLAN-Claude-Code.md), game reference, screen previews and [development history](docs/history/) |
 
 ## Build from source
 
