@@ -335,7 +335,7 @@ public:
   uint8_t unlockedCollectionFrameCount() const;
   bool setCollectionFrame(uint8_t frame);
   void setHat(uint8_t id);
-  void setFavorite(bool on);
+  bool setFavorite(bool on);  // false = jajko albo nieudany zapis
   void registerCaught(int16_t dex, bool shinyVariant = false);
   uint16_t nextDexGoal() const;
   uint16_t applyDexRewards();

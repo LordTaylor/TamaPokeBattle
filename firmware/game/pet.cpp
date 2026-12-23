@@ -704,10 +704,14 @@ uint8_t Pet::unlockedCollectionFrameCount() const {
   return (uint8_t)(collectionRank() + 1);
 }
 
-void Pet::setFavorite(bool on) {
-  if (isEgg() || favorite == on) return;
+bool Pet::setFavorite(bool on) {
+  if (isEgg()) return false;
+  if (favorite == on) return true;
   favorite = on;
   save();
+  if (prefs.getUInt("favid", 0) == (on ? uid : 0)) return true;
+  favorite = !on;  // zapis nie wyszedl: nie obiecujemy ochrony, ktora zniknie po restarcie
+  return false;
 }
 
 void Pet::setHat(uint8_t id) {
@@ -797,7 +801,7 @@ bool Pet::canRunawayNow() const {
 }
 
 void Pet::startFarewell() {
-  if (isEgg() || ceremony != CER_NONE) return;
+  if (favorite || isEgg() || ceremony != CER_NONE) return;
   lastEnd = CER_FAREWELL;
   ceremony = CER_FAREWELL;
   ceremonyUntil = millis() + CEREMONY_MS;
@@ -807,7 +811,7 @@ void Pet::startFarewell() {
 }
 
 void Pet::startRunaway() {
-  if (isEgg() || ceremony != CER_NONE) return;
+  if (favorite || isEgg() || ceremony != CER_NONE) return;
   lastEnd = CER_RUNAWAY;
   ceremony = CER_RUNAWAY;
   ceremonyUntil = millis() + CEREMONY_MS;

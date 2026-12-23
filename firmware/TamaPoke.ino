@@ -850,7 +850,7 @@ void handleSerial() {
   if (line.startsWith("SAVEPUT ")) {
     uint32_t size = (uint32_t)line.substring(8).toInt();
     if (size == 0 || size > Pet::BACKUP_MAX_BYTES) { Serial.println("ERR"); return; }
-    if (petTeam.journalPending()) { Serial.println("ERR JOURNAL"); return; }  // niedokonczona zamiana lub wymiana
+    if (petTeam.journalPending()) { Serial.println("ERR"); return; }  // niedokonczona zamiana lub wymiana
     uint8_t backup[Pet::BACKUP_MAX_BYTES];
     Serial.println("OK");
     Serial.setTimeout(6000);
@@ -4900,7 +4900,7 @@ static void toggleTeamFavorite() {
   if (!reserve && pet.isEgg()) return;
   bool ok = !petTeam.journalPending();  // dziennik trzyma kopie rekordu: zmiana flagi rozjechalaby go
   if (ok && reserve) ok = petTeam.setFavorite(teamSel, !petTeam.favorite(teamSel));
-  else if (ok) pet.setFavorite(!pet.favorite);
+  else if (ok) ok = pet.setFavorite(!pet.favorite);
   teamMsg = ok ? STR_COUNT : S_SWAP_NO;
   sfxPlay(ok ? SFX_TAP : SFX_DENY);
   cardDirty = true;
@@ -5178,7 +5178,7 @@ bool pokeboxCardTap(int16_t x, int16_t y) {
       lockTouchBrief(1800);
       auto res = pokebox_transfer::stow(petTeam, pokebox, pbTeamSel, pokeboxBusy());
       pokeboxApply(res, S_PBX_STOWED);
-      if (res == pokebox_transfer::TR_OK) { pbTeamSel = TEAM_NO_SEL; if (!petTeam.count()) pbMode = PBM_LIST; }
+      if (res == pokebox_transfer::TR_OK) { pbFilter = pokebox_view::FILTER_ALL; pbTeamSel = TEAM_NO_SEL; if (!petTeam.count()) pbMode = PBM_LIST; }
     } else if (balls::cancel.hit(x, y)) {
       pbMode = PBM_LIST; pbTeamSel = TEAM_NO_SEL; pbMsg = STR_COUNT; sfxPlay(SFX_TAP);
     }

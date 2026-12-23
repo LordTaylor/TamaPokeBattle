@@ -653,6 +653,9 @@ static void testActiveFavoriteSurvivesSwapAndReboot() {
   w.pet.setFavorite(true);
   w.pet.release();
   EXPECT_EQ(w.pet.ceremony, CER_NONE);
+  w.pet.startRunaway();
+  w.pet.startFarewell();
+  EXPECT_EQ(w.pet.ceremony, CER_NONE);
   w.pet.dbgRunawayReady();
   EXPECT_TRUE(!w.pet.canRunawayNow());
   {
