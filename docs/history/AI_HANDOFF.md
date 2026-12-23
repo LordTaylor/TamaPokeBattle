@@ -4,11 +4,12 @@ Stand: 2026-12-23 (Versionsangaben abgeglichen; Chronik bis 1.36.1 und lokaler 1
 
 ## World-Edition (LordTaylor/TamaPokeBattle)
 
-Aktueller öffentlicher Release: `1.44.1-east-blue`, gebaut mit `tools/build_world.sh`, Installer unter
+Aktueller öffentlicher Release: `1.45.0-east-blue`, gebaut mit `tools/build_world.sh`, Installer unter
 <https://lordtaylor.github.io/TamaPokeBattle/> (Quelle `web/pages/`). Neu seit 1.37.2: Reisen, Inkubator, Liga,
 Album, Accessoires, Raids und Geschenke (`firmware/game/{adventure,encounter,raid,party}.*`, `league.h`), Tausch aus
 der Pokébox, automatische Kopien auf der microSD, Pokébox, Favoriten, Dex-Filter und
 vollständige Sicherung im Format TBK5 (`firmware/game/backup_*`, `web/pages/backup*.js`, `tools/backup_cli.py`).
+Fünf Minispiele haben drei Schwierigkeitsstufen mit jeweils drei Leben. Die Rekorde bleiben gemeinsam. Die zweite Seite der Speisekarte enthält die Beeren.
 Die Box auf dem Startbildschirm öffnet direkt die Pokébox. Das Artenregister bleibt über die Schaltfläche „Gatunki“ erreichbar.
 East Blue steht hinter Paldea. Die IDs 985–994 sind für sieben Begleiter und drei Entwicklungen von Chopper reserviert. Der Pokédex bleibt bei 984 Arten.
 Die Angaben unten beschreiben die ältere Gen-3-Linie.

@@ -53,6 +53,12 @@
 #include "time_utils.h"
 #include "dayphase.h"
 #include "imu.h"
+#include "training_ui.h"
+#include "snack_menu.h"
+bool berryPage=false;
+training::Round arcade;
+int8_t pendingGame=-1;
+training::Difficulty gameLevel=training::Normal;
 #ifdef TAMAPOKE_LOCAL_TEST
 #include "pvp_diag.h"
 #endif
@@ -68,7 +74,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.44.1-east-blue"
+#define FW_VERSION "1.45.0-east-blue"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -688,6 +694,7 @@ uint16_t renderIntervalMs() {
   if (starterEast || (cardOpen && cardPage == ADV_PAGE && advMode == ADV_EAST)) return dimStage ? 320 : 100;
   if (catchRing.active) return 50;
   if (battleOpen) return battleResolved ? 320 : 190;
+  if (gameOpen && gameMode>=5) return arcade.phase==training::Playing ? 40 : 180;
   if (gameOpen || sackOpen) return 115;
   if (galleryOpen || cardOpen || kbOpen || clockOpen || helpOpen || gameMenuOpen) return powerSave ? 650 : 320;
   if (!powerSave) return 100;
@@ -1401,6 +1408,29 @@ void handleTouch() {
     return;
   }
 
+  if (gameOpen && gameMode>=5) {
+    if (pressed) {
+      lastInteract=now;
+      if (!wasPressed && training::exitButton.hit(x,y)) {
+        gameOpen=false;
+        gameMenuOpen=gameMenuDirty=true;
+        lockTouchBrief(240);
+        return;
+      }
+      if (arcade.phase==training::Playing) { if (!swallowGesture) arcade.input(x,y,!wasPressed); }
+      else if (!wasPressed && training::beginButton.hit(x,y)) {
+        if (arcade.phase==training::Result)
+          arcade.prepare(arcade.mode,imuTiltX(),imuTiltY(),gameLevel);
+        arcade.start(now,imuTiltX(),imuTiltY());
+        swallowGesture=true;
+        sfxPlay(SFX_GAME_START);
+      }
+    }
+    if (!pressed) swallowGesture=false;
+    wasPressed=pressed;
+    return;
+  }
+
   if (catchRing.active) {
     if (pressed && !wasPressed) {
       lastInteract=now;
@@ -1559,6 +1589,7 @@ void onSwipe(int dir) {
   }
   if (wildPromptUntil && deadlineActive(millis(), wildPromptUntil)) return;
   if (wildPromptUntil) wildPromptUntil = 0;
+  if (feedMenuUntil) { berryPage=dir<0; feedMenuUntil=millis()+30000; lockTouchBrief(); return; }
   if (gameMenuOpen) return;
   if (gameOpen || kbOpen || clockOpen || battleOpen) return;
   if (cardOpen) {  // dentro de la ficha: cambiar paginas
@@ -1611,9 +1642,14 @@ int8_t gameMenuHit(int16_t x, int16_t y) {
 
 void startGameMenuChoice(uint8_t idx) {
   switch (idx) {
-    case 0: startGame(); break;
-    case 1: startCatchGame(); break;
-    case 2: startMemoGame(); break;
+    case 0: case 1: case 2:
+      if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
+      gameOpen=true; gameMenuOpen=false; gameMode=5+idx;
+      gameOverUntil=0; gameGain=0; gameNewHi=false;
+      arcade.prepare((training::Mode)idx,imuTiltX(),imuTiltY(),gameLevel);
+      swallowGesture=false;
+      lockTouchBrief(220);
+      break;
     case 3: startCleanGame(); break;
     case 4: startTypeGame(); break;
     case 5: gameMenuOpen = false; openAdventure(); sfxPlay(SFX_MENU); break;
@@ -1847,7 +1883,27 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
   if (gameMenuOpen) {
+    if (pendingGame>=0) {
+      int level=training::levelHit(x,y);
+      if (level<0 && !training::exitButton.hit(x,y)) return;
+      uint8_t choice=pendingGame;
+      pendingGame=-1;
+      gameMenuDirty=true;
+      lockTouchBrief(180);
+      if (level>=0) {
+        gameLevel=training::Difficulty(level);
+        startGameMenuChoice(choice);
+      } else sfxPlay(SFX_TAP);
+      return;
+    }
     int8_t hit = gameMenuHit(x, y);
+    if (hit>=0 && hit<5) {
+      pendingGame=hit;
+      gameMenuDirty=true;
+      lockTouchBrief(180);
+      sfxPlay(SFX_TAP);
+      return;
+    }
     if (hit >= 0) { lockTouchBrief(140); startGameMenuChoice((uint8_t)hit); }
     else { gameMenuOpen = false; markUiDirty(); lockTouchBrief(); sfxPlay(SFX_TAP); }
     return;
@@ -1866,6 +1922,22 @@ void onTap(int16_t x, int16_t y) {
     } else {
       wildPromptUntil = 0;
     }
+    return;
+  }
+  if (feedMenuUntil && !choiceKind && !confirmUntil) {
+    if (deadlineReached(millis(),feedMenuUntil) || snacks::close.hit(x,y)) {
+      feedMenuUntil=0; lockTouchBrief(); return;
+    }
+    if ((berryPage?snacks::prev:snacks::next).hit(x,y)) {
+      berryPage=!berryPage; feedMenuUntil=millis()+30000;
+      lockTouchBrief(); sfxPlay(SFX_TAP); return;
+    }
+    int item=pages::hit(x,y,4,snacks::tile);
+    if(item<0)return;
+    if(!berryPage)pet.feedSnack(item);
+    else if(item==3)pet.feedCandy();
+    else pet.feedBerry(item);
+    feedMenuUntil=0; lockTouchBrief(320); sfxPlay(SFX_EAT);
     return;
   }
   if (!choiceKind && !confirmUntil && inExpeditionHudHit(x, y)) {
@@ -1918,16 +1990,6 @@ void onTap(int16_t x, int16_t y) {
     if (!releaseYes.hit(x, y)) confirmUntil = 0;  // TAK dziala tylko przez przytrzymanie
     return;
   }
-  if (feedMenuUntil) {       // selector de comida
-    int item=pages::hit(x,y,4,pages::food);
-    if (deadlineActive(millis(), feedMenuUntil) && item>=0) {
-      if (item == 3) pet.feedCandy();
-      else pet.feedBerry(item);
-      sfxPlay(SFX_EAT);
-    }
-    feedMenuUntil = 0;
-    return;
-  }
   if (pet.isEgg()) {
     pet.eggTap();
     sfxPlay(SFX_TAP);
@@ -1960,7 +2022,7 @@ void onTap(int16_t x, int16_t y) {
     }
     lockTouchBrief(140);
     switch (i) {
-      case pocket::Food: feedMenuUntil = millis()+6000; break;
+      case pocket::Food: berryPage=false; feedMenuUntil = millis()+30000; lockTouchBrief(); break;
       case pocket::Play: gameMenuOpen = gameMenuDirty = true; break;
       case pocket::Sleep: pet.toggleLight(); break;
       case pocket::Wash: startBath(); return;
@@ -2305,6 +2367,17 @@ void render() {
     renderGallery();
     return;
   }
+  if (feedMenuUntil) {
+    if (deadlineReached(millis(),feedMenuUntil) || pet.sleeping || pet.isEgg() || pet.ceremony || choiceKind || confirmUntil) feedMenuUntil=0;
+    else {
+      pocket::View v{gfx->getFramebuffer()};
+      snacks::draw(v,berryPage,pet.berryKnown,pet.speciesId%3,[](int i,int x,int y){
+        drawMap(i==0?SPR_ICON_FOOD:i==1?SPR_ICON_BERRY_B:i==2?SPR_ICON_BERRY_G:SPR_ICON_CANDY,16,x-24,y-24,3,false);
+      });
+      flushStampedFrame();
+      return;
+    }
+  }
   if (gameOpen) {
     renderGame();
     return;
@@ -2414,25 +2487,6 @@ void render() {
     else drawWildPrompt();
   }
 
-  // selector de comida
-  if (feedMenuUntil) {
-    if (deadlineReached(millis(), feedMenuUntil)) {
-      feedMenuUntil = 0;
-    } else {
-      pocket::View v{gfx->getFramebuffer()};
-      v.panel({36,236,394,145},25,pocket::ink);
-      v.label(CX,251,314,18,gLang==LANG_PL?"Co podać?":pocket::caption(pocket::Feed));
-      const char *labels[]={"Czerwona","Niebieska","Zielona","Cukierek"};
-      for(int i=0;i<4;i++) {
-        auto r=pages::food(i);
-        v.panel(r,15,pocket::cream);
-        drawMap(i==0?SPR_ICON_FOOD:i==1?SPR_ICON_BERRY_B:i==2?SPR_ICON_BERRY_G:SPR_ICON_CANDY,
-                16,r.cx()-24,r.y+6,3,false);
-        if(gLang==LANG_PL) v.label(r.cx(),r.y+64,71,14,labels[i],pocket::ink);
-      }
-    }
-  }
-
   // dialogo "soltar?" (pulsacion larga sobre el bicho)
   if (confirmUntil) {
     if (deadlineReached(millis(), confirmUntil)) {
@@ -2463,7 +2517,8 @@ void render() {
 void drawGameMenu() {
   gameMenuDirty=false;
   pocket::View v{gfx->getFramebuffer()};
-  const char *names[]={T(S_GAME_BALL),T(S_GAME_CATCH),T(S_GAME_MEMO),T(S_GAME_CLEAN),T(S_GAME_TYPE),W(W_ADVENTURE)};
+  const char *names[]={W(W_RUN_GAME),W(W_RAIN_GAME),W(W_GUARD_GAME),T(S_GAME_CLEAN),T(S_GAME_TYPE),W(W_ADVENTURE)};
+  if(pendingGame>=0){training::picker(v,names[pendingGame]);return;}
   pages::games(v,names,GAME_MENU_TILES);
 }
 
@@ -2598,7 +2653,7 @@ void nextTypeQuestion() {
              battleTypeEffectPct(cand, typeEnemy, TYPE_NONE) > 100);
     typeChoice[i] = cand;
   }
-  typeUntil = millis() + 4200;
+  typeUntil = millis() + training::delayMs(4200,gameLevel);
 }
 
 void startTypeGame() {
@@ -2763,7 +2818,8 @@ void cleanTap(int16_t x, int16_t y) {
   for (uint8_t i = 0; i < 4; i++) {
     if (!cleanAlive[i]) continue;
     int dx = x - cleanX[i], dy = y - cleanY[i];
-    if (dx * dx + dy * dy <= 38 * 38) {
+    int radius=training::cleanRadius(gameLevel);
+    if (dx * dx + dy * dy <= radius * radius) {
       cleanAlive[i] = false;
       if (cleanActive) cleanActive--;
       gameScore++;
@@ -2774,7 +2830,7 @@ void cleanTap(int16_t x, int16_t y) {
       return;
     }
   }
-  if (++gameMisses >= 3) finishCleanGame();
+  if (++gameMisses >= training::startingLives) finishCleanGame();
   else sfxPlay(SFX_MINIGAME_BAD);
 }
 
@@ -2799,7 +2855,7 @@ void typeTap(int16_t x, int16_t y) {
     sfxPlay(SFX_MINIGAME_OK);
     nextTypeQuestion();
   } else {
-    if (++gameMisses >= 3) finishTypeGame();
+    if (++gameMisses >= training::startingLives) finishTypeGame();
     else sfxPlay(SFX_MINIGAME_BAD);
   }
 }
@@ -3089,8 +3145,8 @@ void renderMemoGame() {
   snprintf(rec, sizeof(rec), T(S_REC_FMT), pet.memoHi);
   pen.setTextColor(ink);
   pen.setTextSize(3);
-  pen.setCursor(CX - strlen(T(S_GAME_MEMO)) * 9, 34);
-  pen.print(T(S_GAME_MEMO));
+  pen.setCursor(CX - strlen(W(W_GUARD_GAME)) * 9, 34);
+  pen.print(W(W_GUARD_GAME));
   pen.setTextSize(2);
   pen.setCursor(60, 82);
   pen.print(roundBuf);
@@ -3134,13 +3190,13 @@ void renderCleanGame() {
     drawGameResult(T(S_RECORD_FMT), pet.cleanHi, S_HYG_GAIN_FMT);
     return;
   }
-  if (deadlineReached(now, cleanUntil) || gameMisses >= 3) {
+  if (deadlineReached(now, cleanUntil) || gameMisses >= training::startingLives) {
     finishCleanGame();
     return;
   }
   if (deadlineReached(now, cleanSpawnAt)) {
     if (cleanActive < 4) spawnCleanSpot();
-    cleanSpawnAt = now + 720 - (gameScore > 12 ? 260 : gameScore * 20);
+    cleanSpawnAt = now + training::delayMs(720 - (gameScore > 12 ? 260 : gameScore * 20),gameLevel);
   }
   drawGameScene();
   bool night = sceneHour() < 6 || sceneHour() >= 20;
@@ -3157,9 +3213,10 @@ void renderCleanGame() {
   pen.print(score);
   pen.setCursor(294, 78);
   pen.print(rec);
-  for (int i = 0; i < 3; i++) {
-    if (i < 3 - gameMisses) gfx->fillCircle(180 + i * 28, 104, 6, UI_BAR_BAD);
-    else gfx->drawCircle(180 + i * 28, 104, 6, UI_TRACK);
+  int lives=training::startingLives;
+  for (int i = 0; i < lives; i++) {
+    if (i < lives - gameMisses) gfx->fillCircle(233 + (2*i-lives+1)*14, 104, 6, UI_BAR_BAD);
+    else gfx->drawCircle(233 + (2*i-lives+1)*14, 104, 6, UI_TRACK);
   }
   for (uint8_t i = 0; i < 4; i++) {
     if (!cleanAlive[i]) continue;
@@ -3185,7 +3242,7 @@ void renderTypeGame() {
     return;
   }
   if (deadlineReached(now, typeUntil)) {
-    if (++gameMisses >= 3) {
+    if (++gameMisses >= training::startingLives) {
       finishTypeGame();
       return;
     }
@@ -3207,9 +3264,10 @@ void renderTypeGame() {
   pen.print(score);
   pen.setCursor(294, 78);
   pen.print(rec);
-  for (int i = 0; i < 3; i++) {
-    if (i < 3 - gameMisses) gfx->fillCircle(180 + i * 28, 104, 6, UI_BAR_BAD);
-    else gfx->drawCircle(180 + i * 28, 104, 6, UI_TRACK);
+  int lives=training::startingLives;
+  for (int i = 0; i < lives; i++) {
+    if (i < lives - gameMisses) gfx->fillCircle(233 + (2*i-lives+1)*14, 104, 6, UI_BAR_BAD);
+    else gfx->drawCircle(233 + (2*i-lives+1)*14, 104, 6, UI_TRACK);
   }
 
   const char *enemy = battleTypeName(typeEnemy);
@@ -3232,14 +3290,47 @@ void renderTypeGame() {
     pen.print(label);
   }
   int bw = 280;
-  int fw = (int)((uint32_t)bw * (typeUntil - now) / 4200);
+  int fw = (int)((uint32_t)bw * (typeUntil - now) / training::delayMs(4200,gameLevel));
   if (fw < 0) fw = 0;
   gfx->fillRoundRect(CX - bw / 2, 392, bw, 14, 5, UI_TRACK);
   if (fw > 2) gfx->fillRoundRect(CX - bw / 2, 392, fw, 14, 5, UI_BAR_OK);
   flushStampedFrame();
 }
 
+void renderTraining() {
+  const uint32_t now=millis();
+  auto &r=arcade;
+  auto best=[&](){return r.mode==training::Run?pet.gameHi:r.mode==training::Rain?pet.catchHi:pet.memoHi;};
+  if(r.phase==training::Playing){
+    lastInteract=now;
+    int score=r.points, lives=r.lives;
+    r.tick(now,imuTiltX(),imuTiltY());
+    if(r.phase==training::Result){
+      gameNewHi=r.points>best();
+      int before=r.mode==training::Guard?pet.trDef:pet.trSpe;
+      if(r.mode==training::Run)pet.playResult(r.points);
+      else if(r.mode==training::Rain)pet.applyCatchResult(r.points);
+      else pet.applyMemoResult(r.points);
+      gameGain=(r.mode==training::Guard?pet.trDef:pet.trSpe)-before;
+      lockTouchBrief(450);
+      sfxPlay(gameNewHi?SFX_MEDAL:SFX_LEVEL);
+    }else if(score!=r.points)sfxPlay(SFX_MINIGAME_OK);
+    else if(lives!=r.lives)sfxPlay(SFX_DENY);
+  }
+  pocket::View v{gfx->getFramebuffer()};
+  training::paint(v,r,[&](int x,int y,int size,int dir){
+    int id=dir>0?PMD_WALKR:dir<0?PMD_WALKL:PMD_IDLE;
+    if(!pmd.has(id))id=PMD_IDLE;
+    if(!pmd.has(id)){balls::portrait(v,thumbs.get(pet.speciesId),x,y-size/2,size);return;}
+    const PmdAct &a=pmd.acts[id];
+    const uint8_t *frame=a.data+pmdFrameAt(a,dir?now*2:now,true)*a.w*a.h;
+    v.sprite(frame,pmd.pal,a.w,a.h,x,y,size,size,pet.look());
+  },best(),gameGain,gameNewHi);
+  flushStampedFrame();
+}
+
 void renderGame() {
+  if(gameMode>=5){renderTraining();return;}
   // sin fillScreen(NEGRO): drawGameScene cubre los 466x466 completos. Si el
   // DMA del flush anterior aun lee el buffer, vera contenido valido (no negro
   // a medio pintar), que era el parpadeo a 25 fps.
@@ -4081,7 +4172,7 @@ static const char *const HELP_LINES[][HELP_PAGE_COUNT][HELP_LINE_COUNT] = {
   {
     { "Low food = slip-up.", "Play raises joy.", "Bath cleans dirt.", "Petting gives joy/bond.", "High weight slows you.", "Candy cheers but fattens." },
     { "Sleep restores energy.", "Needs decay slower asleep.", "Light toggles sleep.", "Short PWR screen off.", "Power Save light-sleeps.", "No erase keeps saves." },
-    { "Ball: tap the ball.", "Catch: tap icons.", "Memo: repeat sequence.", "Clean: tap stains.", "Type: pick advantage.", "Records and training." },
+    { "Run: tap to jump.", "Tilt to catch berries.", "Move the shield around.", "Clean: tap stains.", "Type: pick advantage.", "Records and training." },
     { "Quick: lower damage.", "Enemy dodges less.", "You take less damage.", "Heavy: more damage.", "More risk/counterplay.", "Not always best." },
     { "Dodge avoids damage.", "Success: Counter ready.", "Next attack hits harder.", "Rest heals only 2x.", "Rest also gives Guard.", "Types change damage." },
     { "Pokedex: side swipe.", "Raised and caught count.", "10/25/50/100/151/160/200/251/300/386: frames.", "Profile: choose frame.", "Known detail: species chirp.", "SND ALL: tap pet." },
@@ -4131,7 +4222,7 @@ static const char *const HELP_LINES[][HELP_PAGE_COUNT][HELP_LINE_COUNT] = {
   {
     { "Spójrz na cztery paski.", "Głód? Naciśnij Karm.", "Wybierz owoc.", "Smutno? Pobawcie się!", "Brud? Naciśnij Myj.", "Pogłaszcz przyjaciela." },
     { "Mało energii?", "Naciśnij Śpij.", "Daj stworkowi odpocząć.", "Sen dodaje energii.", "Żeby znów się bawić,", "naciśnij Obudź." },
-    { "Naciśnij Baw się.", "Piłka: dotykaj piłki.", "Łap owoce, zanim znikną.", "Zapamiętaj kolejność.", "Sprzątaj, dotykając plam.", "Wybierz silniejszy żywioł." },
+    { "Naciśnij Baw się.", "Bieg: dotknij, by skoczyć.", "Jagody: przechylaj ekran.", "Broń jajka tarczą.", "Sprzątaj, dotykając plam.", "Wybierz silniejszy żywioł." },
     { "Naciśnij Walka.", "Sprawdź żywioł rywala.", "Szukaj napisu Silny.", "Dotknij wybranego ataku.", "Unik pomaga się obronić.", "Odpoczynek przywraca siły." },
     { "Po walce wybierz ZŁAP.", "Kółko rośnie i maleje.", "Masz cztery sekundy.", "Patrz na jasny pas.", "Gdy zobaczysz TERAZ!", "dotknij raz w dowolnym miejscu." },
     { "Otwórz Pudełko.", "Z drużyny: wybierz kulkę.", "Naciśnij Do pudełka.", "Dotknij stworka w pudełku.", "Naciśnij Do drużyny.", "Gatunki pokazują zdobycze." },
@@ -4515,9 +4606,9 @@ void renderCardPersonality() {
   pen.setTextSize(2);
   pen.setCursor(CX - strlen(T(S_RECORDS)) * 6, 270);
   pen.print(T(S_RECORDS));
-  drawPersonalityRecord(61, 294, T(S_GAME_BALL), pet.gameHi, UI_BAR_OK);
-  drawPersonalityRecord(178, 294, T(S_GAME_CATCH), pet.catchHi, UI_BAR_WARN);
-  drawPersonalityRecord(295, 294, T(S_GAME_MEMO), pet.memoHi, 0x4C98);
+  drawPersonalityRecord(61, 294, W(W_RUN_GAME), pet.gameHi, UI_BAR_OK);
+  drawPersonalityRecord(178, 294, W(W_RAIN_GAME), pet.catchHi, UI_BAR_WARN);
+  drawPersonalityRecord(295, 294, W(W_GUARD_GAME), pet.memoHi, 0x4C98);
   drawPersonalityRecord(61, 340, T(S_GAME_CLEAN), pet.cleanHi, UI_BAR_OK);
   drawPersonalityRecord(178, 340, T(S_GAME_TYPE), pet.typeHi, 0xF3B7);
   drawPersonalityRecord(295, 340, T(S_BATTLE), pet.bestBattleStreak, UI_BAR_BAD);

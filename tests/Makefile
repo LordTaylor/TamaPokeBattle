@@ -427,3 +427,14 @@ east-blue-test: build/east_blue_tests
 	./build/east_blue_tests
 build/east_blue_tests: east_blue_tests.cpp east_blue_start.h ball_picker.h regions.h east_blue.h east_blue_ui.h east_blue_assets.h build/battle.o build/battle_moves.o build/i18n.o | build
 	$(CXX) $(CXXFLAGS) $< build/battle.o build/battle_moves.o build/i18n.o -o $@
+
+.PHONY: training-test
+test: training-test
+training-test: build/training_tests
+	./build/training_tests
+
+build/training_tests: training_tests.cpp training_round.h training_ui.h pocket_ui.h ball_picker.h world_text.h build/i18n.o | build
+	$(CXX) $(CXXFLAGS) training_tests.cpp build/i18n.o -o $@
+
+build/pet.o build/pet_tests.o: snacks.h
+build/pocket_tests: snacks.h snack_menu.h

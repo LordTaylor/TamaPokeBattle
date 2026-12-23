@@ -110,6 +110,29 @@
   X(W_NO_GRAPHICS, "Faltan graficos: reinstala", "Graphics missing: reinstall", "Images absentes : reinstalle", "Grafik fehlt: neu installieren", "Grafica assente: reinstalla", "Faltam graficos: reinstala", "Brak grafik: zainstaluj ponownie") \
   X(W_RECENT, "Nuevos", "Newest", "Recents", "Neueste", "Recenti", "Novos", "Nowe") \
   X(W_SPECIES, "Especies", "Species", "Especes", "Arten", "Specie", "Especies", "Gatunki") \
+  X(W_RUN_GAME, "Carrera", "Wild Run", "Course", "Waldlauf", "Corsa", "Corrida", "Dziki bieg") \
+  X(W_RAIN_GAME, "Bayas", "Berry Rain", "Baies", "Beerenregen", "Bacche", "Frutinhas", "Deszcz jagód") \
+  X(W_GUARD_GAME, "Salva el huevo", "Egg Guard", "Protege l'oeuf", "Ei retten", "Salva l'uovo", "Salva o ovo", "Obroń jajko") \
+  X(W_JUMP, "Toca para saltar", "Tap to jump", "Touche pour sauter", "Tippen zum Springen", "Tocca per saltare", "Toca para saltar", "Dotknij, żeby skoczyć") \
+  X(W_ROCK, "Salta rocas y troncos", "Jump over rocks and logs", "Evite pierres et troncs", "Spring ueber Stein und Holz", "Salta sassi e tronchi", "Salta pedras e troncos", "Przeskakuj skały i pieńki") \
+  X(W_TILT, "Inclina o desliza", "Tilt or slide to catch", "Incline ou glisse", "Kippen oder wischen", "Inclina o scorri", "Inclina ou desliza", "Przechylaj lub przesuwaj palec") \
+  X(W_BAD_FRUIT, "Evita la X", "Avoid fruit marked X", "Evite les X", "Meide Fruechte mit X", "Evita la X", "Evita o X", "Omijaj jagody z X") \
+  X(W_BLOCK, "Bloquea las rocas", "Block the rocks", "Bloque les rochers", "Stoppe die Steine", "Ferma i sassi", "Bloqueia as pedras", "Zatrzymaj kamienie") \
+  X(W_SLIDE, "Gira el escudo con el dedo", "Slide around the egg", "Glisse autour de l'oeuf", "Finger um das Ei bewegen", "Gira intorno all'uovo", "Desliza em volta do ovo", "Przesuwaj tarczę wokół jajka") \
+  X(W_RETRY_GAME, "Otra vez", "Play again", "Rejouer", "Nochmal", "Ancora", "Outra vez", "Jeszcze raz") \
+  X(W_SNACKS, "Menu", "Snack time", "Gouter", "Imbiss", "Merenda", "Lanche", "Co podać?") \
+  X(W_BERRIES, "Bayas y dulce", "Berries & candy", "Baies et bonbon", "Beeren & Bonbon", "Bacche e dolci", "Frutas e doce", "Jagody i cukierek") \
+  X(W_SWEET, "Caramelo", "Candy", "Bonbon", "Bonbon", "Caramella", "Doce", "Cukierek") \
+  X(W_MUFFIN, "Magdalena", "Muffin", "Muffin", "Muffin", "Muffin", "Bolinho", "Muffinka") \
+  X(W_WATER_DRINK, "Agua", "Water", "Eau", "Wasser", "Acqua", "Agua", "Woda") \
+  X(W_SATIETY, "Comida", "Food", "Repas", "Futter", "Cibo", "Comida", "Sytość") \
+  X(W_FUN, "Alegria", "Joy", "Joie", "Freude", "Gioia", "Alegria", "Radość") \
+  X(W_POWER_FOOD, "Energia", "Energy", "Energie", "Energie", "Energia", "Energia", "Energia") \
+  X(W_MASS, "Peso", "Weight", "Poids", "Gewicht", "Peso", "Peso", "Waga") \
+  X(W_DIFFICULTY, "Dificultad", "Difficulty", "Difficulté", "Schwierigkeit", "Difficoltà", "Dificuldade", "Poziom trudności") \
+  X(W_EASY, "Fácil", "Easy", "Facile", "Leicht", "Facile", "Fácil", "Łatwy") \
+  X(W_NORMAL, "Normal", "Normal", "Normal", "Normal", "Normale", "Normal", "Średni") \
+  X(W_HARD, "Difícil", "Hard", "Difficile", "Schwer", "Difficile", "Difícil", "Trudny") \
   X(W_DO_TRADE, "Cambiar", "Trade", "Echanger", "Tauschen", "Scambia", "Trocar", "Wymień")
 
 enum WorldText : uint8_t {
