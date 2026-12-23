@@ -31,6 +31,8 @@ const REASONS = {
     'Przywracanie się nie udało, a płytka zatrzymała się, żeby chronić dane. Wyłącz ją i włącz, żeby spróbować ponownie.'],
   'no-return': ['The board restarted, but does not answer yet. Reconnect it and check the game.',
     'Płytka się zrestartowała, ale jeszcze nie odpowiada. Podłącz ją ponownie i sprawdź grę.'],
+  unsure: ['The connection dropped at the last step. Check the game to see whether it changed. Undo works if it did.',
+    'Połączenie zerwało się w ostatnim kroku. Sprawdź w grze, czy zapis się zmienił. Jeśli tak, możesz go cofnąć.'],
   refused: ['The board refused this backup. Nothing was changed.', 'Płytka odrzuciła tę kopię. Nic się nie zmieniło.'],
   port: ['The port is in use. Close the installer window and other serial programs.',
     'Port jest zajęty. Zamknij okno instalatora i inne programy, które go używają.'],
@@ -168,6 +170,8 @@ async function restore() {
       `Kopia: ${contents(inside)[1]}, z dnia ${new Date(inside.created * 1000).toLocaleDateString('pl-PL', { timeZone: 'UTC' })}.`)];
     if (check.boxkept === '1') notes.push(say(`This backup has no Pokébox. Yours stays, and ${check.displaced} of your current creatures move into it.`,
       `Ta kopia nie ma Pokéboxa. Twój zostaje, a obecne stworki (${check.displaced}) przeniosą się do niego.`));
+    if (inside.damagedTeam) notes.push(say(`${inside.damagedTeam} team slot(s) were already unreadable when this backup was made.`,
+      `Nieczytelne miejsca w drużynie już przy robieniu kopii: ${inside.damagedTeam}.`));
     notes.push(say('Your current game is saved to a file first. Creatures traded away after this backup come back, and the day streak may restart.',
       'Najpierw zapiszę obecną grę do pliku. Stworki oddane po zrobieniu tej kopii wrócą, a seria dni może zacząć się od nowa.'));
     if (!await confirm(say('Replace the game?', 'Zastąpić grę?'), comparison(check), notes, say('Restore', 'Przywróć'))) return show('Cancelled. Nothing changed.', 'Anulowano. Nic się nie zmieniło.');

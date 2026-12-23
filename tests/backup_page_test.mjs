@@ -1,7 +1,7 @@
 // node --test tests/backup_page_test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Board, crc32, describe } from '../web/pages/backup.js';
+import { Board, crc32, describe, fileId } from '../web/pages/backup.js';
 
 const enc = new TextEncoder();
 const hex = n => n.toString(16).padStart(8, '0');
@@ -63,7 +63,7 @@ class FakePort {
       return;
     }
     if (name === 'BKINFO') this.send(`BK INFO n=${a} proto=1 state=${this.state ?? 'ready'} team=4 box=2 last=${this.last}\n`);
-    if (name === 'BKGET') this.send(this.busyGame ? 'BK ERR busy trade\n' : `BK GET bytes=${this.file.length} crc=${hex(crc32(this.file))} hasbox=1\n`);
+    if (name === 'BKGET') this.send(this.busyGame ? 'BK ERR busy trade\n' : `BK GET bytes=${this.file.length} crc=${hex(fileId(this.file))} hasbox=1\n`);
     if (name === 'BKREAD') {
       if (this.unplugAt === Number(a)) return this.unplug();
       if (this.once('read-lost')) return;
@@ -84,7 +84,7 @@ class FakePort {
     }
     if (name === 'BKCHECK') this.send(this.reject ? `BK ERR ${this.reject}\n` : 'BK CHECK active=389 team=4 box=2 boxkept=0 now_team=1\n');
     if (name === 'BKUNDO' && !a) this.send('BK UNDO crc=0000abcd team=1\n');
-    if (name === 'BKCOMMIT' || (name === 'BKUNDO' && a)) { this.commits++; this.last = this.outcome ?? 'applied'; this.state = this.after; this.send('BK COMMIT ok\n'); }
+    if (name === 'BKCOMMIT' || (name === 'BKUNDO' && a)) { this.commits++; this.last = this.outcome ?? 'applied'; this.state = this.after; if (!this.muteCommit) this.send('BK COMMIT ok\n'); }
   }
 }
 
@@ -126,9 +126,20 @@ test('restores, repeats lost pieces and waits for the restart', async () => {
   assert.equal((await board.upload(file)).team, '4');
   assert.deepEqual(port.upload, file);
   assert.equal((await board.restore(file)).last, 'applied');
-  assert.equal(port.log.find(l => l.startsWith('BKCOMMIT')), `BKCOMMIT ${hex(crc32(file))}`);
+  assert.equal(port.log.find(l => l.startsWith('BKCOMMIT')), `BKCOMMIT ${hex(fileId(file))}`);
   assert.equal(port.opened, 2);
   await board.close();
+});
+
+test('a lost final answer is resolved by asking the board after the restart', async () => {
+  assert.notEqual(fileId(image()), fileId(image({ nick: 'OTHER' })));
+  for (const [last, expected] of [['none', null], ['applied', 'unsure']]) {
+    const { board } = await connected({ muteCommit: true, last });
+    board.command = (line, ms) => Board.prototype.command.call(board, line, Math.min(ms ?? 150, 150));
+    if (expected) await assert.rejects(board.restore(image()), code(expected));
+    else assert.equal((await board.restore(image())).last, 'applied');
+    await board.close();
+  }
 });
 
 test('undo confirms the exact image', async () => {

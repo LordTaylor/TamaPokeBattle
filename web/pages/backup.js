@@ -22,6 +22,8 @@ export function crc32(bytes) {
   for (const b of bytes) crc = TABLE[(crc ^ b) & 255] ^ (crc >>> 8);
   return (crc ^ 0xFFFFFFFF) >>> 0;
 }
+// The file ends with its own CRC, and including it would give the same number for every valid file
+export const fileId = bytes => crc32(bytes.subarray(0, -4));
 const hex = n => n.toString(16).padStart(8, '0');
 const toBase64 = bytes => btoa(String.fromCharCode(...bytes));
 const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
@@ -183,12 +185,12 @@ export class Board {
       data.set(piece, at);
       progress((at + count) / size);
     }
-    if (crc32(data) !== parseInt(head.crc, 16) || describe(data)?.kind !== 'full') throw new BackupError('transfer');
+    if (fileId(data) !== parseInt(head.crc, 16) || describe(data)?.kind !== 'full') throw new BackupError('transfer');
     return data;
   }
 
   async upload(data, progress = () => {}) {
-    await this.command(`BKPUT ${data.length} ${hex(crc32(data))}`);
+    await this.command(`BKPUT ${data.length} ${hex(fileId(data))}`);
     for (let at = 0; at < data.length; at += CHUNK) {
       const piece = data.subarray(at, at + CHUNK);
       await this.retried(`BKWRITE ${at} ${hex(crc32(piece))} ${toBase64(piece)}`, answer => answer.startsWith('WRITE '));
@@ -198,10 +200,19 @@ export class Board {
   }
 
   async commit(command) {
-    await this.command(command, 20000);
-    return this.afterRestart();
+    const before = (await this.info())?.last;
+    let answered = true;
+    try {
+      await this.command(command, 20000);
+    } catch (error) {
+      if (!['silent', 'disconnected'].includes(error.code)) throw error;
+      answered = false;  // the answer got lost, but the board may have decided already
+    }
+    const info = await this.afterRestart();
+    if (!answered && before === 'applied') throw new BackupError('unsure');
+    return info;
   }
-  restore(data) { return this.commit(`BKCOMMIT ${hex(crc32(data))}`); }
+  restore(data) { return this.commit(`BKCOMMIT ${hex(fileId(data))}`); }
   async undoSummary() { return fields(await this.command('BKUNDO', 10000)); }
   undo(summary) { return this.commit(`BKUNDO ${summary.crc}`); }
 
