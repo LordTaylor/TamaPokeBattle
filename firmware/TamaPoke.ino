@@ -1076,6 +1076,7 @@ void handleSerial() {
     Serial.setTimeout(6000);
     size_t got = Serial.readBytes(backup, size);
     Serial.setTimeout(1000);
+    adventure.flush();
     if (got != size || !pet.importBackup(backup, size)) { Serial.println("ERR"); return; }
     Serial.println("DONE");
     delay(150);
@@ -5135,7 +5136,7 @@ void renderExchange() {
   auto &game=exchangeGame;
   char line[64];
   if(game.take().uid) {
-    snprintf(line,sizeof line,pl?"%s   •   Kod %04u":"%s   -   Code %04u",game.partner()[0]?game.partner():(pl?"Trener":"Trainer"),game.code());
+    snprintf(line,sizeof line,pl?"%s   -   Kod %04u":"%s   -   Code %04u",game.partner()[0]?game.partner():(pl?"Trener":"Trainer"),game.code());
     v.label(CX,88,324,21,line,pocket::gold);
     for(int i=0;i<2;++i) {
       auto &s=i?game.take():game.give();
@@ -5156,7 +5157,7 @@ void renderExchange() {
   const char *msg=st==Trade::Success?"Wymiana udana!":st==Trade::Cancel?"Anulowano":
     st==Trade::Error?(game.pending()?"Wznówcie wymianę razem":"Błąd zapisu"):
     st==Trade::Ready?"Czekam na zgodę":st>=Trade::Vote?"Zapisuję, zostańcie blisko":
-    offer?"Porównajcie kody":"Szukam trenera…";
+    offer?"Porównajcie kody":"Szukam trenera...";
   if(!pl) msg=st==Trade::Success?"Trade complete!":st==Trade::Cancel?"Cancelled":
     st==Trade::Error?(game.pending()?"Resume on both devices":"Save failed"):
     st==Trade::Ready?"Waiting for your friend":st>=Trade::Vote?"Saving, stay close":

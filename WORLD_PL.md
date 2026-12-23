@@ -51,7 +51,8 @@ Otwórz [stronę instalatora](https://lordtaylor.github.io/TamaPokeBattle/#backu
   przy następnym włączeniu.
 - **Cofnij przywrócenie** oddaje grę sprzed przywrócenia.
 - Z włożoną kartą microSD gra sama robi codzienne kopie na karcie. Przywrócisz je
-  w grze: przesuń ekran główny w dół i wybierz „Kopie na karcie”.
+  w grze: przesuń ekran główny w dół,
+  otwórz szczegóły urządzenia i wybierz „Kopie na karcie”.
 
 Pełne przywracanie i cofanie działa od wersji 1.38. Starsze wersje kopiują tylko
 aktywnego stworka i postęp, więc po aktualizacji zrób kopię jeszcze raz.

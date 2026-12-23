@@ -65,6 +65,8 @@ class FakePort {
     if (name === 'SAVEGET' && this.quietInfo) { this.quietInfo = 0; this.send(`SAVE 6\nSAVEHEX ${Buffer.from('TBK1ab').toString('hex').toUpperCase()}\nDONE\n`); }
     if (name === 'BKINFO' && this.quietInfo > 0) return;
     if (name === 'BKINFO') this.send(`BK INFO n=${a} proto=1 state=${this.state ?? 'ready'} team=4 box=2 last=${this.last}\n`);
+    if (name === 'BKRETRY') { this.state = 'ready'; this.last = 'applied'; if (!this.muteRetry) this.send('BK RETRY ok\n'); }
+    if (name === 'BKGET' && a && this.lostImages?.includes(a)) return this.send('BK ERR no-image\n');
     if (name === 'BKGET') this.send(this.busyGame ? 'BK ERR busy trade\n' : `BK GET bytes=${this.file.length} crc=${hex(fileId(this.file))} hasbox=1\n`);
     if (name === 'BKREAD') {
       if (this.unplugAt === Number(a)) return this.unplug();
@@ -238,4 +240,14 @@ test('a port opened by someone else stays open', async () => {
   await assert.rejects(board.open());
   await board.close();
   assert.equal(port.isOpen, true);
+});
+
+test('a stopped board: missing images are named and a retry survives a lost answer', async () => {
+  for (const muteRetry of [false, true]) {
+    const { board } = await connected({ state: 'restore-failed', lostImages: ['PREV'], muteRetry });
+    await assert.rejects(board.download(undefined, 'PREV'), code('no-image'));
+    assert.equal(describe(await board.download(undefined, 'NEXT')).kind, 'full');
+    assert.equal((await board.retry()).last, 'applied');
+    await board.close();
+  }
 });

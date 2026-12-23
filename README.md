@@ -35,7 +35,7 @@ Open the [installer page](https://lordtaylor.github.io/TamaPokeBattle/#backup) i
 - **Save backup** writes one file with your active companion, team, Pokébox, Pokédex, progress and settings. It stays on your computer. It also contains the nicknames from your battle history and the board IDs behind your badges.
 - **Restore from file** checks the file, shows what will change and saves your current game first. The board then restarts. If power is lost, it finishes on the next start.
 - **Undo last restore** brings back the game from before the restore.
-- With a microSD card inserted, the game also keeps daily copies on the card. Restore them from the game under **Card backups**, next to the clock and language settings.
+- With a microSD card inserted, the game also keeps daily copies on the card. To restore one, swipe down on the home screen, open the device details and tap **Card backups**.
 
 Full restore and undo need version 1.38 or newer on the board. Keep it connected until the page says it is done. From a terminal, `python3 tools/backup_cli.py save` does the same (it needs `pyserial`).
 

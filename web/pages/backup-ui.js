@@ -135,9 +135,25 @@ const fileIsSafe = () => confirm(say('Is the backup file saved?', 'Czy plik kopi
 
 // The board refuses to start the game after a failed restore, but both images are still in its memory
 async function rescue(board) {
-  store(await board.download(percent('Saving the previous game…', 'Zapisuję poprzednią grę…'), 'PREV'), 'tbk');
+  let found = null;
+  for (const which of ['PREV', 'NEXT']) {
+    try {
+      store(await board.download(percent('Saving what is left on the board…', 'Zapisuję to, co zostało na płytce…'), which), 'tbk');
+      found = which;
+      break;
+    } catch (error) {
+      if (error.code !== 'no-image') throw error;
+    }
+  }
+  const saved = {
+    PREV: ['The game from before the restore has just been saved to a file.', 'Gra sprzed przywrócenia właśnie trafiła do pliku.'],
+    NEXT: ['The previous game cannot be read from the board. The backup you were restoring has just been saved to a file.',
+      'Poprzedniej gry nie da się odczytać z płytki. Kopia, którą przywracasz, właśnie trafiła do pliku.'],
+  }[found] ?? ['Neither game can be read from the board now. Keep the file that was saved before the restore.',
+    'Żadnej z gier nie da się teraz odczytać z płytki. Zachowaj plik zapisany przed przywracaniem.'];
   if (!await confirm(say('Restoring was interrupted', 'Przywracanie zostało przerwane'), [], [
-    say('The board stopped to protect your data. The game from before the restore has just been saved to a file.', 'Płytka zatrzymała się, żeby chronić dane. Gra sprzed przywrócenia właśnie trafiła do pliku.'),
+    say('The board stopped to protect your data.', 'Płytka zatrzymała się, żeby chronić dane.'),
+    say(...saved),
     say('It can now try to finish the restore again.', 'Teraz może jeszcze raz spróbować dokończyć przywracanie.'),
   ], say('Try again', 'Spróbuj ponownie'))) return show(...REASONS['restore-failed']);
   show('Restoring. Keep the board connected.', 'Przywracam. Nie odłączaj płytki.');

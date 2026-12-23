@@ -242,7 +242,13 @@ export class Board {
       if (!['silent', 'disconnected'].includes(error.code)) throw error;
       answered = false;  // the answer got lost, but the board may have decided already
     }
-    const info = await this.afterRestart();
+    let info;
+    try {
+      info = await this.afterRestart();
+    } catch (error) {
+      if (!answered && error.code === 'no-return') throw new BackupError('unsure');  // maybe it never restarted
+      throw error;
+    }
     if (!answered && before === 'applied') throw new BackupError('unsure');
     return info;
   }
@@ -250,7 +256,14 @@ export class Board {
   async undoSummary() { return fields(await this.command('BKUNDO', 'UNDO ', 10000)); }
   undo(summary) { return this.commit(`BKUNDO ${summary.crc}`); }
 
-  retry() { return this.command('BKRETRY', 'RETRY ').then(() => this.afterRestart()); }
+  async retry() {
+    try {
+      await this.command('BKRETRY', 'RETRY ');
+    } catch (error) {
+      if (!['silent', 'disconnected'].includes(error.code)) throw error;  // a lost answer: the board may be restoring already
+    }
+    return this.afterRestart();
+  }
 
   // The board restarts twice. Success is what it says afterwards, not that the command was accepted.
   async afterRestart() {
