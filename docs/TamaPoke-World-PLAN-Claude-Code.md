@@ -2,6 +2,25 @@
 
 **Projekt** [LordTaylor/TamaPokeBattle](https://github.com/LordTaylor/TamaPokeBattle) · **zakres** od 1.38.0 do 1.42.0 · **język planu** polski
 
+## Stan po wydaniu 1.42.0 (23.12.2026)
+
+Etapy 1.38–1.42 są w jednym wydaniu `1.42.0-world`. Listy zadań niżej opisują plan sprzed realizacji. O tym, co działa, decydują ta sekcja, kod i testy.
+
+**Zrobione:** pełna kopia z przywracaniem i cofnięciem (strona, USB, microSD), grafiki poza aplikacją, podróże, pogoda, inkubator, kule i seria Shiny, liga Kanto, album z celami, dodatki, rajdy, prezenty i wymiana z Pokéboxa.
+
+**Zmienione względem planu:**
+
+- Nie ma `PetSlot v2`. Dodatek mieści się w wolnych bitach pola medali, a kolejność zdobycia wynika z kolejności rekordów w Pokéboxie. Zapis stworka nadal ma 40 bajtów, więc migracja nie jest potrzebna.
+- Odpadły data złapania i odłożona ewolucja zapisywane osobno dla każdego stworka.
+- Siła rywali w lidze i bossa w rajdzie zależy od siły gracza. Przy stałych poziomach słabszy starter nie mógł wygrać.
+- Liga obejmuje tylko Kanto. Kolejne krainy wymagają osobnego sprawdzenia balansu.
+- Prezent to jedna paczka dziennie, która nie zabiera niczego z plecaka. Przekazywania posiadanych przedmiotów nie ma.
+- Przerwanego rajdu nie da się wznowić. Kończy się bez kary.
+
+**Zmierzone:** aplikacja 1 766 976 B (56,2% partycji), przywrócenie zwykłej gry ok. 3,5 s, przy 400 stworkach ok. 6 s, 16 przywróceń przerwanych losowym resetem bez mieszanki stanów.
+
+**Do sprawdzenia na sprzęcie:** rajd, prezent i wymiana z Pokéboxa na dwóch płytkach przez radio, odcięcie zasilania w trakcie zapisu, przytrzymanie prawdziwym palcem, zużycie baterii.
+
 ## Stan prac po scaleniu PR #25
 
 Punkt odniesienia to [main po PR #25](https://github.com/LordTaylor/TamaPokeBattle/commit/1b81e6b). Poniższe podsumowanie ma pierwszeństwo przed historycznymi opisami i listami zadań. Numery 1.38–1.42 oznaczają etapy prac nad jednym wydaniem.
