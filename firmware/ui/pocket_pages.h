@@ -67,7 +67,7 @@ inline void games(View &v,const char *const *names,const Rect *buttons) {
   heading(v,gLang==LANG_PL?"W co gramy?":T(S_PLAY));
   const uint16_t colors[]={gold,mint,ice,cream,0xfdb8};
   const char *pl[]={"Piłka","Łap owoce","Pamięć","Sprzątanie","Żywioły"};
-  for(int i=0;i<5;i++) v.button(buttons[i],gLang==LANG_PL?pl[i]:names[i],colors[i],21);
+  for(int i=0;i<5;i++) v.button(buttons[i],gLang==LANG_PL && i>=3?pl[i]:names[i],colors[i],21);
   v.button(buttons[5],names[5],rgb(255,150,90),21);  // przygoda: podroze, liga, wspolna gra
   nav(v,false,false);
 }

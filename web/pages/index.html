@@ -67,8 +67,8 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <div>
 <div class="tag"><span lang="en">USB installer</span><span lang="pl">Instalator USB</span> · v{{VERSION}}</div>
 <h1>TamaPoke <span>East Blue</span></h1>
-<p class="lead" lang="en">Tap Box on the home screen to move companions to and from your team. Choose East Blue after Paldea on page 3 for 7 heroes alongside 984 Pokémon.</p>
-<p class="lead" lang="pl">Otwórz Pudełko w domu, żeby przenosić stworki do drużyny i z powrotem. Oprócz 984 Pokémonów masz do wyboru 7 bohaterów East Blue na stronie 3 za Paldeą.</p>
+<p class="lead" lang="en">Try Wild Run, Berry Rain and Egg Guard. Five games, three difficulty levels and three lives each. Choose East Blue after Paldea on page 3 for 7 heroes alongside 984 Pokémon.</p>
+<p class="lead" lang="pl">Zagraj w Dziki bieg, Deszcz jagód i Obroń jajko. Pięć gier, trzy poziomy trudności i zawsze trzy życia. Oprócz 984 Pokémonów masz do wyboru 7 bohaterów East Blue na stronie 3 za Paldeą.</p>
 <p class="board">Waveshare ESP32-S3-Touch-AMOLED-1.75<br>16 MB flash · OPI PSRAM</p>
 <esp-web-install-button manifest="manifest-world.json?v={{VERSION}}" hidden>
 <button class="install" slot="activate"><span lang="en">Connect &amp; install</span><span lang="pl">Połącz i zainstaluj</span> {{NUMBER}} <b aria-hidden="true">→</b></button>
@@ -83,6 +83,7 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <button aria-pressed="false"><span lang="en">Home</span><span lang="pl">Dom</span></button>
 <button aria-pressed="false"><span lang="en">Battle</span><span lang="pl">Walka</span></button>
 <button aria-pressed="false"><span lang="en">Catch</span><span lang="pl">Łapanie</span></button>
+<button aria-pressed="false"><span lang="en">Levels</span><span lang="pl">Poziomy</span></button>
 </div>
 </figure>
 </div></section>
@@ -148,9 +149,10 @@ const tabs=document.querySelectorAll('.tabs button');
 tabs.forEach((tab,i)=>tab.onclick=()=>{
  tabs.forEach(b=>b.setAttribute('aria-pressed',String(tab===b)));
  const image=document.querySelector('.face img');
- image.src=i?'screens.png':'east-blue.png?v={{VERSION}}';
- image.style.width=i?'':'100%';
- image.style.transform=i?'translate('+(-1.27-33.333*(i-1))+'%,-4.55%)':'none';
+ const strip=i>0 && i<4;
+ image.src=strip?'screens.png':(i===4?'hearts.png':'east-blue.png')+'?v={{VERSION}}';
+ image.style.width=strip?'':'100%';
+ image.style.transform=strip?'translate('+(-1.27-33.333*(i-1))+'%,-4.55%)':'none';
 });
 if(!window.isSecureContext || !('serial' in navigator)){
  state='browser';

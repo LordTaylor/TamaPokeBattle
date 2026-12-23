@@ -1,4 +1,16 @@
-# TamaPoke East Blue 1.44.1
+# TamaPoke East Blue 1.45.0
+
+Wybierz **Baw się → minigra → Łatwy, Średni lub Trudny**. W każdej z pięciu gier masz trzy życia. Poziom zmienia tempo i wymaganą precyzję. Rekordy są wspólne.
+
+- **Dziki bieg** — dotknij ekranu, żeby przeskoczyć przeszkodę.
+- **Deszcz jagód** — wybierz poziom, trzymając płytkę płasko. Przechyl ją w prawo przy dotknięciu **START**. Steruj przechyleniem lub palcem. Omijaj przekreślone jagody.
+- **Obroń jajko** — przesuwaj tarczę wokół jajka, żeby odbijać kamienie.
+
+![Trzy minigry](docs/pocket/Games.png)
+
+W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w sprzątaniu i quizie typów. W menu jedzenia znajdziesz Buddy-Buddy Poffin, onigiri, muffinkę i wodę. Przesuń w lewo, żeby wybrać jagody.
+
+![Poziomy](docs/pocket/Hearts.png) ![Jedzenie](docs/pocket/Snacks.png)
 
 Na ostatniej stronie wyboru krain, za Paldeą, dotknij żółtego wiersza **East Blue**. Dotknij portretu i potwierdź przyciskiem **Wybieram**, żeby rozpocząć opiekę. W trwającej grze użyj **Baw się → Przygoda → East Blue → Do drużyny**, potem przełącz postać w drużynie. Przy dobrej opiece Chopper może ewoluować na poziomach 5, 12 i 20. Bohaterów East Blue nie można wymieniać.
 
@@ -87,7 +99,7 @@ Wybierz port, pozostaw „Erase device” wyłączone i poczekaj na restart.
 
 ### Instalacja z pobranego archiwum
 
-Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.44.1-east-blue/TamaPoke-East-Blue-1.44.1.zip).
+Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.45.0-east-blue/TamaPoke-East-Blue-1.45.0.zip).
 Rozpakuj ZIP. W folderze z plikiem `index.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).
 Otwórz [instalator](http://127.0.0.1:8000/index.html) w Chrome lub Edge.

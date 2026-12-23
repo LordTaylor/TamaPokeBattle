@@ -1,4 +1,5 @@
 #include "pet.h"
+#include "snacks.h"
 #include "catch_ring.h"
 #include "dex.h"
 #include "audio.h"
@@ -1078,6 +1079,19 @@ void Pet::feedBerry(uint8_t color) {
   registerCare();
   noteDailyGoal(DAILY_GOAL_CARE, 1);
   save();
+}
+
+bool Pet::feedSnack(uint8_t dish) {
+  if (dish >= snacks::Count || ceremony != CER_NONE || isEgg() || sleeping) return false;
+  const auto &r = snacks::recipes[dish];
+  fullness = clamp100(fullness + r.food);
+  joy = clamp100(joy + r.joy);
+  energy = clamp100(energy + r.energy);
+  eatUntil = millis() + EAT_ANIM_MS;
+  registerCare();
+  noteDailyGoal(DAILY_GOAL_CARE, 1);
+  save();
+  return true;
 }
 
 void Pet::feedCandy() {

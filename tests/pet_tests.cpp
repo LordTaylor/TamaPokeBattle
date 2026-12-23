@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "pet.h"
+#include "snacks.h"
 #include "catch_ring.h"
 #include "species_chirp.h"
 #include "time_utils.h"
@@ -1640,7 +1641,38 @@ static void testFixedPet() {
   EXPECT_TRUE(!p.statsLocked());
 }
 
+static void testSnackMenu() {
+  const int food[]={24,40,14,0}, fun[]={12,0,20,0}, power[]={0,10,0,25};
+  for (int i=0;i<snacks::Count;i++){
+    Pet pet; pet.begin(); pet.chooseStarter(133);
+    pet.eggTap(); pet.eggTap(); pet.eggTap();
+    pet.fullness=pet.joy=pet.energy=10;
+    auto uid=pet.uid;
+    EXPECT_TRUE(pet.feedSnack(i));
+    EXPECT_EQ(pet.fullness,10+food[i]);
+    EXPECT_EQ(pet.energy,10+power[i]);
+    EXPECT_EQ(pet.joy,10+fun[i]);
+    EXPECT_EQ(pet.uid,uid);
+    EXPECT_TRUE(pet.eating());
+    Pet loaded;
+    PetTestAccess::prefs(loaded)=PetTestAccess::prefs(pet);
+    loaded.begin();
+    EXPECT_EQ(loaded.fullness,pet.fullness);
+    EXPECT_EQ(loaded.joy,pet.joy);
+    EXPECT_EQ(loaded.energy,pet.energy);
+    pet.fullness=pet.energy=pet.joy=99;
+    EXPECT_TRUE(pet.feedSnack(i));
+    EXPECT_TRUE(pet.fullness<=100 && pet.energy<=100 && pet.joy<=100);
+    EXPECT_TRUE(!pet.feedSnack(255));
+    pet.sleeping=true;
+    EXPECT_TRUE(!pet.feedSnack(i));
+    Pet egg;
+    EXPECT_TRUE(!egg.feedSnack(i));
+  }
+}
+
 int main() {
+  testSnackMenu();
   testFixedPet();
   testPvpStatRangeCoversPetStats();
   testPvpBadgesPersistAndStayOutsideBackup();

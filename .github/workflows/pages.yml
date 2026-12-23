@@ -7,6 +7,7 @@ on:
       - 'web/pages/**'
       - 'web/manifest-world.json'
       - 'web/firmware/tamapoke-*.bin'
+      - 'docs/pocket/Hearts.png'
       - 'docs/pocket/east-blue.png'
       - 'docs/pocket/pocket-screens.png'
       - 'tools/build_pages.py'

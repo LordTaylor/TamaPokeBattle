@@ -1,4 +1,5 @@
 #include "pocket_ui.h"
+#include "snack_menu.h"
 #include "wardrobe.h"
 #include "ball_picker.h"
 #include "pocket_pages.h"
@@ -199,6 +200,12 @@ static void testPages() {
 }
 
 int main() {
+  for(int i=0;i<4;i++){
+    auto r=snacks::tile(i);
+    bounds(r);
+    assert(pages::hit(r.cx(),r.cy(),4,snacks::tile)==i);
+  }
+  bounds(snacks::next); bounds(snacks::prev); bounds(snacks::close);
   testPages();
   testBallPicker();
   testTouch();

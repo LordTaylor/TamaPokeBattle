@@ -1,10 +1,24 @@
-# TamaPoke East Blue 1.44.1
+# TamaPoke East Blue 1.45.0
 
-**[Download the East Blue installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.44.1-east-blue/TamaPoke-East-Blue-1.44.1.zip)** · [Release and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.44.1-east-blue)
+**[Download the East Blue installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.45.0-east-blue/TamaPoke-East-Blue-1.45.0.zip)** · [Release and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.45.0-east-blue)
 
 [Install from your browser](https://lordtaylor.github.io/TamaPokeBattle/) or use the ZIP above. Back up your game and leave **Erase device** unchecked. Unzip the download, run `python3 -m http.server 8000 --bind 127.0.0.1` in the extracted folder and open `http://127.0.0.1:8000/` in desktop Chrome or Edge with internet access.
 
-**New in 1.44.1** — Tap **Box** on the home screen to [move companions between your team and the Pokébox](#collect-and-trade).
+## New in 1.45.0
+
+Open **Play**, pick a game and choose **Easy**, **Normal** or **Hard**. All five games start with three lives. Difficulty changes the pace and how precise you need to be. Records are shared across levels.
+
+- **Wild Run** — Tap to jump over rocks and logs.
+- **Berry Rain** — Hold the board level when choosing difficulty. Tilt right as you tap **START**, then tilt to move. You can also drag your companion. Avoid crossed-out berries.
+- **Egg Guard** — Drag the shield around the egg to block incoming rocks.
+
+![Wild Run, Berry Rain and Egg Guard rendered in Polish](docs/pocket/Games.png)
+
+The first obstacle in each of these three games is practice. Cleaning and the type quiz also have difficulty settings. Adventure and wild encounters keep their own rules.
+
+Open the food menu for a **Buddy-Buddy Poffin**, **onigiri**, **muffin** or **water**. Swipe left for berries.
+
+![Difficulty picker and food options in Polish](docs/pocket/Hearts.png) ![Food and berries](docs/pocket/Snacks.png)
 
 ## Raise an East Blue companion
 
@@ -22,7 +36,7 @@ Build with `bash tools/build_world.sh`. The indexed graphics are already in the 
 
 
 [![Install over USB](https://img.shields.io/badge/Install_over_USB-GitHub_Pages-07584a)](https://lordtaylor.github.io/TamaPokeBattle/)
-[![Get the release](https://img.shields.io/badge/download-1.44.1--east--blue-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.44.1-east-blue)
+[![Get the release](https://img.shields.io/badge/download-1.45.0--east--blue-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.45.0-east-blue)
 ![Pokédex](https://img.shields.io/badge/species-984-e45242)
 ![Regions](https://img.shields.io/badge/regions-10-4857a5)
 
@@ -30,7 +44,7 @@ Raise a companion on the **Waveshare ESP32-S3-Touch-AMOLED-1.75**. Walk through 
 
 > **Thank you, [ShadowEnemyx](https://github.com/ShadowEnemyx/TamaPoke), for sharing the expanded TamaPoke project that we forked to build World.** Your work on the round display, care and exploration gave us a game we could pick up and play together. Thank you to [socquique](https://github.com/socquique/TamaPoke) for creating the original TamaPoke, and to the SpriteCollab artists for bringing these companions to life.
 
-**[Install in your browser](https://lordtaylor.github.io/TamaPokeBattle/)** · [Download the installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.44.1-east-blue/TamaPoke-East-Blue-1.44.1.zip) · [All files and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.44.1-east-blue) · [Instrukcja po polsku](WORLD_PL.md)
+**[Install in your browser](https://lordtaylor.github.io/TamaPokeBattle/)** · [Download the installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.45.0-east-blue/TamaPoke-East-Blue-1.45.0.zip) · [All files and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.45.0-east-blue) · [Instrukcja po polsku](WORLD_PL.md)
 
 ![Three pages of the region picker captured on a 466 × 466 board](docs/pocket/Regiony.png)
 
@@ -42,10 +56,10 @@ Open the **[East Blue USB installer](https://lordtaylor.github.io/TamaPokeBattle
 
 ### Alternative local installer
 
-1. Download and extract **TamaPoke-East-Blue-1.44.1.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
+1. Download and extract **TamaPoke-East-Blue-1.45.0.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
 2. Open a terminal in the extracted folder containing `index.html`. Run `python3 -m http.server 8000 --bind 127.0.0.1` (Windows: `py -m http.server 8000 --bind 127.0.0.1`).
-3. Open [the local installer](http://127.0.0.1:8000/index.html), click **Install 1.44.1-east-blue**, and select the board. Wait for the restart, then stop the server with Ctrl+C.
-4. The built-in graphics work without a card. For more animations, extract [optional Pokémon animation pack](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.44.1-east-blue/TamaPoke-East-Blue-1.44.1-microSD.zip) to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
+3. Open [the local installer](http://127.0.0.1:8000/index.html), click **Install 1.45.0-east-blue**, and select the board. Wait for the restart, then stop the server with Ctrl+C.
+4. The built-in graphics work without a card. For more animations, extract [optional Pokémon animation pack](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.45.0-east-blue/TamaPoke-East-Blue-1.45.0-microSD.zip) to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
 
 > **Updating?** Back up your game first. Keep **Erase device** unchecked and use the same 16 MB partition layout. On versions before 1.38 the backup holds only the active companion and progress, without the reserve team or trainer name. Save again after updating to get the full file. The older Gen 3 installer in `web/index.html` serves 1.36.2. Use **index.html** for this release.
 

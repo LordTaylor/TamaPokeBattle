@@ -15,6 +15,9 @@ static uint32_t bootIgnoreUntil = 0;
 static uint32_t shakeIgnoreUntil = 0;
 static bool shakePending = false;
 static float lastMag = 0;
+static float tiltX=0, tiltY=0;
+float imuTiltX(){return tiltX;}
+float imuTiltY(){return tiltY;}
 static float lastGyro = 0;
 static uint32_t lastPed = 0;
 static bool pedInited = false;
@@ -172,6 +175,7 @@ void imuPoll(uint32_t nowMs, uint16_t intervalMs) {
   float x = 0, y = 0, z = 0;
   bool accelRead = qmi.getAccelerometer(x, y, z);
   if (accelRead) {
+    tiltX=x; tiltY=y;
     lastMag = sqrtf(x * x + y * y + z * z);
     detectSoftwareStep(nowMs, lastMag);
   }
