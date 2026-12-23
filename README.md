@@ -1,4 +1,19 @@
-# TamaPoke World
+# TamaPoke East Blue 1.43.0
+
+**[Download the East Blue installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.43.0-east-blue/TamaPoke-East-Blue-1.43.0.zip)** · [Release and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.43.0-east-blue)
+
+Use the ZIP above for this edition. The World website below hosts the base edition. Back up your game and leave **Erase device** unchecked. Unzip the download, run `python3 -m http.server 8000 --bind 127.0.0.1` in the extracted folder and open `http://127.0.0.1:8000/` in desktop Chrome or Edge with internet access.
+
+Choose **Play → Adventure → East Blue** after starter selection. Pick any of seven fighters for a six-duel run. Chopper changes form after wins 1, 3 and 5. Each form has different moves and stats. Use Heal twice per duel when injured. Leaving a fight ends the run. These temporary forms stay separate from the World collection, trades and saves.
+
+**Baw się → Przygoda → East Blue**. Dotknij miniatury i wybierz **Wyrusz**. Chopper zmienia postać po pierwszej, trzeciej i piątej wygranej. Przycisk **Lecz** działa dwa razy na walkę, gdy brakuje punktów życia.
+
+![Chopper forms and combat rendered by the game](docs/pocket/Chopper.png)
+
+Build with `EAST_BLUE_OUTPUT=/tmp/east-blue bash tools/build_world.sh`. The indexed graphics are already in the firmware. To regenerate them, run `python3 tools/pack_east_blue.py SHEETS OUTPUT` with Pillow and the six supplied One Piece GBA sheets plus the Great Pirate Colosseum 3DS sheet. Copy the generated header into `firmware/catalog/`. No microSD update is needed.
+
+## World base edition
+
 
 [![Install over USB](https://img.shields.io/badge/Install_over_USB-GitHub_Pages-07584a)](https://lordtaylor.github.io/TamaPokeBattle/)
 [![Get the release](https://img.shields.io/badge/download-1.42.0--world-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.42.0-world)

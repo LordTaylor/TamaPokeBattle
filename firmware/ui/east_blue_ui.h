@@ -36,7 +36,7 @@ inline void sprite(View &v,int id,Clip pose,uint32_t ms,int x,int feet,int scale
   }
 }
 constexpr Rect go{116,332,234,54};
-constexpr Rect portrait(int i) { return {51+61*i,255,57,62}; }
+constexpr Rect portrait(int i) { return {39+56*i,255,52,62}; }
 constexpr Rect moves[]={{49,268,180,57},{237,268,180,57},{80,332,149,50},{237,332,149,50}};
 inline void tap(Voyage &s,int x,int y,uint8_t roll,uint32_t now) {
   if (s.mode==Fight) {
@@ -64,7 +64,7 @@ inline void health(View &v,int x,const char *name,int hp,int full) {
 inline void draw(View &v,Voyage &s,uint32_t now) {
   s.tick(now);
   bool pl=gLang==LANG_PL;
-  const auto &f=crew[s.hero];
+  const auto &f=crew[s.form()];
   char line[64];
   sea(v);
   v.panel({141,26,184,42},19,ink);
@@ -81,19 +81,29 @@ inline void draw(View &v,Voyage &s,uint32_t now) {
     for (int i=0;i<count;i++) {
       auto r=portrait(i);
       v.panel(r,14,i==s.hero?gold:cream);
-      sprite(v,i,Thumb,0,r.x+28,306,1);
+      sprite(v,i,Thumb,0,r.x+26,306,1);
     }
     v.button(go,pl?"Wyrusz":"Set sail",gold,24);
     return;
   }
+  if (s.evolving()) {
+    int next=formAt(s.hero,s.stage+1);
+    v.label(233,47,165,21,pl?"Przemiana!":"New form!",gold);
+    v.oval(233,246,73,11,0x9be5);
+    sprite(v,next,Walk,now%(clip(next,Walk)[0]*130u),233,246,3);
+    v.panel({91,266,284,54},20,ink);
+    v.label(233,293,260,25,crew[next].name,gold);
+    v.button(go,pl?"Dalej":"Next",mint,24);
+    return;
+  }
   const auto &b=s.battle;
-  snprintf(line,sizeof line,"East Blue  %d/5",s.stage+1);
+  snprintf(line,sizeof line,"East Blue  %d/%d",s.stage+1,count-1);
   v.label(233,47,162,21,line,gold);
   health(v,147,f.name,b.playerHp,b.playerMaxHp);
   health(v,319,crew[s.rival()].name,b.enemyHp,b.enemyMaxHp);
   uint32_t dt=now-s.started;
   for (int i=0;i<2;i++) {
-    int id=i?s.rival():s.hero;
+    int id=i?s.rival():s.form();
     bool attacking=s.animating && (i ? (s.turn.enemyDamage || s.turn.playerDodged) : s.turn.playerMoveType);
     int lunge=attacking ? smaller(dt,900-dt)/(id==0?12:6) : 0;
     int x=i?343-lunge:123+lunge;
@@ -116,7 +126,7 @@ inline void draw(View &v,Voyage &s,uint32_t now) {
     v.label(r.x+90,310,134,17,line,ink);
   }
   v.button(moves[2],pl?"Unik":"Dodge",ice,20);
-  snprintf(line,sizeof line,"%s x%u",pl?"Odpocznij":"Rest",b.restUsesLeft);
+  snprintf(line,sizeof line,"%s x%u",s.hero==chopper?(pl?"Lecz":"Heal"):(pl?"Odpocznij":"Rest"),b.restUsesLeft);
   v.button(moves[3],line,b.restUsesLeft?gold:ice,18);
 }
 }

@@ -24,8 +24,8 @@ int main(int argc,char **argv) {
   using namespace east; gLang=LANG_PL;
   static_assert(DEX_COUNT==984);
   assert(!memcmp(assets,"EB01",4));
-  const uint8_t *end=assets+100;
-  for (int id=0;id<count;id++) {
+  const uint8_t *end=assets+4+16*forms;
+  for (int id=0;id<forms;id++) {
     for (auto pose:{Thumb,Idle,Walk,Attack}) {
       auto a=clip(id,pose);
       assert(a==end && a[0] && a[1]);
@@ -42,6 +42,7 @@ int main(int argc,char **argv) {
       }
       if (pose==Attack) assert(duration<=900);
     }
+    if (id>=count) continue;
     Voyage s;
     auto r=portrait(id);
     tap(s,r.cx(),r.cy(),0,0);
@@ -51,15 +52,21 @@ int main(int argc,char **argv) {
     render(s,0,argc>1?argv[1]:nullptr,id);
     tap(s,go.cx(),go.cy(),0,0);
     int seen=1<<id;
-    for (int n=0;n<5;n++) {
+    for (int n=0;n<count-1;n++) {
       assert(s.mode==east::Fight && s.stage==n && !(seen&(1<<s.rival())));
       seen|=1<<s.rival();
       for (int k=0;k<4;k++) {
         auto check=s;
+        if (id==chopper && k==3) {
+          check.play(BATTLE_REST,50,0);
+          assert(!check.animating);
+          check.battle.playerHp/=2;
+        }
         auto button=east::moves[k];
         tap(check,button.cx(),button.cy(),55,0xfffffff0);
         auto &t=check.turn;
-        if (k<2) assert(t.playerMoveType==battleTypeMove(crew[id].stats,k));
+        if (id==chopper && k==3) assert(t.playerHeal>check.battle.playerMaxHp/10);
+        if (k<2) assert(t.playerMoveType==battleTypeMove(crew[s.form()].stats,k));
         assert(check.animating);
         auto round=check.battle.round;
         check.play(BATTLE_DODGE,42,45);
@@ -69,29 +76,36 @@ int main(int argc,char **argv) {
         render(check,884);
         assert(!check.animating);
       }
-      if (n==0 && argc>1) {
+      if (id==chopper) {
+        const int expected[]={6,7,7,8,8,9};
+        assert(s.form()==expected[n]);
+        assert(s.battle.player.atk==crew[s.form()].stats.atk);
+      }
+      if ((n==0 || id==chopper) && argc>1) {
         auto preview=s;
         preview.play(BATTLE_ATTACK_TYPE_A,88,0);
-        for (int j=0;j<10;j++) render(preview,100*j,argv[1],10+10*id+j);
+        for (int j=0;j<10;j++) render(preview,100*j,argv[1],10+10*id+10*n+j);
       }
       bool won=false;
       for (int attempt=0;attempt<8 && !won;attempt++) {
         for (int step=0;step<80 && s.mode==east::Fight;step++) {
           const auto &e=s.battle.enemy;
-          auto eff=[&](int k){return battleTypeEffectPct(battleTypeMove(crew[id].stats,k),e.type1,e.type2);};
+          auto eff=[&](int k){return battleTypeEffectPct(battleTypeMove(crew[s.form()].stats,k),e.type1,e.type2);};
           s.play(eff(0)>=eff(1)?BATTLE_ATTACK_TYPE_A:BATTLE_ATTACK_TYPE_B,(attempt*31+step*17)%100,0);
           s.tick(900);
         }
         assert(s.mode==Result);
         won=s.turn.playerWon;
+        assert(s.evolving()==(id==chopper && won && n%2==0));
+        if (s.evolving()) render(s,1100,argc>1?argv[1]:nullptr,130+n);
         s.advance();
         if (!won) assert(s.stage==n && s.mode==east::Fight);
       }
       if (!won) fprintf(stderr,"Unwinnable %d vs %d\n",id,s.rival());
       assert(won);
     }
-    assert(seen==63 && s.mode==Pick);
+    assert(seen==(1<<count)-1 && s.mode==Pick);
   }
   assert(end==assets+sizeof assets);
-  puts("East Blue: 6 routes, 30 matchups, 24 clips OK");
+  puts("East Blue: 7 routes, 42 matchups, 40 clips OK");
 }

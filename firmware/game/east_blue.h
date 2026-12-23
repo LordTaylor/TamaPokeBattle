@@ -15,9 +15,17 @@ constexpr Fighter crew[] = {
   {"Nami", {92,106,92,115,30,TYPE_ELECTRIC,TYPE_WATER}, {"Thunder","Rain kick"}, {"Piorun","Ulewa"}},
   {"Usopp", {102,108,95,96,30,TYPE_GRASS,TYPE_FIRE}, {"Seed shot","Fire star"}, {"Nasiono","Ognista kula"}},
   {"Sanji", {100,107,88,109,30,TYPE_FIGHTING,TYPE_FIRE}, {"High kick","Flame kick"}, {"Wykop","Żar"}},
-  {"Smoker", {110,98,106,88,30,TYPE_FLYING,TYPE_POISON}, {"Gust","Smoke"}, {"Podmuch","Dym"}}
+  {"Smoker", {110,98,106,88,30,TYPE_FLYING,TYPE_POISON}, {"Gust","Smoke"}, {"Podmuch","Dym"}},
+  {"Chopper", {100,101,93,105,30,TYPE_ICE,TYPE_FIGHTING}, {"Snowball","Hoof kick"}, {"Śnieżka","Kopnięcie"}},
+  {"Horn Point", {120,111,97,125,30,TYPE_GROUND,TYPE_STEEL}, {"Dig","Antlers"}, {"Wykop","Poroże"}},
+  {"Heavy Point", {138,124,111,89,30,TYPE_FIGHTING,TYPE_ROCK}, {"Power fist","Rock smash"}, {"Moc pięści","Kruszenie"}},
+  {"Monster Point", {165,140,123,80,30,TYPE_DARK,TYPE_FIGHTING}, {"Roar","Giant punch"}, {"Ryk","Wielki cios"}}
 };
-constexpr int count = sizeof(crew)/sizeof(crew[0]);
+constexpr int chopper = 6, count = chopper+1;
+constexpr int forms = sizeof(crew)/sizeof(crew[0]);
+constexpr int formAt(int hero, int wins) {
+  return hero==chopper ? hero+(wins>=1)+(wins>=3)+(wins>=5) : hero;
+}
 enum Mode { Pick, Fight, Result };
 struct Voyage {
   Mode mode = Pick;
@@ -27,6 +35,10 @@ struct Voyage {
   uint32_t started = 0;
   bool animating = false;
   int rival() const { return stage + (stage >= hero); }
+  int form() const { return formAt(hero,mode==Pick ? 0 : stage); }
+  bool evolving() const {
+    return mode==Result && turn.playerWon && form()!=formAt(hero,stage+1);
+  }
   bool complete() const { return stage == count-2 && turn.playerWon; }
   void select(int by) {
     if (mode == Pick) hero = (hero+by+count)%count;
@@ -40,14 +52,23 @@ struct Voyage {
     // Short, increasingly challenging stops. Rematches ease this stop only.
     BattleStats opponent = crew[rival()].stats;
     opponent.level = 21 + stage - retries*4;
-    battle = beginBattleRuntime(crew[hero].stats,opponent);
+    battle = beginBattleRuntime(crew[form()].stats,opponent);
     turn = {};
     mode = Fight;
     animating = false;
   }
   void play(BattleAction move, uint8_t roll, uint32_t now) {
     if (mode != Fight || animating || (move == BATTLE_REST && !battle.restUsesLeft)) return;
+    // Doctor's medicine adds up to 10% before the standard rest and counterattack.
+    uint16_t bonus = 0;
+    if (hero==chopper && move==BATTLE_REST) {
+      if (battle.playerHp==battle.playerMaxHp) return;
+      bonus = battle.playerMaxHp/10;
+      if (bonus > battle.playerMaxHp-battle.playerHp) bonus = battle.playerMaxHp-battle.playerHp;
+      battle.playerHp += bonus;
+    }
     turn = stepBattle(battle,move,roll);
+    turn.playerHeal += bonus;
     started = now;
     animating = true;
   }

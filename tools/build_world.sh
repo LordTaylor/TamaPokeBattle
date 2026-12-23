@@ -42,7 +42,7 @@ out=Path(os.environ['EAST_BLUE_OUTPUT']).resolve()
 assert out != Path('web').resolve()
 out.mkdir(parents=True,exist_ok=True)
 version=manifest['version']
-manifest['version']=version+'-eb'
+manifest['version']='1.43.0-east-blue'
 manifest['name']='TamaPoke East Blue'
 manifest.pop('released',None)
 for part in manifest['builds'][0]['parts']:
@@ -59,6 +59,6 @@ for name,part in zip(files,parts):
     dest.write_bytes((root/name).read_bytes())
     print(dest,dest.stat().st_size)
 (out/'manifest-world.json').write_text(json.dumps(manifest,indent=2))
-html=Path('web/world.html').read_text().replace('TamaPoke World','TamaPoke East Blue').replace('Install 1.42.0</title>','Local</title>')
-(out/'index.html').write_text(html.replace('10 regions · 984','East Blue · 6 fighters · 10 regions · 984').replace(version+'<',manifest['version']+'<'))
+html=Path('web/world.html').read_text().replace('TamaPoke World','TamaPoke East Blue').replace('Install 1.42.0</title>','1.43.0</title>')
+(out/'index.html').write_text(html.replace('10 regions · 984','East Blue · 7 fighters · 10 regions · 984').replace(version+'<',manifest['version']+'<'))
 PY
