@@ -300,7 +300,36 @@ static void testBoxTradeGuards() {
   t.close();
 }
 
+// Wymiana i rajd uzywaja tej samej anteny: jedna sesja nie moze udawac drugiej
+static void testSharedRadio() {
+  Side a;
+  a.fresh(101, true);
+  Ether air;
+  Node x(air, 1);
+  Trade trade(a.team, x, &a.box);
+  Party party(x);
+  EXPECT_TRUE(trade.beginBox(101, 1, 0));
+  EXPECT_TRUE(trade.active() && !party.active());
+  EXPECT_TRUE(!party.beginGift(BAG_TREAT, "ANNA", 5, 0));
+  party.close();
+  EXPECT_TRUE(trade.active());
+  trade.tick(200000);  // zapomniany ekran wylacza radio
+  EXPECT_TRUE(!trade.active());
+  uint8_t journal[4] = {};
+  a.nvs().putBytes("trade", journal, sizeof journal);
+  EXPECT_TRUE(party.beginGift(BAG_TREAT, "ANNA", 5, 200000));
+  EXPECT_TRUE(party.active() && !trade.active());
+  trade.tick(400000);
+  EXPECT_TRUE(trade.pending());  // cudza sesja nie kasuje dziennika
+  EXPECT_TRUE(party.active());
+  party.confirm();
+  EXPECT_EQ(party.state(), Party::Search);
+  party.close();
+  EXPECT_TRUE(!x.running());
+}
+
 int main() {
+  testSharedRadio();
   testRaidEngine();
   testRaidOverBadRadio();
   testGiftCancelLossAndVersion();

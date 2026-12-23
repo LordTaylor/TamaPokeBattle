@@ -46,11 +46,12 @@ bool Trade::open(uint32_t now) {
   started=now;
   sent=now-250;
   uint8_t mac[6];
-  return radio.start(mac);
+  opened=radio.start(mac);
+  return opened;
 }
 
 bool Trade::begin(uint8_t index,uint32_t nonce,uint32_t now,int16_t sample) {
-  if(active() || !nonce) return false;
+  if(radio.running() || !nonce) return false;
   trial=sample!=0;
   j={};
   phase=Search;
@@ -71,7 +72,7 @@ bool Trade::begin(uint8_t index,uint32_t nonce,uint32_t now,int16_t sample) {
 }
 
 bool Trade::beginBox(uint32_t uid,uint32_t nonce,uint32_t now) {
-  if(active() || !nonce || pending() || team.journalPending() || !box || !box->writable()) return false;
+  if(radio.running() || !nonce || pending() || team.journalPending() || !box || !box->writable()) return false;
   int16_t at=box->find(uid);
   if(at<0 || team.hasUid(uid) || team.pet.uid==uid) return false;
   trial=false;
@@ -206,6 +207,7 @@ void Trade::close() {
   if(!active()) return;
   if(phase==Offer || phase==Ready) { transmit(Cancel); phase=Cancel; }
   radio.stop();
+  opened=false;
 }
 
 void Trade::tick(uint32_t now) {
@@ -220,7 +222,7 @@ void Trade::tick(uint32_t now) {
     else if(phase<=Ready) finish(Cancel,now);
     else phase=Error;
   }
-  if(active() && now-started>90000) { radio.stop(); return; }  // forgotten screen: a pending trade can be resumed
+  if(active() && now-started>90000) { radio.stop(); opened=false; return; }  // forgotten screen: a pending trade can be resumed
   if(active() && phase!=Error && now-sent>=200) {
     transmit(phase);
     sent=now;

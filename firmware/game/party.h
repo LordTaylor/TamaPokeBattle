@@ -26,9 +26,10 @@ class Party {
   void act(BattleAction a, uint32_t now);
   void close();
 
-  bool active() const { return radio.running(); }
+  bool active() const { return opened && radio.running(); }  // radio dzielone z wymiana
   State state() const { return phase; }
   Kind kind() const { return what; }
+  bool offerKnown() const { return what == GIFT ? theirGift < BAG_COUNT : theirMember.species > 0; }
   bool paired() const { return remote != 0; }
   bool host() const { return local > remote; }
   uint8_t me() const { return host() ? 0 : 1; }
@@ -68,6 +69,7 @@ class Party {
 
   PvpLink &radio;
   State phase = Idle;
+  bool opened = false;
   Kind what = RAID;
   uint32_t local = 0, remote = 0;
   uint8_t mac[6] = {};

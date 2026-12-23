@@ -8,7 +8,7 @@ constexpr uint32_t SEND_MS = 150;
 }
 
 bool Party::open(Kind kind, const char *trainer, uint32_t nonce, uint32_t now) {
-  if (active() || !nonce) return false;
+  if (radio.running() || !nonce) return false;
   what = kind;
   phase = Search;
   local = nonce;
@@ -26,7 +26,8 @@ bool Party::open(Kind kind, const char *trainer, uint32_t nonce, uint32_t now) {
   started = heard = now;
   sent = now - SEND_MS;
   uint8_t own[6];
-  if (radio.start(own)) return true;
+  opened = radio.start(own);
+  if (opened) return true;
   phase = Idle;
   return false;
 }
@@ -62,7 +63,7 @@ void Party::startPlay(uint32_t now) {
 }
 
 void Party::confirm() {
-  if (phase == Offer) phase = Ready;
+  if (phase == Offer && offerKnown()) phase = Ready;
 }
 
 void Party::act(BattleAction a, uint32_t now) {
@@ -79,6 +80,7 @@ void Party::close() {
     transmit(0);
   }
   radio.stop();
+  opened = false;
   phase = Idle;
 }
 

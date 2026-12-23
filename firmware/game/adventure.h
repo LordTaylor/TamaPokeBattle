@@ -108,6 +108,7 @@ class Adventure {
   Goal nextGoal() const;                 // najblizszy osiagalny, GOAL_COUNT = wszystkie zdobyte
   Goal checkGoals();                     // rozdaje najwyzej jedna nagrode, GOAL_COUNT = nic nowego
 
+  bool dirty() const { return eggDirty; }
   void flush();                          // kroki jajka: razem z zapisem okresowym gry
 
  private:

@@ -16,7 +16,7 @@ class Trade {
   void confirm();
   void close();
   bool pending() const { return team.store().isKey("trade"); }
-  bool active() const { return radio.running(); }
+  bool active() const { return opened && radio.running(); }  // the radio is shared with Party
   bool testing() const { return trial; }
   State state() const { return phase; }
   const PetSlot &give() const { return j.mine; }
@@ -29,6 +29,7 @@ class Trade {
   Pokebox *box;
   State phase=Idle;
   bool trial=false;
+  bool opened=false;
   uint32_t started=0, sent=0, finished=0;
 #pragma pack(push,1)
   struct Journal {

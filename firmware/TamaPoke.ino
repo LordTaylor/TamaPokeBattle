@@ -418,7 +418,7 @@ static uint32_t freeNvsEntries() {
 
 static const char *backupBusy() {
   if (pvpAppActive() || pvpAppRadioOn()) return "pvp";
-  if (exchangeGame.active() || exchangeGame.pending()) return "trade";
+  if (exchangeGame.active() || exchangeGame.pending() || party.active()) return "trade";
   if (battleOpen || catchRing.active) return "battle";
   if (pet.ceremony != CER_NONE) return "farewell";
   if (pet.evolving()) return "evolution";
@@ -440,6 +440,7 @@ BackupUsb backupUsb(BACKUP_PLATFORM, backupNvs, pet, petTeam, pokebox, backupSto
 // true = polecenie kopii. Domyslny limit wysylania 0 ucialby dlugie linie, gdy komputer nie nadaza.
 static bool backupSerialCommand(const String &line) {
   if (!line.startsWith("BK")) return false;
+  adventure.flush();  // kopia ma zawierac takze ostatnie kroki jajka
   Serial.setTxTimeoutMs(1500);
   const auto result = backupUsb.handle(line.c_str(), millis());
   Serial.flush();
@@ -475,6 +476,7 @@ static void backupCardTick(uint32_t now) {
   if (!file.data || !check.data) return;
   backupCard.scan(file.data);
   if (!backupCard.due(clock)) return;
+  adventure.flush();
   const size_t n = backupUsb.buildFile(file.data);
   if (!n) return;
   const bool ok = backupCard.save(file.data, n, clock, check.data);
@@ -875,7 +877,7 @@ void loop() {
   // y aqui no hay animacion que se corte ni dedo esperando respuesta. Con 90s
   // de inactividad la pantalla ya atenua, asi que se vuelca enseguida; el uso
   // activo persiste igual por los guardados de cada accion (comer/jugar/...).
-  if (pet.savePending() && !pvpAppActive() && (screenOff || dimStage >= 1 || pet.sleeping)) {
+  if ((pet.savePending() || adventure.dirty()) && !pvpAppActive() && (screenOff || dimStage >= 1 || pet.sleeping)) {
     pet.flushSave();
     adventure.flush();
   }
@@ -886,7 +888,7 @@ void loop() {
   if (pet.evolving() && !wasEvolving) adventure.note(ALBUM_EVOLVE, pet.speciesId);
   wasEvolving = pet.evolving();
   static uint32_t lastGoals = 0;
-  if (now - lastGoals > 5000 && !petEventFeedbackUntil && mainScreenReadyForWild()) {
+  if (now - lastGoals > 5000 && !deadlineActive(now, petEventFeedbackUntil) && mainScreenReadyForWild()) {
     lastGoals = now;
     const Goal g = adventure.checkGoals();
     if (g != GOAL_COUNT) {

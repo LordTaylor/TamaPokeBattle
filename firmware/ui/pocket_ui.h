@@ -196,7 +196,7 @@ struct View {
     } else if(id==COMP_STAR) {
       const int x=right+u,y=larger(ceiling+4*u,body.y+3*u);
       for(int i=-4*u;i<=4*u;i++) {
-        const int w=(4*u-abs(i))/(abs(i)>u?3:1);
+        const int w=(4*u-abs(i))*(4*u-abs(i))/(4*u);
         panel({x-w,y+i,2*w+1,1},0,gold);
       }
     }

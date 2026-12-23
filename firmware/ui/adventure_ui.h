@@ -268,7 +268,7 @@ inline void drawTogether(View &v, const char *notice) {
 
 inline void drawBag(View &v, const Adventure &a, WorldText hint) {
   v.scene(false, true);
-  pages::heading(v, T(S_INVENTORY));
+  pages::heading(v, W(W_MORE));
   v.label(233, 101, 330, 17, W(hint));
   char s[8];
   for (int i = 0; i < BAG_COUNT; i++) {

@@ -168,7 +168,7 @@ bool adventureBack() {
 }
 
 static bool togetherBlocked() {
-  return pet.isEgg() || pet.ceremony || pvpAppActive() || pvpAppRadioOn() || battleOpen || wildPromptUntil || exchangeGame.active();
+  return pet.isEgg() || pet.ceremony || pvpAppActive() || pvpAppRadioOn() || battleOpen || wildPromptUntil || exchangeGame.active() || exchangeGame.pending();
 }
 
 static void startParty(bool raid) {
@@ -327,7 +327,7 @@ static void renderPartyTable(pocket::View &v) {
     v.label(CX, 258, 340, 18, W(W_BOTH_PICK));
   }
   v.label(CX, 300, 340, 21, partyMessage(), pocket::gold);
-  if (party.state() == Party::Offer) v.button(balls::accept, W(W_READY), pocket::mint);
+  if (party.state() == Party::Offer && party.offerKnown()) v.button(balls::accept, W(W_READY), pocket::mint);
   v.button(balls::cancel, party.state() < Party::Done ? T(S_NO) : "OK", pocket::ice);
 }
 
@@ -363,7 +363,7 @@ void partyTap(int16_t x, int16_t y) {
     }
     return;
   }
-  if (party.state() == Party::Offer && balls::accept.hit(x, y)) {
+  if (party.state() == Party::Offer && party.offerKnown() && balls::accept.hit(x, y)) {
     if (party.kind() == Party::GIFT && party.gift() < BAG_COUNT && adventure.items(party.gift()) >= BAG_MAX) {
       advNotice = W_BAG_FULL;
       sfxPlay(SFX_DENY);
@@ -383,13 +383,14 @@ bool partyLoop(uint32_t now) {
   lastInteract = now;
   const auto before = party.state();
   const uint8_t turn = party.view().turn;
+  const bool known = party.offerKnown();
   party.tick(now, esp_random());
   if (!party.active()) {
     leaveParty();
     return true;
   }
   if (before != party.state()) lockTouchBrief(350);
-  if (before != party.state() || turn != party.view().turn) cardDirty = true;
+  if (before != party.state() || turn != party.view().turn || known != party.offerKnown()) cardDirty = true;
   if (party.state() == Party::Play && party.view().boss && !wildPmd.loaded && turn != party.view().turn) wildPmd.load(party.view().boss, false);
   if (turn && turn != party.view().turn) sfxPlay(party.view().taken[party.me()] ? SFX_ENEMY_HIT : SFX_PLAY);
   if (party.state() == Party::Done && !partyRewarded) {
@@ -404,7 +405,8 @@ bool partyLoop(uint32_t now) {
       sfxPlay(won ? SFX_BATTLE_WIN : SFX_BATTLE_LOSS);
     }
   }
-  if (cardDirty || now - partyDrawn >= 190) {
+  // animacja tylko w walce: ciagle rysowanie stolu zjadaloby krotkie dotkniecia
+  if (cardDirty || (party.state() == Party::Play && now - partyDrawn >= 190)) {
     renderParty();
     cardDirty = false;
     partyDrawn = now;

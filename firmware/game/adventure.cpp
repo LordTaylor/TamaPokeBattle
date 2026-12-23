@@ -293,6 +293,7 @@ Goal Adventure::checkGoals() {
   for (uint8_t i = 0; i < GOAL_COUNT; i++) {
     const Goal g = (Goal)i;
     if (goalDone(g) || goalProgress(g) < goalTarget(g)) continue;
+    if (GOALS[g].companion == COMP_NONE && bag[BAG_STONE] >= BAG_MAX) continue;  // nagroda poczeka na miejsce
     world.goals |= (uint16_t)(1 << g);
     if (!saveWorld()) {
       world.goals &= (uint16_t)~(1 << g);
