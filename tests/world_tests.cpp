@@ -36,6 +36,8 @@ static uint32_t roll(uint32_t n) { return rng() % n; }
 static void testEveryRegionIsReachable() {
   for (uint8_t region = 0; region <= REGION_COUNT; region++) {
     const encounter::Habitat home(region);
+    EXPECT_TRUE(!home.has(-1) && !home.has(0));
+    for (int16_t id = EAST_FIRST; id <= PET_COUNT; ++id) EXPECT_TRUE(!home.has(id));
     std::set<int16_t> wanted, seen;
     for (int16_t dex = 1; dex <= DEX_COUNT; dex++)
       if (wildCatchEligible(dex) && (!region || home.has(dex))) wanted.insert(dex);

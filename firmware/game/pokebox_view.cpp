@@ -25,7 +25,9 @@ uint16_t build(const Pokebox &box, uint8_t filter, Sort sort, NameOf nameOf, uin
       const int order = strcmp(nameOf(a), nameOf(b));
       if (order) return order < 0;
     }
-    if (a.speciesId != b.speciesId) return NATIONAL_ID[a.speciesId] < NATIONAL_ID[b.speciesId];
+    if (eastPet(a.speciesId) || eastPet(b.speciesId)) {
+      if (a.speciesId != b.speciesId) return a.speciesId < b.speciesId;
+    } else if (a.speciesId != b.speciesId) return NATIONAL_ID[a.speciesId] < NATIONAL_ID[b.speciesId];
     return a.uid < b.uid;
   });
   return n;

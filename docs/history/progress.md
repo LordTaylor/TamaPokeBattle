@@ -4,8 +4,9 @@ Stand: 2026-12-23
 
 ## World edition
 
-- Public release `1.43.0-east-blue`, built with `tools/build_world.sh` and served from `web/pages/` at
+- Public release `1.44.0-east-blue`, built with `tools/build_world.sh` and served from `web/pages/` at
   <https://lordtaylor.github.io/TamaPokeBattle/>.
+- East Blue comes after Paldea. Seven companions and three Chopper evolutions use IDs 985–994 outside the 984-species Pokédex.
 - New since 1.37.2: Pokébox for 400 creatures, favourites, Dex filters, full TBK5 backup with restore and undo,
   daily microSD copies, regional travel, incubator, Kanto league, album and goals, accessories, raids, gifts and
   trading from the Pokébox. Accessories use the top four bits of `medals`; the 40-byte creature record is unchanged.

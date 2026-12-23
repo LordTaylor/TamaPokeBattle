@@ -105,7 +105,9 @@ struct DexEntry {
   uint8_t biome;        // 0 pradera 1 playa 2 bosque 3 volcan 4 montana 5 nieve
 };
 
-static const DexEntry DEX_TBL[DEX_COUNT + 1] = {
+constexpr int EAST_FIRST = DEX_COUNT + 1, PET_COUNT = DEX_COUNT + 10;
+constexpr bool eastPet(int id) { return id >= EAST_FIRST && id <= PET_COUNT; }
+static const DexEntry DEX_TBL[PET_COUNT + 1] = {
   { "?", 0, 0, 0, 0x2946, 50, 50, 50, 50, TYPE_NONE, TYPE_NONE, 0 },  // 0: sin usar
   { "BULBASAUR", 2, 16, R_COMUN, 0x3C49, 45, 49, 49, 45, TYPE_GRASS, TYPE_POISON, 2 },  // 1 grass/poison
   { "IVYSAUR", 3, 32, R_EVO, 0x3C49, 60, 62, 63, 60, TYPE_GRASS, TYPE_POISON, 2 },  // 2 grass/poison
@@ -1091,6 +1093,16 @@ static const DexEntry DEX_TBL[DEX_COUNT + 1] = {
   { "RAGING-BOLT", 0, 0, R_RARO, 0xBCA1, 125, 73, 91, 75, TYPE_ELECTRIC, TYPE_DRAGON, 0 },  // 982 electric/dragon
   { "TERAPAGOS", 0, 0, R_LEGENDARIO, 0x8C4D, 90, 65, 85, 60, TYPE_NORMAL, TYPE_NONE, 0 },  // 983 normal
   { "PECHARUNT", 0, 0, R_LEGENDARIO, 0x8A73, 88, 88, 160, 88, TYPE_POISON, TYPE_GHOST, 0 },  // 984 poison/ghost
+  { "Luffy", 0, 0, R_EVO, 0xFE8A, 115, 106, 88, 96, TYPE_FIGHTING, TYPE_NORMAL, 1 },  // 985 East Blue
+  { "Zoro", 0, 0, R_EVO, 0xFE8A, 104, 112, 96, 82, TYPE_STEEL, TYPE_DARK, 1 },  // 986 East Blue
+  { "Nami", 0, 0, R_EVO, 0xFE8A, 92, 106, 92, 115, TYPE_ELECTRIC, TYPE_WATER, 1 },  // 987 East Blue
+  { "Usopp", 0, 0, R_EVO, 0xFE8A, 102, 108, 95, 96, TYPE_GRASS, TYPE_FIRE, 1 },  // 988 East Blue
+  { "Sanji", 0, 0, R_EVO, 0xFE8A, 100, 107, 88, 109, TYPE_FIGHTING, TYPE_FIRE, 1 },  // 989 East Blue
+  { "Smoker", 0, 0, R_EVO, 0xFE8A, 110, 98, 106, 88, TYPE_FLYING, TYPE_POISON, 1 },  // 990 East Blue
+  { "Chopper", 992, 5, R_EVO, 0xFE8A, 100, 101, 93, 105, TYPE_ICE, TYPE_FIGHTING, 1 },  // 991 East Blue
+  { "Horn Point", 993, 12, R_EVO, 0xFE8A, 120, 111, 97, 125, TYPE_GROUND, TYPE_STEEL, 1 },  // 992 East Blue
+  { "Heavy Point", 994, 20, R_EVO, 0xFE8A, 138, 124, 111, 89, TYPE_FIGHTING, TYPE_ROCK, 1 },  // 993 East Blue
+  { "Monster Point", 0, 0, R_EVO, 0xFE8A, 165, 140, 123, 80, TYPE_DARK, TYPE_FIGHTING, 1 },  // 994 East Blue
 };
 
 // Evoluciones, incluidas ramas y condiciones especiales.
@@ -1545,8 +1557,11 @@ static const EvolutionRule EVOLUTION_RULES[] = {
   { 203, 949, 30, EVO_LEVEL },
   { 206, 950, 30, EVO_LEVEL },
   { 821, 973, 30, EVO_LEVEL },
+  { 991, 992, 5, EVO_LEVEL },
+  { 992, 993, 12, EVO_LEVEL },
+  { 993, 994, 20, EVO_LEVEL },
 };
-#define EVOLUTION_RULE_COUNT 450
+#define EVOLUTION_RULE_COUNT 453
 
 // nombres localizados en el orden de Lang: ES, EN, FR, DE, IT, PT
 static const char *const DEX_NAMES[DEX_LANG_COUNT][DEX_COUNT + 1] = {

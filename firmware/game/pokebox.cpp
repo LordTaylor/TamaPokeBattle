@@ -37,7 +37,7 @@ bool allFF(const void *p, size_t n) {
 }
 }  // namespace
 
-int16_t Pokebox::pbxDexCount() { return DEX_COUNT; }
+int16_t Pokebox::pbxDexCount() { return PET_COUNT; }
 
 Pokebox::GenClass Pokebox::classify(uint8_t gen, uint32_t &seqOut) {
   Header h;
@@ -69,7 +69,7 @@ void Pokebox::recount() {
   empties = 0;
   for (uint16_t i = 0; i < PBX_CAPACITY; i++) {
     if (petSlotEmpty(slots[i])) empties++;
-    else if (petSlotValid(slots[i], DEX_COUNT)) used++;
+    else if (petSlotValid(slots[i], PET_COUNT)) used++;
   }
 }
 
@@ -205,7 +205,7 @@ int16_t Pokebox::append(const PetSlot &s) {
 }
 
 int16_t Pokebox::add(const PetSlot &s) {
-  if (!writable() || full() || !petSlotValid(s, DEX_COUNT) || find(s.uid) >= 0) return -1;
+  if (!writable() || full() || !petSlotValid(s, PET_COUNT) || find(s.uid) >= 0) return -1;
   const int16_t at = append(s);
   if (at < 0 || commit()) return at;
   memset(&slots[at], 0, sizeof(PetSlot));
@@ -215,7 +215,7 @@ int16_t Pokebox::add(const PetSlot &s) {
 
 bool Pokebox::exchange(uint32_t uid, const PetSlot &incoming) {
   const int16_t at = find(uid);
-  if (!writable() || at < 0 || !petSlotValid(incoming, DEX_COUNT) || find(incoming.uid) >= 0) return false;
+  if (!writable() || at < 0 || !petSlotValid(incoming, PET_COUNT) || find(incoming.uid) >= 0) return false;
   memset(&slots[at], 0, sizeof(PetSlot));
   recount();
   append(incoming);

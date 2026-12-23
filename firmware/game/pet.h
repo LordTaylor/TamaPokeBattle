@@ -317,6 +317,7 @@ public:
   void declineFarewell() { farDeclinedAge = ageMinutes + 1440; } // re-ofrece dentro de 1 dia
   // primera partida: el jugador elige inicial (Bulbasaur/Charmander/Squirtle)
   bool awaitingStarter() const { return starterPick; }
+  bool chooseEastStarter(int id);
   void chooseStarter(int16_t dex) { eggTarget = dex; starterPick = false; save(); }
   void persist() { save(); }  // zapis bywa starszy niz stan gry: przed zrobieniem kopii
   void factoryReset() { prefs.clear(); }  // borra la NVS (test: comando serie WIPE)

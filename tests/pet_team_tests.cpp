@@ -113,7 +113,7 @@ static void testRestoreRejectsInvalidSlot() {
   EXPECT_TRUE(!p.restore(empty));
   EXPECT_EQ(p.speciesId, 4);
   PetSlot bad = pickedSlot();
-  bad.speciesId = DEX_COUNT + 1;
+  bad.speciesId = PET_COUNT + 1;
   EXPECT_TRUE(!p.restore(bad));
   EXPECT_EQ(p.speciesId, 4);
 }
@@ -588,7 +588,52 @@ static void tradeTests() {
   }
 }
 
+static void eastCare() {
+  for (int id=EAST_FIRST;id<EAST_FIRST+7;++id) {
+    Pet p;
+    p.begin();
+    EXPECT_TRUE(!p.chooseEastStarter(EAST_FIRST+7));
+    EXPECT_TRUE(p.chooseEastStarter(id));
+    EXPECT_TRUE(!p.isEgg() && !p.awaitingStarter() && p.uid);
+    EXPECT_TRUE(!p.chooseEastStarter(EAST_FIRST));
+    p.fullness=25; p.hygiene=30;
+    p.feed(); p.clean(); p.caress();
+    EXPECT_TRUE(p.fullness>25 && p.hygiene==100 && p.bond>0);
+    p.toggleLight(); EXPECT_TRUE(p.sleeping); p.toggleLight();
+    p.persist();
+    Pet saved;
+    reboot(saved,PetTestAccess::prefs(p));
+    EXPECT_EQ(saved.speciesId,id);
+    EXPECT_EQ(saved.uid,p.uid);
+    EXPECT_EQ(saved.fullness,p.fullness);
+    EXPECT_EQ(saved.bond,p.bond);
+    EXPECT_TRUE(!saved.awaitingStarter() && saved.atkStat() && saved.defStat() && saved.speStat());
+    PetTeam team(saved); team.begin();
+    EXPECT_TRUE(team.put(0,pickedSlot()) && team.swapWith(0));
+    EXPECT_EQ(team.slot(0).speciesId,id);
+    EXPECT_TRUE(team.swapWith(0));
+    EXPECT_EQ(saved.speciesId,id);
+    if (id!=EAST_FIRST+6) continue;
+    for (int level:{5,12,20}) {
+      saved.fullness=saved.joy=saved.energy=saved.hygiene=100;
+      saved.ageMinutes=(level-2)*MINUTES_PER_LEVEL;
+      EXPECT_TRUE(!saved.canEvolveNow());
+      saved.ageMinutes+=MINUTES_PER_LEVEL;
+      EXPECT_TRUE(saved.canEvolveNow());
+      const int next=saved.speciesId+1;
+      saved.evolveTo(next);
+      EXPECT_EQ(saved.speciesId,next);
+      EXPECT_EQ(saved.uid,p.uid);
+      gMockMillis+=EVOLVE_ANIM_MS+1;
+      Pet again;
+      reboot(again,PetTestAccess::prefs(saved));
+      EXPECT_EQ(again.speciesId,next);
+    }
+    EXPECT_TRUE(!saved.canEvolveNow());
+  }
+}
 int main() {
+  eastCare();
   tradeTests();
   testWardrobePersistence();
   testSnapshotRestoreRoundTrip();

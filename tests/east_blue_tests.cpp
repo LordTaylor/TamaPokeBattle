@@ -2,7 +2,7 @@
 #include <cassert>
 #include <cstdio>
 #include <cstring>
-#include "east_blue_ui.h"
+#include "east_blue_start.h"
 #include "pocket_pages.h"
 
 static uint16_t screen[466*466+2];
@@ -23,6 +23,36 @@ static void render(east::Voyage &s,uint32_t now,const char *prefix=nullptr,int i
 int main(int argc,char **argv) {
   using namespace east; gLang=LANG_PL;
   static_assert(DEX_COUNT==984);
+  static_assert(startPages==3 && startRow(0,0)==0 && startRow(2,1)==9 && startRow(2,2)==launch);
+  int regionsSeen=0;
+  for (int page=0;page<startPages;page++) for (int row=0;row<4;row++) {
+    int region=startRow(page,row);
+    if (page==2 && row==2) continue;
+    if (regionsSeen==REGION_COUNT) assert(region==east::empty);
+    else assert(region==regionsSeen++);
+  }
+  assert(regionsSeen==REGION_COUNT);
+  Voyage direct;
+  auto press=[&](pocket::Rect r) { return startTap(direct,r.cx(),r.cy()); };
+  assert(press(pages::left)==0 && direct.hero==chopper);
+  assert(press(pages::right)==0 && direct.hero==0);
+  for(int i=0;i<count;i++) {
+    assert(press(portrait(i))==0 && direct.hero==i);
+    assert(press(go)==EAST_FIRST+i && direct.mode==Pick);
+    assert(press(pages::back)==backToRegions);
+  }
+  pocket::View v{screen+1};
+  v.scene(false);
+  launchTile(v,2);
+  auto tile=balls::regions[2];
+  assert(v.fb[(tile.y+3)*466+tile.cx()]==pocket::gold);
+  if (argc>1) {
+    char path[512];
+    snprintf(path,sizeof path,"%stile.raw",argv[1]);
+    FILE *fp=fopen(path,"wb");
+    assert(fp && fwrite(screen+1,2,466*466,fp)==466*466);
+    fclose(fp);
+  }
   assert(!memcmp(assets,"EB01",4));
   const uint8_t *end=assets+4+16*forms;
   for (int id=0;id<forms;id++) {

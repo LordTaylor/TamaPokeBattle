@@ -113,10 +113,38 @@ static void renderAlbum(pocket::View &v) {
   advui::drawAlbum(v, lines, n, advPage, total);
 }
 
+// Keep the current active pet. New companions enter only an empty reserve slot.
+static bool eastOwned(int id) {
+  auto same=[id](int n){ return n==id || (id==EAST_FIRST+east::chopper && eastPet(n) && n>id); };
+  if (same(pet.speciesId)) return true;
+  for (int i=0;i<TEAM_SIZE;++i) if (petTeam.occupied(i) && same(petTeam.slot(i).speciesId)) return true;
+  return false;
+}
+static const char *eastTeamLabel() {
+  const bool pl=gLang==LANG_PL;
+  if (eastOwned(EAST_FIRST+voyage.hero)) return pl?"W drużynie":"On team";
+  if (petTeam.firstFree()<0) return pl?"Brak miejsca":"Team full";
+  return pl?"Do drużyny":"Add to team";
+}
+static void eastAdventureTap(int x,int y) {
+  if (voyage.mode==east::Pick) {
+    if (east::recruit.hit(x,y)) {
+      int id=EAST_FIRST+voyage.hero;
+      const int freeSlot=petTeam.firstFree();
+      if (freeSlot<0 || petTeam.journalPending() || eastOwned(id)) { sfxPlay(SFX_DENY); return; }
+      auto slot=makeFreshSlot(id,false,false,pokebox_transfer::freshUid(petTeam,pokebox),random(21),random(21),random(21));
+      sfxPlay(petTeam.put(freeSlot,slot)?SFX_HATCH:SFX_DENY);
+      return;
+    }
+    if (east::duel.hit(x,y)) { voyage.advance(); return; }
+    if (y>=east::go.y) return;
+  }
+  east::tap(voyage,x,y,random(100),millis());
+}
 void renderCardAdventure() {
   pocket::View v{gfx->getFramebuffer()};
   switch (advMode) {
-    case ADV_EAST: east::draw(v, voyage, millis()); break;
+    case ADV_EAST: east::draw(v, voyage, millis(), false, eastTeamLabel()); break;
     case ADV_TRAVEL: renderTravel(v); break;
     case ADV_EGG:
       if (!adventure.eggPresent()) advui::drawEggPick(v);
@@ -200,7 +228,7 @@ void adventureTap(int16_t x, int16_t y) {
   advNotice = W_COUNT;
   lockTouchBrief();
   switch (advMode) {
-    case ADV_EAST: east::tap(voyage,x,y,random(100),millis()); return;
+    case ADV_EAST: eastAdventureTap(x,y); return;
     case ADV_HUB: {
       static const AdvMode target[6] = { ADV_TRAVEL, ADV_EGG, ADV_LEAGUE, ADV_ALBUM, ADV_TOGETHER, ADV_EAST };
       for (int i = 0; i < 6; i++) {

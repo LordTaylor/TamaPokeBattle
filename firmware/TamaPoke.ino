@@ -68,7 +68,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.43.0-east-blue"
+#define FW_VERSION "1.44.0-east-blue"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -279,6 +279,8 @@ void drawPocketMon(PmdMon &m, int dex, int x, int y, int w, int h, uint8_t hat);
 #define CX 233  // centro de la pantalla redonda
 uint32_t lastInteract = 0;
 #include "adventure_app.h"
+#include "east_blue_start.h"
+bool starterEast = false;
 
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
@@ -372,7 +374,7 @@ void lockTouchBrief(uint16_t ms) {
 
 const char *screenName() {
   if (kbOpen) return "keyboard";
-  if (pet.awaitingStarter()) return "starter";
+  if (pet.awaitingStarter()) return starterEast ? "east-blue" : "starter";
   if (galleryOpen) return galleryDetail ? "gallery-detail" : "gallery-grid";
   if (gameOpen) return "game";
   if (sackOpen) return "sack";
@@ -389,7 +391,7 @@ const char *screenName() {
 bool staticScreenClean() {
   if (overlayNeedsRedraw()) return false;
   if (kbOpen) return !keyboardDirty;
-  if (pet.awaitingStarter()) return !starterDirty;
+  if (pet.awaitingStarter()) return !starterEast && !starterDirty;
   if (galleryOpen && !galleryDetail) return !galleryDirty;
   if (battleOpen && battleResolved) return !catchRing.active && !battleDirty;
   if (helpOpen) return !helpDirty;
@@ -652,7 +654,7 @@ void ensureMon() {
   beh.x = beh.targetX = 233;
   beh.mode = 0;
   beh.until = 0;
-  if (pet.speciesId >= 1 && pet.speciesId <= DEX_COUNT) {
+  if (pet.speciesId >= 1 && pet.speciesId <= PET_COUNT) {
     pmd.load(pet.speciesId, pet.shiny);          // principal: PMD
     if (!pmd.loaded) mon.load(pet.speciesId, pet.shiny);  // respaldo: B/N
   }
@@ -683,7 +685,7 @@ uint16_t renderIntervalMs() {
   if (screenOff) return 5000;
   if (releaseHold.holding()) return 80;  // plynny pasek
   if (pvpAppActive()) return pvpAppRenderIntervalMs();
-  if (cardOpen && cardPage == ADV_PAGE && advMode == ADV_EAST) return dimStage ? 320 : 100;
+  if (starterEast || (cardOpen && cardPage == ADV_PAGE && advMode == ADV_EAST)) return dimStage ? 320 : 100;
   if (catchRing.active) return 50;
   if (battleOpen) return battleResolved ? 320 : 190;
   if (gameOpen || sackOpen) return 115;
@@ -1015,7 +1017,7 @@ void handleSerial() {
   if (line == "FRAME" || regionFrame) {
     if (regionFrame) {
       int page=line.substring(13).toInt();
-      if(page<1 || page>(REGION_COUNT+3)/4 || battleOpen || pvpAppActive() ||
+      if(page<1 || page>east::startPages || battleOpen || pvpAppActive() ||
          (!pet.awaitingStarter() && strcmp(screenName(),"main")!=0)) {
         Serial.println("BUSY");
         return;
@@ -1257,7 +1259,7 @@ void handleSerial() {
                   pet.atkStat(), pet.defStat(), pet.speStat(), pet.hat, pet.statsLocked());
     Serial.printf("dex=%u thumbs=%u pmd=%d team=%u/%u caught=%u lang=%u\n",
                   DEX_COUNT, thumbs.count, pmd.loaded, petTeam.count(), TEAM_SIZE, pet.caughtCount(), (unsigned)gLang);
-    if (!pet.isEgg() && pet.speciesId >= 1 && pet.speciesId <= DEX_COUNT) {
+    if (!pet.isEgg() && pet.speciesId >= 1 && pet.speciesId <= PET_COUNT) {
       BattleStats mine = petBattleStats();
       Serial.printf("pve=%u/%u/%u moves=%u/%u\n", mine.atk, mine.def, mine.spe,
                     battleTypeMove(mine, 0), battleTypeMove(mine, 1));
@@ -1546,7 +1548,15 @@ void onSwipe(int dir) {
     sfxPlay(SFX_MENU);
     return;
   }
-  if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
+  if (pet.awaitingStarter()) {
+    if (!kbOpen && starterEast) voyage.select(-dir);
+    else if (!kbOpen && starterRegion==0xff) {
+      if (dir<0 && starterPage+1<east::startPages) ++starterPage;
+      if (dir>0 && starterPage) --starterPage;
+      starterDirty=true;
+    }
+    return;
+  }
   if (wildPromptUntil && deadlineActive(millis(), wildPromptUntil)) return;
   if (wildPromptUntil) wildPromptUntil = 0;
   if (gameMenuOpen) return;
@@ -1628,18 +1638,34 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
   if (pet.awaitingStarter()) {  // primera partida: region y despues inicial
+    if (starterEast) {
+      const int chosen=east::startTap(voyage,x,y);
+      if (chosen==east::backToRegions) starterEast=false;
+      else if (chosen>0 && pet.chooseEastStarter(chosen)) {
+        starterEast=false;
+        starterRegion=starterPreview=0xff;
+        markUiDirty();
+        sfxPlay(SFX_HATCH);
+      }
+      starterDirty=true;
+      lockTouchBrief();
+      return;
+    }
     if (starterRegion == 0xFF) {
       if(pages::left.hit(x,y) || pages::right.hit(x,y)) {
         if(pages::left.hit(x,y) && starterPage) --starterPage;
-        if(pages::right.hit(x,y) && (starterPage+1)*4<REGION_COUNT) ++starterPage;
+        if(pages::right.hit(x,y) && starterPage+1<east::startPages) ++starterPage;
         starterDirty=true;
         lockTouchBrief();
         return;
       }
-      for(int i=0;i<4 && starterPage*4+i<REGION_COUNT;i++) {
+      for(int i=0;i<4;i++) {
         if (balls::regions[i].hit(x,y)) {
           starterPreview=0xff;
-          starterRegion=starterPage*4+i;
+          const int choice=east::startRow(starterPage,i);
+          if (choice==east::empty) return;
+          if (choice==east::launch) { voyage={}; starterEast=true; }
+          else starterRegion=choice;
           starterDirty = true;
           lockTouchBrief();
           sfxPlay(SFX_TAP);
@@ -2208,8 +2234,11 @@ void renderStarterRegionSelect() {
   v.scene(false);
   v.panel({98,44,270,43},18,pocket::ink);
   v.label(CX,65,252,22,gLang==LANG_PL?"Wybierz krainę":T(S_CHOOSE_REGION));
-  for(int i=0;i<4 && starterPage*4+i<REGION_COUNT;i++) {
-    const auto &region=regions[starterPage*4+i];
+  for(int i=0;i<4;i++) {
+    const int choice=east::startRow(starterPage,i);
+    if (choice==east::empty) break;
+    if (choice==east::launch) { east::launchTile(v,i); continue; }
+    const auto &region=regions[choice];
     auto r=balls::regions[i];
     v.panel(r,18,pocket::cream);
     v.label(156,r.cy(),138,21,region.name,pocket::ink);
@@ -2217,9 +2246,9 @@ void renderStarterRegionSelect() {
       balls::portrait(v,thumbs.get(region.starters[j]),249+j*53,r.cy(),41);
   }
   if(starterPage) v.button(pages::left,"<",pocket::ice);
-  if((starterPage+1)*4<REGION_COUNT) v.button(pages::right,">",pocket::ice);
+  if(starterPage+1<east::startPages) v.button(pages::right,">",pocket::ice);
   char page[12];
-  snprintf(page,sizeof page,"%d / %d",starterPage+1,(REGION_COUNT+3)/4);
+  snprintf(page,sizeof page,"%d / %d",starterPage+1,east::startPages);
   v.label(CX,417,106,18,page);
   flushStampedFrame();
 }
@@ -2263,7 +2292,12 @@ void render() {
     return;
   }
   if (pet.awaitingStarter()) {  // primera partida: region y starter (prioridad total)
-    if (starterRegion == 0xFF) renderStarterRegionSelect();
+    if (starterEast) {
+      pocket::View v{gfx->getFramebuffer()};
+      east::draw(v,voyage,millis(),true);
+      pages::nav(v,voyage.mode==east::Pick,voyage.mode==east::Pick);
+      flushStampedFrame();
+    } else if (starterRegion == 0xFF) renderStarterRegionSelect();
     else renderStarterSelect();
     return;
   }
@@ -3300,7 +3334,7 @@ BattleStats petBattleStats() {
   stats.def = pet.defStat();
   stats.spe = pet.speStat();
   stats.hp = 0;
-  if (!pet.isEgg() && pet.speciesId >= 1 && pet.speciesId <= DEX_COUNT) {
+  if (!pet.isEgg() && pet.speciesId >= 1 && pet.speciesId <= PET_COUNT) {
     stats.type1 = DEX_TBL[pet.speciesId].type1;
     stats.type2 = DEX_TBL[pet.speciesId].type2;
   }

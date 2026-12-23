@@ -363,7 +363,7 @@ bool Pet::importBackup(const uint8_t *data, size_t length) {
   b.version=BACKUP_VERSION; b.length=sizeof(b); b.checksum=0;
   sum=backupChecksum(reinterpret_cast<const uint8_t*>(&b),sizeof(b));
   if (b.expeditionMinutes && (!expeditionStepGoal(b.expeditionMinutes) || b.expeditionBonusItem >= EXP_ITEM_COUNT || b.expeditionSteps > expeditionStepGoal(b.expeditionMinutes))) return false;
-  if (b.magic!=BACKUP_MAGIC || b.version!=BACKUP_VERSION || b.length!=sizeof(b) || sum!=backupChecksum(reinterpret_cast<const uint8_t*>(&b),sizeof(b)) || b.speciesId < -1 || b.speciesId > DEX_COUNT || b.eggTarget < 1 || b.eggTarget > DEX_COUNT || (b.expeditionRewardItem != EXP_ITEM_NONE && b.expeditionRewardItem >= EXP_ITEM_COUNT) || (b.expeditionSite != EXP_SITE_NONE && b.expeditionSite >= EXPEDITION_SITE_COUNT)) return false;
+  if (b.magic!=BACKUP_MAGIC || b.version!=BACKUP_VERSION || b.length!=sizeof(b) || sum!=backupChecksum(reinterpret_cast<const uint8_t*>(&b),sizeof(b)) || b.speciesId < -1 || b.speciesId > PET_COUNT || b.eggTarget < 1 || b.eggTarget > DEX_COUNT || (b.expeditionRewardItem != EXP_ITEM_NONE && b.expeditionRewardItem >= EXP_ITEM_COUNT) || (b.expeditionSite != EXP_SITE_NONE && b.expeditionSite >= EXPEDITION_SITE_COUNT)) return false;
   expeditionMinutes=b.expeditionMinutes; expeditionSteps=b.expeditionSteps; expeditionBonusItem=b.expeditionBonusItem;
   prefs.putBool("init", true);
   fullness=b.fullness;joy=b.joy;energy=b.energy;hygiene=b.hygiene;poops=b.poops;weight=b.weight;geneAtk=b.geneAtk;geneDef=b.geneDef;geneSpe=b.geneSpe;trAtk=b.trAtk;trDef=b.trDef;trSpe=b.trSpe;berryKnown=b.berryKnown;shiny=b.shiny;eggShiny=b.eggShiny;starterPick=b.starterPick;eggTaps=b.eggTaps;careMistakes=b.careMistakes;lastEnd=b.lastEnd;bond=b.bond;collectionFrame=b.collectionFrame;dailyGoalDone=b.dailyGoalDone;expeditionRewardItem=b.expeditionRewardItem;expeditionSite=b.expeditionSite;hoennSealMask=b.hoennSealMask & 7;stepDailyRewardMask=b.stepDailyRewardMask;stepMilestoneMask=b.stepMilestoneMask;pendingStepRewardMask=b.pendingStepRewardMask;shakeCountToday=b.shakeCountToday;walkJoyToday=b.walkJoyToday;walkJoyHour=b.walkJoyHour;walkBondToday=b.walkBondToday;evoDeclinedLv=b.evoDeclinedLv;
@@ -372,7 +372,7 @@ bool Pet::importBackup(const uint8_t *data, size_t length) {
 }
 
 bool Pet::hasEvolutionPath(int16_t dex) const {
-  if (dex < 1 || dex > DEX_COUNT) return false;
+  if (dex < 1 || dex > PET_COUNT) return false;
   for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++)
     if (EVOLUTION_RULES[i].from == dex) return true;
   return false;
@@ -851,6 +851,14 @@ void Pet::release() {
   save();
 }
 
+bool Pet::chooseEastStarter(int id) {
+  if (!starterPick || id<EAST_FIRST || id>=EAST_FIRST+7) return false;
+  // A starter egg can have hatched behind the region picker while powered off.
+  // Initialize one fresh individual, without resetting player progress.
+  starterPick=false;
+  return restore(makeFreshSlot(id,false,false,makeUid(),random(21),random(21),random(21)));
+}
+
 void Pet::hatch() {
   speciesId = eggTarget;
   shiny = eggShiny;
@@ -914,7 +922,7 @@ static bool evolutionRuleReady(const Pet &pet, const EvolutionRule &rule) {
 }
 
 uint8_t Pet::evolutionOptionCount() const {
-  if (isEgg() || ceremony != CER_NONE || speciesId < 1 || speciesId > DEX_COUNT) return 0;
+  if (isEgg() || ceremony != CER_NONE || speciesId < 1 || speciesId > PET_COUNT) return 0;
   uint8_t count = 0;
   int16_t seen[8] = { 0 };
   for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++) {
@@ -928,7 +936,7 @@ uint8_t Pet::evolutionOptionCount() const {
 }
 
 int16_t Pet::evolutionOption(uint8_t index) const {
-  if (isEgg() || ceremony != CER_NONE || speciesId < 1 || speciesId > DEX_COUNT) return -1;
+  if (isEgg() || ceremony != CER_NONE || speciesId < 1 || speciesId > PET_COUNT) return -1;
   uint8_t count = 0;
   int16_t seen[8] = { 0 };
   for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++) {
@@ -945,7 +953,7 @@ int16_t Pet::evolutionOption(uint8_t index) const {
 }
 
 uint8_t Pet::evolutionRequiredLevel() const {
-  if (isEgg() || speciesId < 1 || speciesId > DEX_COUNT) return 100;
+  if (isEgg() || speciesId < 1 || speciesId > PET_COUNT) return 100;
   uint16_t best = 100;
   for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++) {
     const EvolutionRule &rule = EVOLUTION_RULES[i];
@@ -957,7 +965,7 @@ uint8_t Pet::evolutionRequiredLevel() const {
 }
 
 uint8_t Pet::evolutionRequiredLevelFor(int16_t target) const {
-  if (isEgg() || speciesId < 1 || speciesId > DEX_COUNT) return 100;
+  if (isEgg() || speciesId < 1 || speciesId > PET_COUNT) return 100;
   uint16_t required = 0;
   for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++) {
     const EvolutionRule &rule = EVOLUTION_RULES[i];
@@ -975,7 +983,7 @@ bool Pet::evolutionUnlocked() const {
 }
 
 bool Pet::evolutionLevelReached() const {
-  if (isEgg() || ceremony != CER_NONE || speciesId < 1 || speciesId > DEX_COUNT) return false;
+  if (isEgg() || ceremony != CER_NONE || speciesId < 1 || speciesId > PET_COUNT) return false;
   for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++) {
     const EvolutionRule &rule = EVOLUTION_RULES[i];
     if (rule.from != speciesId) continue;
@@ -998,7 +1006,7 @@ bool Pet::evolutionNeedsMoreBond() const {
 }
 
 bool Pet::canEvolveTo(int16_t target) const {
-  if (!canEvolveNow() || target < 1 || target > DEX_COUNT) return false;
+  if (!canEvolveNow() || target < 1 || target > PET_COUNT) return false;
   for (uint8_t i = 0; i < evolutionOptionCount(); i++)
     if (evolutionOption(i) == target) return true;
   return false;
@@ -2014,7 +2022,7 @@ PetSlot Pet::snapshot() const {
 }
 
 bool Pet::restore(const PetSlot &s) {
-  if (s.version != PET_SLOT_VERSION || s.speciesId < 1 || s.speciesId > DEX_COUNT) return false;
+  if (s.version != PET_SLOT_VERSION || s.speciesId < 1 || s.speciesId > PET_COUNT) return false;
   speciesId = s.speciesId;
   prevSpeciesId = -1;
   uid = s.uid ? s.uid : makeUid();
