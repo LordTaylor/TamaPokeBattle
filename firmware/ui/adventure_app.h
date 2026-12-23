@@ -175,6 +175,7 @@ static void startParty(bool raid) {
   bool ok = false;
   partyRewarded = false;
   partyPlain = false;
+  partyDrawn = 0;  // pierwszy obraz sesji zawsze, takze gdy karta zdazyla zgasic cardDirty
   if (raid && !togetherBlocked() && !pet.sleeping) {
     const RaidMember me = { pet.speciesId, pet.level(), pet.shiny, pet.atkStat(), pet.defStat(), pet.speStat() };
     ok = party.beginRaid(me, pet.trainer, esp_random(), millis());
@@ -406,7 +407,7 @@ bool partyLoop(uint32_t now) {
     }
   }
   // animacja tylko w walce: ciagle rysowanie stolu zjadaloby krotkie dotkniecia
-  if (cardDirty || (party.state() == Party::Play && now - partyDrawn >= 190)) {
+  if (cardDirty || !partyDrawn || (party.state() == Party::Play && now - partyDrawn >= 190)) {
     renderParty();
     cardDirty = false;
     partyDrawn = now;

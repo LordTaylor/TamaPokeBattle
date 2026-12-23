@@ -37,7 +37,7 @@ class FakePort {
     let pending = '';
     this.writable = new WritableStream({ write: bytes => {
       if (this.gone) throw new Error('lost');
-      if (this.raw) { this.raw = false; this.received = bytes; this.send('DONE\n'); return; }
+      if (this.raw) { this.raw = false; this.received = bytes; if (!this.muteDone) this.send('DONE\n'); return; }
       pending += new TextDecoder('latin1').decode(bytes);
       const lines = pending.split('\n');
       pending = lines.pop();
@@ -62,6 +62,8 @@ class FakePort {
       if (name === 'SAVEPUT') { this.raw = !this.refuse; this.send(this.refuse ? 'ERR\n' : 'OK\n'); }
       return;
     }
+    if (name === 'SAVEGET' && this.quietInfo) { this.quietInfo = 0; this.send(`SAVE 6\nSAVEHEX ${Buffer.from('TBK1ab').toString('hex').toUpperCase()}\nDONE\n`); }
+    if (name === 'BKINFO' && this.quietInfo > 0) return;
     if (name === 'BKINFO') this.send(`BK INFO n=${a} proto=1 state=${this.state ?? 'ready'} team=4 box=2 last=${this.last}\n`);
     if (name === 'BKGET') this.send(this.busyGame ? 'BK ERR busy trade\n' : `BK GET bytes=${this.file.length} crc=${hex(fileId(this.file))} hasbox=1\n`);
     if (name === 'BKREAD') {
@@ -80,7 +82,9 @@ class FakePort {
       assert.equal(hex(crc32(part)), b);
       this.upload.set(part, Number(a));
       this.got = Number(a) + part.length;
-      this.send(`BK WRITE ${this.got}\n`);
+      if (this.once('write-late')) return this.late = `BK WRITE ${this.got}\n`;
+      this.send((this.late ?? '') + `BK WRITE ${this.got}\n`);
+      this.late = null;
     }
     if (name === 'BKCHECK') this.send(this.reject ? `BK ERR ${this.reject}\n` : 'BK CHECK active=389 team=4 box=2 boxkept=0 now_team=1\n');
     if (name === 'BKUNDO' && !a) this.send('BK UNDO crc=0000abcd team=1\n');
@@ -133,10 +137,10 @@ test('restores, repeats lost pieces and waits for the restart', async () => {
 
 test('a lost final answer is resolved by asking the board after the restart', async () => {
   assert.notEqual(fileId(image()), fileId(image({ nick: 'OTHER' })));
-  for (const [last, expected] of [['none', null], ['applied', 'unsure']]) {
+  for (const [last, outcome] of [['none', null], ['applied', 'unsure']]) {
     const { board } = await connected({ muteCommit: true, last });
-    board.command = (line, ms) => Board.prototype.command.call(board, line, Math.min(ms ?? 150, 150));
-    if (expected) await assert.rejects(board.restore(image()), code(expected));
+    board.command = (line, expected, ms) => Board.prototype.command.call(board, line, expected, Math.min(ms ?? 150, 150));
+    if (outcome) await assert.rejects(board.restore(image()), code(outcome));
     else assert.equal((await board.restore(image())).last, 'applied');
     await board.close();
   }
@@ -189,4 +193,49 @@ test('old firmware: the short backup only', async () => {
   port.refuse = true;
   await assert.rejects(board.restoreOld(data), code('refused'));
   await board.close();
+});
+
+test('a quiet new game is not taken for an old one', async () => {
+  const fast = board => { const info = board.info.bind(board); board.info = () => info(1); };
+  let { board } = await connected({ quietInfo: 1 });
+  fast(board);
+  assert.equal((await board.identify()).info.state, 'ready');
+  await board.close();
+  ({ board } = await connected({ old: true }));
+  fast(board);
+  assert.equal(describe((await board.identify()).old).kind, 'old');
+  await board.close();
+});
+
+test('no decision without a known state before it', async () => {
+  const { port, board } = await connected({ quietInfo: 99 });
+  await assert.rejects(board.restore(image()), code('silent'));
+  assert.equal(port.commits, 0);
+  await board.close();
+});
+
+test('a late answer is not taken for the next one', async () => {
+  const file = image({ box: 90 });
+  const { port, board } = await connected({ failOnce: new Set(['write-late']) });
+  await board.upload(file);
+  assert.deepEqual(port.upload, file);
+  await board.close();
+});
+
+test('old format: a lost DONE means the creature may be replaced', async () => {
+  const { board } = await connected({ old: true, muteDone: true });
+  const line = board.line.bind(board);
+  board.line = (match, ms) => line(match, Math.min(ms ?? 150, 150));
+  await assert.rejects(board.restoreOld(enc.encode('TBK1ab')), code('unsure-old'));
+  await board.close();
+});
+
+test('a port opened by someone else stays open', async () => {
+  const port = new FakePort();
+  await port.open();
+  port.busy = true;
+  const board = new Board(port);
+  await assert.rejects(board.open());
+  await board.close();
+  assert.equal(port.isOpen, true);
 });

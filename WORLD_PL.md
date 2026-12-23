@@ -1,17 +1,34 @@
-# 1.38.0-world
+# 1.42.0-world
 
 Przesuń ekran domu w bok, otwórz Pokédex i dotknij „Krainy”.
 Kolejne dotknięcia zmieniają filtr. W nowej grze krainy mają trzy strony.
 Nie trzeba usuwać zapisu, aby spotkać nowe gatunki.
 
+## Przygoda
+
+Otwórz profil i strzałkami przejdź do strony „Przygoda”.
+
+- **Podróż** wybiera krainę, w której spotykasz dzikie stworki. Pogoda zmienia się
+  co sześć godzin i sprzyja wybranym żywiołom. Wymyśla ją gra, bez internetu i lokalizacji.
+- **Inkubator** mieści jedno jajko. Wybierz spacer na 500, 1500 albo 3000 kroków.
+  Im dłuższy, tym rzadszy stworek. Wykluty trafia do drużyny, a gdy jest pełna, do Pokéboxa.
+- **Liga** ma ośmiu liderów Kanto i finał. Siła rywali zależy od poziomu twojego
+  stworka, więc wygra każdy starter.
+- **Album** pamięta 50 ostatnich zdarzeń i dwanaście celów. Za cele dostajesz dodatki,
+  na przykład balonik lub okulary. Założysz je obok czapki.
+- **Razem** to rajd we dwoje i jeden prezent dziennie. Wybierzcie to samo na obu
+  płytkach, porównajcie kody i dotknijcie „Gotowe”.
+
+Dobra i Super kula poszerzają pole trafienia przy łapaniu. Seria spotkań z tym
+samym gatunkiem zwiększa szansę na Shiny.
+
 ## Wymiana
 
-Obaj trenerzy potrzebują stworka w zapasowej kulce. Po złapaniu wybierz
-„Do drużyny”. Pudełko rejestruje tylko gatunki. Pokébox mieści do 400
-stworków, ale do wymiany trzeba przenieść stworka do drużyny. Aktywny towarzysz zostaje u trenera.
+Każda osoba wybiera stworka z zapasowej kulki albo z Pokéboxa, który mieści do
+400 stworków. Pudełko rejestruje tylko gatunki. Aktywny towarzysz zostaje u trenera.
 
-Na obu urządzeniach otwórz Drużynę, dotknij zajętej zapasowej kulki i wybierz
-„Wymień”. Sprawdź partnera, czterocyfrowy kod i obie oferty. Jeśli wszystko
+Na obu urządzeniach dotknij zajętej zapasowej kulki w Drużynie albo stworka
+w Pokéboxie i wybierz „Wymień”. Sprawdź partnera, czterocyfrowy kod i obie oferty. Jeśli wszystko
 się zgadza, obie osoby dotykają „Wymień”. Przed zatwierdzeniem można anulować.
 Używaj z zaufanymi osobami w pobliżu. ESP-NOW działa bez routera, bez
 szyfrowania i bez uwierzytelnienia. Kod służy do porównania ekranów.
@@ -33,6 +50,8 @@ Otwórz [stronę instalatora](https://lordtaylor.github.io/TamaPokeBattle/#backu
   obecną grę. Potem płytka się restartuje. Jeśli zabraknie zasilania, dokończy
   przy następnym włączeniu.
 - **Cofnij przywrócenie** oddaje grę sprzed przywrócenia.
+- Z włożoną kartą microSD gra sama robi codzienne kopie na karcie. Przywrócisz je
+  w grze: przesuń ekran główny w dół i wybierz „Kopie na karcie”.
 
 Pełne przywracanie i cofanie działa od wersji 1.38. Starsze wersje kopiują tylko
 aktywnego stworka i postęp, więc po aktualizacji zrób kopię jeszcze raz.
@@ -51,7 +70,7 @@ Wybierz port, pozostaw „Erase device” wyłączone i poczekaj na restart.
 
 ### Instalacja z pobranego archiwum
 
-Pobierz [instalator World](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.38.0-world/TamaPoke-World-1.38.0.zip).
+Pobierz [instalator World](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.42.0-world/TamaPoke-World-1.42.0.zip).
 Rozpakuj ZIP. W folderze z plikiem `world.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).
 Otwórz [instalator](http://127.0.0.1:8000/world.html) w Chrome lub Edge.

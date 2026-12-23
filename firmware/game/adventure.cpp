@@ -70,7 +70,7 @@ uint16_t Adventure::stepsLeft() const {
 }
 
 bool Adventure::saveEgg() {
-  eggDirty = false;
+  unsavedSteps = 0;
   if (!egg.version) return !nvs.isKey("incub") || nvs.remove("incub");
   return nvs.putBytes("incub", &egg, sizeof(egg)) == sizeof(egg);
 }
@@ -92,16 +92,16 @@ bool Adventure::startEgg(uint8_t tier, uint32_t uid, uint32_t speciesRoll, uint8
 
 bool Adventure::walk(uint16_t steps) {
   if (!steps || !eggPresent() || eggReady()) return false;
-  const uint32_t sum = (uint32_t)egg.steps + steps;
+  const uint32_t before = egg.steps, sum = before + steps;
   egg.steps = sum > goalOf(egg.tier) ? goalOf(egg.tier) : (uint16_t)sum;
-  eggDirty = true;
+  unsavedSteps = sum - before > 0xFFFFu - unsavedSteps ? 0xFFFF : (uint16_t)(unsavedSteps + (sum - before));
   if (!eggReady()) return false;
   saveEgg();  // gotowe jajko musi przetrwac zanik zasilania
   return true;
 }
 
 void Adventure::flush() {
-  if (eggDirty) saveEgg();
+  if (unsavedSteps) saveEgg();
 }
 
 Adventure::Hatch Adventure::hatch(PetTeam &team, Pokebox &box, PetSlot &out) {

@@ -1,5 +1,6 @@
 """Stage only the public World installer and its five firmware parts."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -30,7 +31,13 @@ for part, suffix, limit in zip(parts, ["bootloader", "partitions", "boot_app0", 
     (out / path).write_bytes(image)
 shutil.copyfile(manifest, out / manifest.name)
 shutil.copyfile(root / "docs/pocket/pocket-screens.png", out / "screens.png")
-for script in ("backup.js", "backup-ui.js"):
-    shutil.copyfile(web / "pages" / script, out / script)
+# one hash for both scripts: a browser never mixes an old one with a new one
+scripts = {name: (web / "pages" / name).read_text() for name in ("backup.js", "backup-ui.js")}
+stamp = hashlib.sha256("".join(scripts.values()).encode()).hexdigest()[:12]
+if scripts["backup-ui.js"].count("'./backup.js'") != 1:
+    raise SystemExit("backup-ui.js must import backup.js once")
+scripts["backup-ui.js"] = scripts["backup-ui.js"].replace("'./backup.js'", f"'./backup.js?v={stamp}'")
+for name, text in scripts.items():
+    (out / name).write_text(text)
 html = (web / "pages/index.html").read_text()
-(out / "index.html").write_text(html.replace("{{VERSION}}", version).replace("{{NUMBER}}", version.split("-")[0]))
+(out / "index.html").write_text(html.replace("{{HASH}}", stamp).replace("{{VERSION}}", version).replace("{{NUMBER}}", version.split("-")[0]))

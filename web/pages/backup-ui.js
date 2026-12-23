@@ -24,13 +24,25 @@ const REASONS = {
   'no-undo': ['There is no restore to undo.', 'Nie ma przywrócenia, które można cofnąć.'],
   'box-full': ['This backup has no Pokébox, and yours has no room for your current creatures. Free some space first.',
     'Ta kopia nie zawiera Pokéboxa, a w twoim brakuje miejsca na obecne stworki. Najpierw zwolnij miejsce.'],
-  'box-locked': ['The Pokébox on this board cannot be replaced by this game version.',
-    'Tej wersji gry nie wolno zastąpić Pokéboxa na tej płytce.'],
+  'box-locked': ['This game version cannot replace the Pokébox on this board. Update the game.',
+    'Ta wersja gry nie może zastąpić Pokéboxa na tej płytce. Zaktualizuj grę.'],
+  'raw-in-use': ['The board still holds a damaged Pokébox from before the last restore. Undo that restore first.',
+    'Płytka trzyma jeszcze uszkodzony Pokébox sprzed ostatniego przywrócenia. Najpierw cofnij tamto przywrócenie.'],
+  'nvs-full': ['The board has no room for this backup. Nothing was changed.', 'Na płytce brakuje miejsca na tę kopię. Nic się nie zmieniło.'],
+  'bad-value': ['This backup contains values the game does not accept. Nothing was changed.', 'Ta kopia zawiera wartości, których gra nie przyjmuje. Nic się nie zmieniło.'],
+  duplicate: ['The same creature is in this backup twice. Nothing was changed.', 'W tej kopii jest dwa razy ten sam stworek. Nic się nie zmieniło.'],
+  'write-failed': ['The board could not write the backup to its memory. Your game has not changed.', 'Płytka nie mogła zapisać kopii w pamięci. Gra się nie zmieniła.'],
+  board: ['The board could not do this. Nothing was changed. Restart it and try again.', 'Płytka nie mogła tego zrobić. Nic się nie zmieniło. Zrestartuj ją i spróbuj ponownie.'],
+  journal: ['A team change or trade is unfinished. Open the team screen in the game, finish it and try again.', 'Zmiana drużyny albo wymiana nie jest dokończona. Otwórz drużynę w grze, dokończ ją i spróbuj ponownie.'],
+  pending: ['The board is still finishing a restore. Restart it, wait a moment and try again.', 'Płytka kończy jeszcze przywracanie. Zrestartuj ją, poczekaj chwilę i spróbuj ponownie.'],
+  'unsure-old': ['The connection dropped at the last step, so the active creature may already be replaced. Check the game. The file saved a moment ago holds the previous one.',
+    'Połączenie zerwało się w ostatnim kroku, więc aktywny stworek mógł już zostać zastąpiony. Sprawdź w grze. Poprzedni jest w pliku zapisanym przed chwilą.'],
+  unreadable: ['The browser could not read this file.', 'Przeglądarka nie mogła odczytać tego pliku.'],
   'rolled-back': ['Restoring failed. Your previous game is back.', 'Przywracanie się nie udało. Wróciła poprzednia gra.'],
-  'restore-failed': ['Restoring failed and the board stopped to protect the data. Turn it off and on to try again.',
-    'Przywracanie się nie udało, a płytka zatrzymała się, żeby chronić dane. Wyłącz ją i włącz, żeby spróbować ponownie.'],
-  'no-return': ['The board restarted, but does not answer yet. Reconnect it and check the game.',
-    'Płytka się zrestartowała, ale jeszcze nie odpowiada. Podłącz ją ponownie i sprawdź grę.'],
+  'restore-failed': ['Restoring failed and the board stopped to protect the data. Click Save backup to recover it.',
+    'Przywracanie się nie udało, a płytka zatrzymała się, żeby chronić dane. Kliknij „Zapisz kopię”, a pomogę ją odzyskać.'],
+  'no-return': ['The board restarted, but does not answer yet. Reconnect it, then check the game. If something is wrong, use Undo last restore.',
+    'Płytka się zrestartowała, ale jeszcze nie odpowiada. Podłącz ją ponownie i sprawdź grę. Gdyby coś było nie tak, użyj „Cofnij przywrócenie”.'],
   unsure: ['The connection dropped at the last step. Check the game to see whether it changed. Undo works if it did.',
     'Połączenie zerwało się w ostatnim kroku. Sprawdź w grze, czy zapis się zmienił. Jeśli tak, możesz go cofnąć.'],
   refused: ['The board refused this backup. Nothing was changed.', 'Płytka odrzuciła tę kopię. Nic się nie zmieniło.'],
@@ -38,7 +50,12 @@ const REASONS = {
     'Port jest zajęty. Zamknij okno instalatora i inne programy, które go używają.'],
 };
 
-function show(en, pl) {
+// Progress goes to <progress>, so a screen reader is not told every percent
+function show(en, pl, part = null) {
+  const bar = $('backup-progress');
+  bar.hidden = part === null;
+  if (part !== null) bar.value = part;
+  if (message?.[0] === en) return;
   message = [en, pl];
   $('backup-status').textContent = say(en, pl);
 }
@@ -46,7 +63,7 @@ export function relabel() {
   if (message) $('backup-status').textContent = say(...message);
 }
 
-const percent = (en, pl) => part => show(`${en} ${Math.round(part * 100)}%`, `${pl} ${Math.round(part * 100)}%`);
+const percent = (en, pl) => part => show(en, pl, part);
 
 function store(data, extension) {
   const now = new Date(), two = n => String(n).padStart(2, '0');
@@ -58,16 +75,16 @@ function store(data, extension) {
 }
 
 function contents(info) {
-  const name = info.nick || (info.species < 0 ? say('egg', 'jajko') : `#${info.species}`);
+  const name = egg => info.nick || (info.species < 0 ? egg : `#${info.species}`);
   return [
-    `${name}, team ${info.team}, ${info.hasBox ? `Pokébox ${info.box}` : 'without the Pokébox'}`,
-    `${name}, drużyna ${info.team}, ${info.hasBox ? `Pokébox ${info.box}` : 'bez Pokéboxa'}`,
+    `${name('egg')}, team ${info.team}, ${info.hasBox ? `Pokébox ${info.box}` : 'without the Pokébox'}`,
+    `${name('jajko')}, drużyna ${info.team}, ${info.hasBox ? `Pokébox ${info.box}` : 'bez Pokéboxa'}`,
   ];
 }
 
 // Resolves to true only for the Restore button
 function confirm(title, rows, notes, action) {
-  const dialog = $('backup-dialog');
+  const dialog = $('backup-dialog'), before = document.activeElement;
   $('backup-title').textContent = title;
   const cell = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
   $('backup-rows').replaceChildren(...rows.map((row, i) => {
@@ -85,7 +102,10 @@ function confirm(title, rows, notes, action) {
   dialog.returnValue = '';
   dialog.showModal();
   $('backup-no').focus();
-  return new Promise(done => dialog.addEventListener('close', () => done(dialog.returnValue === 'yes'), { once: true }));
+  return new Promise(done => dialog.addEventListener('close', () => {
+    before?.focus?.();
+    done(dialog.returnValue === 'yes');
+  }, { once: true }));
 }
 
 const creature = n => (Number(n) < 0 ? say('egg', 'jajko') : `#${n}`);
@@ -107,15 +127,47 @@ function pickFile() {
 
 const same = (a, b) => a.getInfo().usbVendorId === b.getInfo().usbVendorId && a.getInfo().usbProductId === b.getInfo().usbProductId;
 
+// The browser can report a download only as started, so the player confirms that the file is really there
+const fileIsSafe = () => confirm(say('Is the backup file saved?', 'Czy plik kopii jest zapisany?'), [], [
+  say('Your current game was just sent to the Downloads folder. Check that the file is there before you replace anything.',
+    'Obecna gra właśnie trafiła do folderu Pobrane. Sprawdź, czy plik tam jest, zanim cokolwiek zastąpisz.'),
+], say('The file is there', 'Plik jest'));
+
+// The board refuses to start the game after a failed restore, but both images are still in its memory
+async function rescue(board) {
+  store(await board.download(percent('Saving the previous game…', 'Zapisuję poprzednią grę…'), 'PREV'), 'tbk');
+  if (!await confirm(say('Restoring was interrupted', 'Przywracanie zostało przerwane'), [], [
+    say('The board stopped to protect your data. The game from before the restore has just been saved to a file.', 'Płytka zatrzymała się, żeby chronić dane. Gra sprzed przywrócenia właśnie trafiła do pliku.'),
+    say('It can now try to finish the restore again.', 'Teraz może jeszcze raz spróbować dokończyć przywracanie.'),
+  ], say('Try again', 'Spróbuj ponownie'))) return show(...REASONS['restore-failed']);
+  show('Restoring. Keep the board connected.', 'Przywracam. Nie odłączaj płytki.');
+  const after = await board.retry();
+  show(`Done. Team ${after.team}, Pokébox ${after.box}.`, `Gotowe. Drużyna ${after.team}, Pokébox ${after.box}.`);
+}
+
+function explain(error) {
+  if (error.name === 'NotFoundError') return ['No board selected.', 'Nie wybrano płytki.'];
+  if (error.code === 'busy') return REASONS[error.detail] ?? REASONS.busy;
+  if (REASONS[error.code]) return REASONS[error.code];
+  if (error instanceof BackupError) return REASONS.board.map(text => `${text} (${error.message})`);
+  return [`Something went wrong (${error.message}).`, `Coś poszło nie tak (${error.message}).`];
+}
+
 async function withBoard(work) {
   buttons.forEach(b => { b.disabled = true; });
+  lockInstaller(true);
   let board;
   try {
     const port = await navigator.serial.requestPort();
+    let known = null;
     board = new Board(port, {
       reopen: async old => {
+        // with two boards connected, only the same port or one that appeared after the restart may be used
         const ports = await navigator.serial.getPorts();
-        return ports.includes(old) ? old : ports.find(p => same(p, old));
+        if (ports.includes(old)) return old;
+        const fresh = ports.filter(p => !known.includes(p) && same(p, old));
+        if (fresh.length !== 1) throw new BackupError('silent');
+        return fresh[0];
       },
     });
     show('Connecting…', 'Łączę…');
@@ -124,20 +176,23 @@ async function withBoard(work) {
     } catch {
       throw new BackupError('port');
     }
-    await work(board, await board.info());
+    known = await navigator.serial.getPorts();
+    const { info, old } = await board.identify();
+    if (info?.state === 'restore-failed') await rescue(board);
+    else await work(board, info, old);
   } catch (error) {
-    if (error.name === 'NotFoundError') show('No board selected.', 'Nie wybrano płytki.');
-    else if (REASONS[error.code]) show(...REASONS[error.code]);
-    else show(`Something went wrong (${error.message}).`, `Coś poszło nie tak (${error.message}).`);
+    show(...explain(error));
   } finally {
     await board?.close();
+    $('backup-progress').hidden = true;
+    lockInstaller(false);
     buttons.forEach(b => { b.disabled = false; });
   }
 }
 
-const save = () => withBoard(async (board, info) => {
+const save = () => withBoard(async (board, info, old) => {
   if (!info) {
-    store(await board.downloadOld(), 'tamapoke-save');
+    store(old, 'tamapoke-save');
     show('Saved, but this game version backs up only the active creature and progress. Not included: team, Pokébox and trainer name. After updating to 1.38, save again for a full backup.',
       'Zapisano, ale ta wersja gry kopiuje tylko aktywnego stworka i postęp. Bez drużyny, Pokéboxa i imienia trenera. Po aktualizacji do 1.38 zrób kopię ponownie, wtedy będzie pełna.');
     return;
@@ -154,20 +209,29 @@ async function restore() {
   const file = await pickFile();
   if (!file) return;
   if (file.size > 64 * 1024) return show(...REASONS['not-backup']);
-  const data = new Uint8Array(await file.arrayBuffer());
-  const inside = describe(data);
+  let data, inside;
+  try {
+    data = new Uint8Array(await file.arrayBuffer());
+  } catch {
+    return show(...REASONS.unreadable);
+  }
+  try {
+    inside = describe(data);
+  } catch {
+    inside = { kind: 'damaged' };
+  }
   if (!inside) return show(...REASONS['not-backup']);
   if (inside.kind === 'damaged') return show(...REASONS.damaged);
   // a port may only be requested right after a click, and choosing a file used it up
   if (!await confirm(say('Connect the board', 'Podłącz płytkę'), [], [
     say('Next, choose the USB port. Nothing changes until you confirm again.', 'Teraz wybierz port USB. Nic się nie zmieni, dopóki nie potwierdzisz jeszcze raz.'),
   ], say('Choose port', 'Wybierz port'))) return;
-  await withBoard(async (board, info) => {
-    if (inside.kind === 'old') return restoreOld(board, info, data);
+  await withBoard(async (board, info, old) => {
+    if (inside.kind === 'old') return restoreOld(board, info, old, data);
     if (!info) throw new BackupError('update-first');
     const check = await board.upload(data, percent('Checking…', 'Sprawdzam…'));
-    const notes = [say(`Backup: ${contents(inside)[0]}, made ${new Date(inside.created * 1000).toLocaleDateString('en-GB', { timeZone: 'UTC' })}.`,
-      `Kopia: ${contents(inside)[1]}, z dnia ${new Date(inside.created * 1000).toLocaleDateString('pl-PL', { timeZone: 'UTC' })}.`)];
+    // the clock on the board is often wrong, so the file name says more than the date inside
+    const notes = [say(`File ${file.name}: ${contents(inside)[0]}.`, `Plik ${file.name}: ${contents(inside)[1]}.`)];
     if (check.boxkept === '1') notes.push(say(`This backup has no Pokébox. Yours stays, and ${check.displaced} of your current creatures move into it.`,
       `Ta kopia nie ma Pokéboxa. Twój zostaje, a obecne stworki (${check.displaced}) przeniosą się do niego.`));
     if (inside.damagedTeam) notes.push(say(`${inside.damagedTeam} team slot(s) were already unreadable when this backup was made.`,
@@ -176,14 +240,15 @@ async function restore() {
       'Najpierw zapiszę obecną grę do pliku. Stworki oddane po zrobieniu tej kopii wrócą, a seria dni może zacząć się od nowa.'));
     if (!await confirm(say('Replace the game?', 'Zastąpić grę?'), comparison(check), notes, say('Restore', 'Przywróć'))) return show('Cancelled. Nothing changed.', 'Anulowano. Nic się nie zmieniło.');
     store(await board.download(percent('Saving the current game…', 'Zapisuję obecną grę…')), 'tbk');
+    if (!await fileIsSafe()) return show('Cancelled. Nothing changed.', 'Anulowano. Nic się nie zmieniło.');
     await board.upload(data, percent('Sending…', 'Wysyłam…'));
     show('Restoring. Keep the board connected.', 'Przywracam. Nie odłączaj płytki.');
     const after = await board.restore(data);
-    show(`Done. Team ${after.team}, Pokébox ${after.box}. Changed your mind? Use Undo.`, `Gotowe. Drużyna ${after.team}, Pokébox ${after.box}. Zmiana zdania? Użyj „Cofnij”.`);
+    show(`Done. Team ${after.team}, Pokébox ${after.box}. Changed your mind? Use Undo last restore.`, `Gotowe. Drużyna ${after.team}, Pokébox ${after.box}. Zmiana zdania? Użyj „Cofnij przywrócenie”.`);
   });
 }
 
-async function restoreOld(board, info, data) {
+async function restoreOld(board, info, old, data) {
   const agreed = await confirm(say('Old backup', 'Stara kopia'), [], [
     say('This backup contains only the active creature and progress. Your team and Pokébox stay as they are.', 'Ta kopia zawiera tylko aktywnego stworka i postęp. Drużyna i Pokébox zostaną bez zmian.'),
     say('It replaces your current active creature. If the creature from the backup is already in your team, you will have it twice.', 'Zastąpi obecnego aktywnego stworka. Jeśli stworek z kopii jest już w drużynie, będzie podwójnie.'),
@@ -191,7 +256,8 @@ async function restoreOld(board, info, data) {
   ], say('Restore', 'Przywróć'));
   if (!agreed) return show('Cancelled. Nothing changed.', 'Anulowano. Nic się nie zmieniło.');
   if (info) store(await board.download(percent('Saving the current game…', 'Zapisuję obecną grę…')), 'tbk');
-  else store(await board.downloadOld(), 'tamapoke-save');
+  else store(old, 'tamapoke-save');
+  if (!await fileIsSafe()) return show('Cancelled. Nothing changed.', 'Anulowano. Nic się nie zmieniło.');
   await board.restoreOld(data);
   show('Done. The board is restarting.', 'Gotowe. Płytka się restartuje.');
 }
@@ -207,7 +273,10 @@ const undo = () => withBoard(async (board, info) => {
   show(`Done. Team ${after.team}, Pokébox ${after.box}.`, `Gotowe. Drużyna ${after.team}, Pokébox ${after.box}.`);
 });
 
-export function start() {
+let lockInstaller = () => {};
+// lock: called with true while this section uses the port
+export function start({ lock } = {}) {
+  if (lock) lockInstaller = lock;
   $('backup').hidden = false;
   $('backup-save').onclick = save;
   $('backup-restore').onclick = restore;

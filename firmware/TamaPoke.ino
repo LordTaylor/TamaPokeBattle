@@ -68,7 +68,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.37.2-world"
+#define FW_VERSION "1.42.0-world"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -492,6 +492,7 @@ static void openCopies() {
 }
 
 static void restoreCopy() {
+  adventure.flush();
   BackupBuffer buffer;
   const size_t n = buffer.data ? backupCard.load((uint8_t)(copyPage - 1), buffer.data) : 0;
   const char *why = n ? backupUsb.restoreFile(buffer.data, n) : "damaged";
@@ -877,7 +878,7 @@ void loop() {
   // y aqui no hay animacion que se corte ni dedo esperando respuesta. Con 90s
   // de inactividad la pantalla ya atenua, asi que se vuelca enseguida; el uso
   // activo persiste igual por los guardados de cada accion (comer/jugar/...).
-  if ((pet.savePending() || adventure.dirty()) && !pvpAppActive() && (screenOff || dimStage >= 1 || pet.sleeping)) {
+  if ((pet.savePending() || adventure.flushDue()) && !pvpAppActive() && (screenOff || dimStage >= 1 || pet.sleeping)) {
     pet.flushSave();
     adventure.flush();
   }

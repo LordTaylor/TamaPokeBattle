@@ -65,10 +65,12 @@ export class Board {
 
   async open() {
     await this.port.open({ baudRate: 115200, bufferSize: 16384 });
+    this.mine = true;
     this.lines = [];
     this.partial = '';
     this.lost = false;
-    this.reader = this.port.readable.getReader();
+    this.stream = this.port.readable;
+    this.reader = this.stream.getReader();
     this.writer = this.port.writable.getWriter();
     this.pump = this.listen();
   }
@@ -77,7 +79,19 @@ export class Board {
     const decoder = new TextDecoder('latin1');
     try {
       for (;;) {
-        const { value, done } = await this.reader.read();
+        let piece;
+        try {
+          piece = await this.reader.read();
+        } catch (error) {
+          // a framing or buffer error only costs some bytes: the port gives a new stream and lost pieces are asked for again
+          if (error?.name === 'NetworkError' || !this.port.readable || this.port.readable === this.stream) break;
+          this.reader.releaseLock();
+          this.stream = this.port.readable;
+          this.reader = this.stream.getReader();
+          this.partial = '';
+          continue;
+        }
+        const { value, done } = piece;
         if (done) break;
         const parts = (this.partial + decoder.decode(value)).split('\n');
         this.partial = parts.pop();
@@ -91,6 +105,8 @@ export class Board {
 
   // Always releases the port, also after an error, so the installer can use it next.
   async close() {
+    if (!this.mine) return;  // opened by someone else, for example the installer
+    this.mine = false;
     try { await this.reader?.cancel(); } catch {}
     try { await this.pump; } catch {}
     try { this.reader?.releaseLock(); } catch {}
@@ -125,25 +141,26 @@ export class Board {
     }
   }
 
-  async ask(command, timeout) {
+  // Only the answer to this very command counts: a late one to an earlier command is skipped
+  async ask(command, expected, timeout) {
     this.lines = [];
     await this.write(command + '\n');
-    return (await this.line(l => l.startsWith('BK '), timeout)).slice(3);
+    return (await this.line(l => l.startsWith(`BK ${expected}`) || l.startsWith('BK ERR '), timeout)).slice(3);
   }
 
-  async command(command, timeout) {
-    const answer = await this.ask(command, timeout);
+  async command(command, expected, timeout) {
+    const answer = await this.ask(command, expected, timeout);
     if (!answer.startsWith('ERR ')) return answer;
     const [, code, ...detail] = answer.split(' ');
     throw new BackupError(code, detail.join(' '));
   }
 
   // A lost or damaged piece is asked for again
-  async retried(command, check) {
+  async retried(command, expected, check) {
     let problem;
     for (let i = 0; i < TRIES; i++) {
       try {
-        const result = check(await this.ask(command));
+        const result = check(await this.ask(command, expected));
         if (result) return result;
         problem = new BackupError('transfer');
       } catch (error) {
@@ -154,7 +171,22 @@ export class Board {
     throw problem.code === 'silent' ? problem : new BackupError('transfer');
   }
 
-  // null = the game is too old for full backups (it answers SAVEGET, but not BKINFO)
+  // Full backup or the old short one? A quiet 1.38+ game must never be taken for an old one,
+  // so "old" needs a valid SAVEGET answer and one more unanswered BKINFO.
+  async identify() {
+    let info = await this.info();
+    if (info) return { info };
+    let old;
+    try {
+      old = await this.downloadOld();
+    } catch (error) {
+      throw error.code === 'disconnected' ? error : new BackupError('silent');
+    }
+    info = await this.info();
+    return info ? { info } : { old };
+  }
+
+  // null = no answer
   async info(tries = 3) {
     for (let i = 0; i < tries; i++) {
       const tag = `INFO n=${++this.nonce} `;
@@ -169,12 +201,13 @@ export class Board {
     return null;
   }
 
-  async download(progress = () => {}) {
-    const head = fields(await this.command('BKGET', 10000));
+  // which: '' = the game now, 'PREV' = before the last restore, 'NEXT' = the backup being restored
+  async download(progress = () => {}, which = '') {
+    const head = fields(await this.command(`BKGET ${which}`.trim(), 'GET ', 10000));
     const size = Number(head.bytes), data = new Uint8Array(size);
     for (let at = 0; at < size; at += CHUNK) {
       const count = Math.min(CHUNK, size - at), prefix = `DATA ${at} ${count} `;
-      const piece = await this.retried(`BKREAD ${at} ${count}`, answer => {
+      const piece = await this.retried(`BKREAD ${at} ${count}`, prefix, answer => {
         if (!answer.startsWith(prefix)) return null;
         const [crc, text] = answer.slice(prefix.length).split(' ');
         try {
@@ -185,25 +218,26 @@ export class Board {
       data.set(piece, at);
       progress((at + count) / size);
     }
-    if (fileId(data) !== parseInt(head.crc, 16) || describe(data)?.kind !== 'full') throw new BackupError('transfer');
+    if (fileId(data) !== parseInt(head.crc, 16) || (!which && describe(data)?.kind !== 'full')) throw new BackupError('transfer');
     return data;
   }
 
   async upload(data, progress = () => {}) {
-    await this.command(`BKPUT ${data.length} ${hex(fileId(data))}`);
+    await this.command(`BKPUT ${data.length} ${hex(fileId(data))}`, 'PUT ');
     for (let at = 0; at < data.length; at += CHUNK) {
       const piece = data.subarray(at, at + CHUNK);
-      await this.retried(`BKWRITE ${at} ${hex(crc32(piece))} ${toBase64(piece)}`, answer => answer.startsWith('WRITE '));
+      await this.retried(`BKWRITE ${at} ${hex(crc32(piece))} ${toBase64(piece)}`, `WRITE ${at + piece.length}`, answer => !answer.startsWith('ERR '));
       progress((at + piece.length) / data.length);
     }
-    return fields(await this.command('BKCHECK', 10000));
+    return fields(await this.command('BKCHECK', 'CHECK ', 10000));
   }
 
   async commit(command) {
     const before = (await this.info())?.last;
+    if (!before) throw new BackupError('silent');  // without it a lost answer could not be judged
     let answered = true;
     try {
-      await this.command(command, 20000);
+      await this.command(command, 'COMMIT ', 20000);
     } catch (error) {
       if (!['silent', 'disconnected'].includes(error.code)) throw error;
       answered = false;  // the answer got lost, but the board may have decided already
@@ -213,8 +247,10 @@ export class Board {
     return info;
   }
   restore(data) { return this.commit(`BKCOMMIT ${hex(fileId(data))}`); }
-  async undoSummary() { return fields(await this.command('BKUNDO', 10000)); }
+  async undoSummary() { return fields(await this.command('BKUNDO', 'UNDO ', 10000)); }
   undo(summary) { return this.commit(`BKUNDO ${summary.crc}`); }
+
+  retry() { return this.command('BKRETRY', 'RETRY ').then(() => this.afterRestart()); }
 
   // The board restarts twice. Success is what it says afterwards, not that the command was accepted.
   async afterRestart() {
@@ -256,6 +292,12 @@ export class Board {
     await this.write(`SAVEPUT ${data.length}\n`);
     if (await this.line(l => l === 'OK' || l === 'ERR') === 'ERR') throw new BackupError('refused');
     await this.write(data);
-    if (await this.line(l => l === 'DONE' || l === 'ERR', 10000) === 'ERR') throw new BackupError('refused');
+    let answer;
+    try {
+      answer = await this.line(l => l === 'DONE' || l === 'ERR', 10000);
+    } catch {
+      throw new BackupError('unsure-old');  // the creature may be replaced already
+    }
+    if (answer === 'ERR') throw new BackupError('refused');
   }
 }

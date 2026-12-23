@@ -1,15 +1,15 @@
 # TamaPoke World
 
 [![Install over USB](https://img.shields.io/badge/Install_over_USB-GitHub_Pages-07584a)](https://lordtaylor.github.io/TamaPokeBattle/)
-[![Get the release](https://img.shields.io/badge/download-1.38.0--world-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.38.0-world)
+[![Get the release](https://img.shields.io/badge/download-1.42.0--world-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.42.0-world)
 ![Pokédex](https://img.shields.io/badge/species-984-e45242)
 ![Regions](https://img.shields.io/badge/regions-10-4857a5)
 
-Raise a companion on the **Waveshare ESP32-S3-Touch-AMOLED-1.75**. Walk to meet wild Pokémon, try a timed catch, and trade with a friend on a second board.
+Raise a companion on the **Waveshare ESP32-S3-Touch-AMOLED-1.75**. Walk through ten regions, hatch eggs, challenge the Kanto league, and raid or trade with a friend on a second board.
 
 > **Thank you, [ShadowEnemyx](https://github.com/ShadowEnemyx/TamaPoke), for sharing the expanded TamaPoke project that we forked to build World.** Your work on the round display, care and exploration gave us a game we could pick up and play together. Thank you to [socquique](https://github.com/socquique/TamaPoke) for creating the original TamaPoke, and to the SpriteCollab artists for bringing these companions to life.
 
-**[Install in your browser](https://lordtaylor.github.io/TamaPokeBattle/)** · [Download the installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.38.0-world/TamaPoke-World-1.38.0.zip) · [All files and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.38.0-world) · [Instrukcja po polsku](WORLD_PL.md)
+**[Install in your browser](https://lordtaylor.github.io/TamaPokeBattle/)** · [Download the installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.42.0-world/TamaPoke-World-1.42.0.zip) · [All files and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.42.0-world) · [Instrukcja po polsku](WORLD_PL.md)
 
 ![Three pages of the region picker captured on a 466 × 466 board](docs/pocket/Regiony.png)
 
@@ -21,10 +21,10 @@ Open the **[World USB installer](https://lordtaylor.github.io/TamaPokeBattle/)**
 
 ### Alternative local installer
 
-1. Download and extract **TamaPoke-World-1.38.0.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
+1. Download and extract **TamaPoke-World-1.42.0.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
 2. Open a terminal in the extracted folder containing `world.html`. Run `python3 -m http.server 8000 --bind 127.0.0.1` (Windows: `py -m http.server 8000 --bind 127.0.0.1`).
-3. Open [the local installer](http://127.0.0.1:8000/world.html), click **Install 1.38.0-world**, and select the board. Wait for the restart, then stop the server with Ctrl+C.
-4. The built-in graphics work without a card. For more animations, extract **TamaPoke-World-1.38.0-microSD.zip** to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
+3. Open [the local installer](http://127.0.0.1:8000/world.html), click **Install 1.42.0-world**, and select the board. Wait for the restart, then stop the server with Ctrl+C.
+4. The built-in graphics work without a card. For more animations, extract **TamaPoke-World-1.42.0-microSD.zip** to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
 
 > **Updating?** Back up your game first. Keep **Erase device** unchecked and use the same 16 MB partition layout. On versions before 1.38 the backup holds only the active companion and progress, without the reserve team or trainer name. Save again after updating to get the full file. The older Gen 3 installer in `web/index.html` serves 1.36.2. Use **world.html** for this release.
 
@@ -35,6 +35,7 @@ Open the [installer page](https://lordtaylor.github.io/TamaPokeBattle/#backup) i
 - **Save backup** writes one file with your active companion, team, Pokébox, Pokédex, progress and settings. It stays on your computer. It also contains the nicknames from your battle history and the board IDs behind your badges.
 - **Restore from file** checks the file, shows what will change and saves your current game first. The board then restarts. If power is lost, it finishes on the next start.
 - **Undo last restore** brings back the game from before the restore.
+- With a microSD card inserted, the game also keeps daily copies on the card. Restore them from the game under **Card backups**, next to the clock and language settings.
 
 Full restore and undo need version 1.38 or newer on the board. Keep it connected until the page says it is done. From a terminal, `python3 tools/backup_cli.py save` does the same (it needs `pyserial`).
 
@@ -52,13 +53,13 @@ Check the effectiveness percentage before choosing an attack. When you get a cha
 
 ### Collect and trade
 
-**Box** records species. **Team** holds one active companion and up to five playable reserves. The **Pokébox** stores up to 400 more. For trading, keep the catch in a free team slot.
+**Box** records species. **Team** holds one active companion and up to five playable reserves. The **Pokébox** stores up to 400 more. You can trade from the team or straight from the Pokébox.
 
 - Mark a favourite with the heart. It cannot be released, traded away or run off.
 - To release a creature, hold the button for two seconds.
 - Filter the Pokébox by favourites, Shiny or region, and the Pokédex by missing species.
 
-1. On both boards, open **Team**, select an occupied reserve ball and tap **Trade**.
+1. On both boards, open **Team**, select an occupied reserve ball and tap **Trade**. A creature in the Pokébox has the same button.
 2. Compare the four-digit code and both offers. Only confirm if both screens agree. Keep the devices close until both finish.
 3. If interrupted, open **Team** again and use **Resume trade**. See [recovery instructions](WORLD_PL.md) before resetting either board.
 
@@ -71,6 +72,18 @@ Open the profile, preview a hat and save it for that individual. You can also ta
 ![Hat picker with straw hat, slipper, mouse, crown, frog and wizard designs](docs/pocket/Czapki.png)
 
 See the [Polish interface guide](WORLD_PL.md) for trading and recovery. The gameplay illustrations above are Polish previews. The three region screens were captured on the device.
+
+### Adventure
+
+Open the profile and use the arrows until you reach **Adventure**.
+
+- **Travel** picks the region where you meet wild Pokémon. The weather changes every six hours and favours some types. It is made up by the game and needs no internet or location.
+- **Incubator** holds one egg. Choose a walk of 500, 1,500 or 3,000 steps. Longer walks give rarer eggs.
+- **League** has eight Kanto leaders and a final. Rivals follow your level, so any starter can win. The creatures and leaders are our own line-up.
+- **Album** keeps your last 50 events and twelve goals. Goals unlock small extras such as a balloon or glasses.
+- **Together** starts a raid with a friend or swaps one gift a day. Pick the same option on both boards and compare the codes.
+
+Good and Great balls make the catch window wider. Meeting the same species several times in a row raises the Shiny chance.
 
 ### Walking rewards
 
@@ -127,7 +140,7 @@ bash tools/build_world.sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 ```
 
-Open [world.html](http://127.0.0.1:8000/world.html). The build uses the existing first 395 local IDs and the compressed regional assets in `tools/assets/world`. It generates the embedded graphics in a temporary directory, validates the firmware and writes the four installer parts under `web/firmware`. The checked-in installer parts are ready to use without compiling.
+Open [world.html](http://127.0.0.1:8000/world.html). The build uses the existing first 395 local IDs and the compressed regional assets in `tools/assets/world`. It generates the embedded graphics in a temporary directory, validates the firmware and writes the five installer parts under `web/firmware`. The checked-in installer parts are ready to use without compiling.
 
 ## Tests
 

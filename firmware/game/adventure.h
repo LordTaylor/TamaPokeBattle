@@ -108,7 +108,7 @@ class Adventure {
   Goal nextGoal() const;                 // najblizszy osiagalny, GOAL_COUNT = wszystkie zdobyte
   Goal checkGoals();                     // rozdaje najwyzej jedna nagrode, GOAL_COUNT = nic nowego
 
-  bool dirty() const { return eggDirty; }
+  bool flushDue() const { return unsavedSteps >= 100; }  // kazdy krok osobno zuzywalby flash
   void flush();                          // kroki jajka: razem z zapisem okresowym gry
 
  private:
@@ -121,7 +121,7 @@ class Adventure {
   AlbumEvent album[ALBUM_SIZE] = {};
   WorldStats world = {};
   uint32_t giftDay = 0, rewardId = 0;
-  bool eggDirty = false;
+  uint16_t unsavedSteps = 0;
 
   bool saveEgg();
   bool saveBag();

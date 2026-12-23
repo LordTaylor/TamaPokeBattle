@@ -48,6 +48,7 @@ li{font-size:16px}li strong{font-size:19px}
 .action{background:white;border:3px solid;border-radius:14px;font-weight:800;padding:11px 20px}
 .action.main{background:var(--sun)}.action:hover{background:#ffdf7b}.action:disabled{opacity:.6;cursor:wait}
 #backup-status{min-height:26px;font-weight:650;max-width:760px}
+#backup-progress{width:min(420px,100%);height:14px;accent-color:var(--green)}
 dialog{border:3px solid var(--ink);border-radius:20px;background:var(--paper);color:var(--ink);padding:26px;width:min(480px,92vw)}
 dialog::backdrop{background:#112f40b0}dialog h3{margin:0 0 12px;font-size:24px}
 dialog table{border-collapse:collapse;width:100%;margin-bottom:14px}
@@ -113,6 +114,7 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <button type="button" class="action" id="backup-undo"><span lang="en">Undo last restore</span><span lang="pl">Cofnij przywrócenie</span></button>
 </div>
 <p id="backup-status" role="status"></p>
+<progress id="backup-progress" max="1" value="0" aria-labelledby="backup-status" hidden></progress>
 <dialog id="backup-dialog" aria-labelledby="backup-title"><form method="dialog">
 <h3 id="backup-title"></h3><table><tbody id="backup-rows"></tbody></table><div id="backup-notes"></div>
 <div class="actions"><button class="action" id="backup-no" value="no"></button><button class="action main" id="backup-yes" value="yes"></button></div>
@@ -121,7 +123,6 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 </main>
 <footer class="wrap"><div><span lang="en">Special thanks to</span><span lang="pl">Podziękowania dla</span> <a href="https://github.com/ShadowEnemyx/TamaPoke">ShadowEnemyx</a>, <a href="https://github.com/socquique/TamaPoke">socquique</a> &amp; <a href="https://github.com/PMDCollab/SpriteCollab">SpriteCollab</a>.</div><span lang="en">Unofficial fan project</span><span lang="pl">Nieoficjalny projekt fanowski</span></footer>
 <script type="module">
-import { start as startBackup, relabel as relabelBackup } from './backup-ui.js';
 const root=document.documentElement;
 const status=document.querySelector('#status');
 const installer=document.querySelector('esp-web-install-button');
@@ -132,6 +133,7 @@ const messages={
  error:['Installer unavailable. Reload the page or use the downloads below.','Instalator jest niedostępny. Odśwież stronę lub pobierz pliki poniżej.']
 };
 let state='loading';
+let backup=null;
 function update(){
  status.textContent=messages[state][root.lang==='pl'?1:0];
  installer.hidden=state!=='ready';
@@ -139,7 +141,7 @@ function update(){
 document.querySelector('#lang').onclick=()=>{
  root.lang=root.lang==='en'?'pl':'en';
  update();
- relabelBackup();
+ backup?.relabel();
 };
 const tabs=document.querySelectorAll('.tabs button');
 tabs.forEach((tab,i)=>tab.onclick=()=>{
@@ -149,7 +151,11 @@ tabs.forEach((tab,i)=>tab.onclick=()=>{
 if(!window.isSecureContext || !('serial' in navigator)){
  state='browser';
 }else{
- startBackup();
+ // a problem with the backup section must not take the installer down with it
+ try{
+  backup=await import('./backup-ui.js?v={{HASH}}');
+  backup.start({lock:busy=>{document.querySelector('.install').disabled=busy}});
+ }catch(error){console.error(error)}
  try{
   await import('https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js');
   state='ready';
