@@ -17,10 +17,10 @@ struct CatchRing {
   uint8_t bonus=0;
   bool active=false, shownInside=false;
 
-  bool begin(int dex,uint8_t stepBonus,uint32_t now) {
+  bool begin(int dex,uint8_t stepBonus,uint32_t now,uint8_t ballWidth=0) {
     if (active || !wildCatchEligible(dex)) return false;
     start=now;
-    halfWidth=DEX_TBL[dex].rarity==R_RARO?10:16;
+    halfWidth=(DEX_TBL[dex].rarity==R_RARO?10:16)+(ballWidth>12?12:ballWidth);
     bonus=stepBonus>7?7:stepBonus;
     active=true;
     shownInside=false;

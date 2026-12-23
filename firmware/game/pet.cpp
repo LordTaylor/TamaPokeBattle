@@ -714,6 +714,28 @@ bool Pet::setFavorite(bool on) {
   return false;
 }
 
+void Pet::setCompanion(uint8_t id) {
+  if (isEgg() || id == companion()) return;
+  medals = withCompanion(medals, id);
+  save();
+}
+
+void Pet::eatTreat() {
+  joy = 100;
+  addBond(3);
+  heartUntil = millis() + HEART_MS;
+  save();
+}
+
+void Pet::useStone() {
+  if (bond < 50) bond = 50;
+  careMistakes = 0;
+  if (level() < 100) ageMinutes += MINUTES_PER_LEVEL;
+  resetEvolutionDeferral();
+  checkMedals();
+  save();
+}
+
 void Pet::setHat(uint8_t id) {
   if (id >= HAT_COUNT || hat == id || isEgg()) return;
   hat = id;

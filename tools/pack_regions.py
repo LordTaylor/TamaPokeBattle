@@ -87,14 +87,11 @@ def embed(root, out):
         add(idle(normal.read_bytes()))
         add(idle((shiny if shiny.exists() else normal).read_bytes()))
     print('embedded size', len(blob), len(entries))
-    with (out/'region_assets.h').open('w') as f:
-        f.write('#pragma once\nstatic const uint32_t regionParts[][3]={\n')
-        for row in entries:
-            f.write('{%d,%d,%d},\n' % row)
-        f.write('};\nstatic const uint8_t regionData[]={\n')
-        for i in range(0,len(blob),48):
-            f.write(','.join(map(str,blob[i:i+48]))+',\n')
-        f.write('};\n')
+    table = b''.join(struct.pack('<III', *row) for row in entries)
+    image = struct.pack('<4sIII', b'TWG1', len(entries), len(blob), zlib.crc32(table)) + table + blob
+    if len(image) > 0x400000:  # asset_pack::MAX_BYTES
+        raise SystemExit('graphics image is too big')
+    (out/'graphics.bin').write_bytes(image)
 
 
 if __name__ == '__main__':

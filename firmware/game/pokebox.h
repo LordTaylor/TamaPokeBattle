@@ -7,6 +7,7 @@
 // Generacja = naglowek + rekordy; naglowek zapisywany NA KONCU, wiec poprawny naglowek oznacza
 // kompletna generacje. Wygrywa poprawna generacja o wiekszym numerze sekwencji (remis: nizsza).
 // Rekordy niepoprawne (np. po downgrade) zostaja w obrazie bajt w bajt i sa przepisywane bez zmian.
+// Nowy osobnik trafia zawsze za ostatniego, wiec kolejnosc rekordow to kolejnosc zdobycia.
 constexpr uint16_t PBX_CAPACITY = 400;
 constexpr uint32_t PBX_SECTOR = 4096;
 constexpr uint32_t PBX_HEADER_BYTES = 16;
@@ -43,6 +44,7 @@ public:
   // Zapis trwaly (zapis generacji + weryfikacja) albo false i stan bez zmian.
   int16_t add(const PetSlot &s);  // indeks albo -1
   bool removeUid(uint32_t uid);
+  bool exchange(uint32_t uid, const PetSlot &incoming);  // jednym zapisem: uid znika, incoming trafia na koniec
   bool setFavorite(uint32_t uid, bool on);
 
   // Usuwa rekordy, dla ktorych pred() zwroci true, jednym zapisem. Zwraca liczbe usunietych;
@@ -73,5 +75,6 @@ private:
   bool verifyGen(uint8_t gen, uint32_t expectSeq);
   bool commit();
   void recount();
+  int16_t append(const PetSlot &s);
   void markInitialized();
 };

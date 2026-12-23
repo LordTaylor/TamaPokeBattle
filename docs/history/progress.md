@@ -1,6 +1,15 @@
 # TamaPoke development progress
 
-Stand: 2026-11-05
+Stand: 2026-12-23
+
+## World edition
+
+- Public release `1.42.0-world`, built with `tools/build_world.sh` and served from `web/pages/` at
+  <https://lordtaylor.github.io/TamaPokeBattle/>.
+- New since 1.37.2: Pokébox for 400 creatures, favourites, Dex filters, full TBK5 backup with restore and undo,
+  daily microSD copies, regional travel, incubator, Kanto league, album and goals, accessories, raids, gifts and
+  trading from the Pokébox. Accessories use the top four bits of `medals`; the 40-byte creature record is unchanged.
+- The sections below describe the older Gen‑3 line.
 
 ## Current state
 

@@ -40,6 +40,10 @@ public:
   // Po nieudanym wycofaniu gra nie jest wczytana: dziala tylko odczyt obrazow i BKRETRY.
   void setFailed() { failed = true; }
   Result handle(const char *line, uint32_t ms);
+
+  // To samo bez USB, dla kopii na karcie. Bufory maja MAX_BYTES.
+  size_t buildFile(uint8_t *out);                             // 0 = gra zajeta albo blad
+  const char *restoreFile(const uint8_t *data, size_t n);     // nullptr = decyzja zapisana, trzeba zrestartowac
   void tick(uint32_t ms);
 
 private:
@@ -67,7 +71,9 @@ private:
   Result write(const char *args);
   Result restore(const char *args, bool commit);
   Result undo(const char *args);
-  Result finish(BackupStore::Stage result);
+  const char *makeTarget(const uint8_t *data, size_t n, backup_image::Info &file, uint8_t *out, backup_image::PrepareReport &report);
+  const char *commitTarget(const uint8_t *target, size_t n);
+  Result finish(const char *why);  // nullptr = decyzja zapisana
 };
 
 namespace backup_usb {

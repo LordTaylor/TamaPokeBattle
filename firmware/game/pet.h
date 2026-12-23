@@ -6,6 +6,7 @@
 #include "trainer.h"
 #include "pvp_badges.h"
 #include "pet_slot.h"
+#include "companion_id.h"
 
 // 1 tick = 1 minuto de juego. Baja este valor para probar mas rapido
 // (p. ej. 5000UL = las estadisticas caen 12x mas rapido).
@@ -100,6 +101,7 @@ enum : uint16_t {
   MED_FINAL = 1 << 6, MED_FIT = 1 << 7, MED_HOENN_EXPLORER = 1 << 8,
 };
 #define MED_COUNT 9
+static_assert((1 << MED_COUNT) <= (1 << COMPANION_SHIFT), "Medals share their field with the companion");
 
 enum BattleRewardStat : uint8_t {
   BATTLE_REWARD_NONE = 0,
@@ -336,6 +338,13 @@ public:
   uint8_t unlockedCollectionFrameCount() const;
   bool setCollectionFrame(uint8_t frame);
   void setHat(uint8_t id);
+  uint8_t companion() const { return companionOf(medals); }
+  uint8_t look() const { return (uint8_t)(validHat(hat) | companion() << 3); }  // czapka i dodatek dla View::sprite
+  void setCompanion(uint8_t id);
+  bool wantsTreat() const { return !isEgg() && !sleeping && ceremony == CER_NONE && (bond < 100 || joy < 100); }
+  void eatTreat();
+  bool wantsStone() const { return !isEgg() && ceremony == CER_NONE && hasEvolutionPath(speciesId) && !evolving(); }
+  void useStone();  // skraca droge do ewolucji: wiez co najmniej 50, bez opoznien, poziom wyzej
   bool setFavorite(bool on);  // false = jajko albo nieudany zapis
   void registerCaught(int16_t dex, bool shinyVariant = false);
   uint16_t nextDexGoal() const;

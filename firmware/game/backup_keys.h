@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include "dex.h"
 #include "pet.h"
+#include "adventure.h"
 
 // Jedno zrodlo prawdy o tym, co z NVS (przestrzen "tamapoke") trafia do pelnej kopii zapisu.
 // Nowy klucz w grze = nowy wiersz w BACKUP_KEYS albo w BACKUP_SKIPPED; pilnuje tego backup_tests.
@@ -124,6 +125,14 @@ constexpr BackupKey BACKUP_KEYS[] = {
   { "tseq", BK_U32, 0, BK_U32_ANY, BK_CLAMP, false },
   { "thist", BK_BLOB, PVP_HISTORY_SIZE * sizeof(PvpHistoryEntry), PVP_HISTORY_SIZE * sizeof(PvpHistoryEntry), BK_REJECT, false },
   { PVP_BADGE_KEY, BK_BLOB, PVP_BADGE_BLOB_BYTES, PVP_BADGE_BLOB_BYTES, BK_REJECT, false },
+  // podroze, inkubator, liga i album (adventure.cpp sprawdza wartosci przy wczytaniu)
+  { "trvl", BK_U8, 0, REGION_COUNT, BK_CLAMP, false },
+  { "incub", BK_BLOB, sizeof(IncubatorEgg), sizeof(IncubatorEgg), BK_REJECT, false },
+  { "bag2", BK_BLOB, BAG_COUNT, BAG_COUNT, BK_REJECT, false },
+  { "chain", BK_BLOB, sizeof(Chain), sizeof(Chain), BK_REJECT, false },
+  { "album", BK_BLOB, sizeof(AlbumEvent) * ALBUM_SIZE, sizeof(AlbumEvent) * ALBUM_SIZE, BK_REJECT, false },
+  { "world", BK_BLOB, sizeof(WorldStats), sizeof(WorldStats), BK_REJECT, false },
+  { "gifday", BK_U32, 0, BK_U32_ANY, BK_CLAMP, false },
   // ustawienia
   { "lang", BK_U8, 0, BK_U8_ANY, BK_CLAMP, false },
   { "snd", BK_BOOL, 0, 1, BK_CLAMP, false },
@@ -131,16 +140,19 @@ constexpr BackupKey BACKUP_KEYS[] = {
   { "psave", BK_BOOL, 0, 1, BK_CLAMP, false },
 };
 constexpr size_t BACKUP_KEY_COUNT = sizeof(BACKUP_KEYS) / sizeof(BACKUP_KEYS[0]);
+constexpr size_t BACKUP_BLOB_MAX = 400;  // najwiekszy blob: album
+static_assert(sizeof(AlbumEvent) * ALBUM_SIZE <= BACKUP_BLOB_MAX, "blob buffers");
 
 // Pliki przechowuja te bloby w calosci. Zmiana rozmiaru = kod czytajacy stara dlugosc, inaczej gra odrzuci stare kopie.
 static_assert(DAILY_GOAL_COUNT == 3 && EXP_ITEM_COUNT == 4 && PVP_HISTORY_SIZE * sizeof(PvpHistoryEntry) == 100 &&
-              PVP_BADGE_BLOB_BYTES == 240, "blob sizes are stored in TBK5 files");
+              PVP_BADGE_BLOB_BYTES == 240 && BAG_COUNT == 4 && ALBUM_SIZE == 50, "blob sizes are stored in TBK5 files");
 
 // Celowo poza kopia.
 constexpr const char *BACKUP_SKIPPED[] = {
   "seen",      // przywracanie go usuwa: bez glodu za czas od zrobienia kopii
   "fixedPet",  // wyjatek tej jednej plytki
   "tfarm",     // ochrona przed farmieniem na tej plytce; import jej nie cofa
+  "rwdid",     // numer ostatniej wspolnej nagrody na tej plytce
   PVP_BATTLE_KEY, "teamsw", "trade",                 // operacje w toku
   "team0", "team1", "team2", "team3", "team4",       // osobna sekcja druzyny
   "spec", "eggT",                                    // stare klucze, zastapione przez dexn i eggT2

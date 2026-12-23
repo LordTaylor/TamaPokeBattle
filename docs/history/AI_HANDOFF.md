@@ -1,6 +1,15 @@
 # TamaPoke Expanded - AI Handoff
 
-Stand: 2026-11-05 (Versionsangaben abgeglichen; Chronik bis 1.36.1 und lokaler 1.36.2-Kandidat ergänzt)
+Stand: 2026-12-23 (Versionsangaben abgeglichen; Chronik bis 1.36.1 und lokaler 1.36.2-Kandidat ergänzt)
+
+## World-Edition (LordTaylor/TamaPokeBattle)
+
+Aktueller öffentlicher Release: `1.42.0-world`, gebaut mit `tools/build_world.sh`, Installer unter
+<https://lordtaylor.github.io/TamaPokeBattle/> (Quelle `web/pages/`). Neu seit 1.37.2: Reisen, Inkubator, Liga,
+Album, Accessoires, Raids und Geschenke (`firmware/game/{adventure,encounter,raid,party}.*`, `league.h`), Tausch aus
+der Pokébox, automatische Kopien auf der microSD, Pokébox, Favoriten, Dex-Filter und
+vollständige Sicherung im Format TBK5 (`firmware/game/backup_*`, `web/pages/backup*.js`, `tools/backup_cli.py`).
+Die Angaben unten beschreiben die ältere Gen-3-Linie.
 
 ## Projekt und Hardware
 

@@ -33,34 +33,62 @@ void sendFrame(PvpLink &link,const uint8_t *mac,Frame &f) {
 }
 }
 
-bool Trade::begin(uint8_t index,uint32_t nonce,uint32_t now,int16_t sample) {
-  if(active() || !nonce) return false;
-  trial=sample!=0;
-  j={};
-  phase=Search;
-  if(!trial && pending()) {
-    if(team.store().getBytes("trade",&j,sizeof j)!=sizeof j ||
-       j.crc!=petSlotCrc(&j,offsetof(Journal,crc)) || j.index>=TEAM_SIZE ||
-       !valid(j.mine) || !valid(j.other) || j.vote<Vote || j.vote>Done) return false;
-    phase=j.vote;
-  } else {
-    if(!trial) {
-      // Only a reserve changes hands. The active companion can keep sleeping.
-      auto block=team.swapBlock(index,false);
-      if(block!=SWAP_OK && block!=SWAP_SLEEPING) return false;
-      if(team.favorite(index)) return false;
-    }
-    j.index=index;
-    j.local=nonce;
-    j.mine=trial?makeFreshSlot(sample,false,true,nonce,5,6,7):team.slot(index);
-    if(!valid(j.mine)) return false;
-    size_t n=strlen(j.mine.nick);
-    memset(j.mine.nick+n,0,sizeof j.mine.nick-n);
-  }
+bool Trade::resume() {
+  if(team.store().getBytes("trade",&j,sizeof j)!=sizeof j ||
+     j.crc!=petSlotCrc(&j,offsetof(Journal,crc)) || !valid(j.mine) || !valid(j.other) ||
+     j.vote<Vote || j.vote>Done) return false;
+  if(j.index==FROM_BOX ? !box || !box->writable() : j.index>=TEAM_SIZE) return false;
+  phase=j.vote;
+  return true;
+}
+
+bool Trade::open(uint32_t now) {
   started=now;
   sent=now-250;
   uint8_t mac[6];
-  return radio.start(mac);
+  opened=radio.start(mac);
+  return opened;
+}
+
+bool Trade::begin(uint8_t index,uint32_t nonce,uint32_t now,int16_t sample) {
+  if(radio.running() || !nonce) return false;
+  trial=sample!=0;
+  j={};
+  phase=Search;
+  if(!trial && pending()) return resume() && open(now);
+  if(!trial) {
+    // Only a reserve changes hands. The active companion can keep sleeping.
+    auto block=team.swapBlock(index,false);
+    if(block!=SWAP_OK && block!=SWAP_SLEEPING) return false;
+    if(team.favorite(index)) return false;
+  }
+  j.index=index;
+  j.local=nonce;
+  j.mine=trial?makeFreshSlot(sample,false,true,nonce,5,6,7):team.slot(index);
+  if(!valid(j.mine)) return false;
+  size_t n=strlen(j.mine.nick);
+  memset(j.mine.nick+n,0,sizeof j.mine.nick-n);
+  return open(now);
+}
+
+bool Trade::beginBox(uint32_t uid,uint32_t nonce,uint32_t now) {
+  if(radio.running() || !nonce || pending() || team.journalPending() || !box || !box->writable()) return false;
+  int16_t at=box->find(uid);
+  if(at<0 || team.hasUid(uid) || team.pet.uid==uid) return false;
+  trial=false;
+  j={};
+  phase=Search;
+  j.index=FROM_BOX;
+  j.local=nonce;
+  j.mine=box->at(at);
+  if(!valid(j.mine)) return false;  // rejects favorites as well
+  size_t n=strlen(j.mine.nick);
+  memset(j.mine.nick+n,0,sizeof j.mine.nick-n);
+  return open(now);
+}
+
+bool Trade::known(uint32_t uid) const {
+  return team.hasUid(uid) || team.pet.uid==uid || (box && box->find(uid)>=0);
 }
 
 void Trade::transmit(State s) {
@@ -89,18 +117,23 @@ bool Trade::persist(State s) {
   return true;
 }
 
+// Both are repeatable: after a reset the journal runs them again from the start.
+bool Trade::swapInTeam() {
+  const auto &slot=team.slot(j.index);
+  if(slot.uid==j.mine.uid) return !known(j.other.uid) && team.writeSlot(j.index,j.other);
+  return !memcmp(&slot,&j.other,sizeof slot);
+}
+
+bool Trade::swapInBox() {
+  if(!box || !box->writable()) return false;
+  int16_t at=box->find(j.other.uid);
+  if(at>=0) return !memcmp(&box->at(at),&j.other,sizeof j.other) && box->find(j.mine.uid)<0;
+  return !known(j.other.uid) && box->exchange(j.mine.uid,j.other);
+}
+
 void Trade::apply() {
   if(!trial) {
-    const auto &slot=team.slot(j.index);
-    if(slot.uid==j.mine.uid) {
-      if(team.hasUid(j.other.uid) || team.pet.uid==j.other.uid || !team.writeSlot(j.index,j.other)) {
-        phase=Error;
-        return;
-      }
-    } else if(memcmp(&slot,&j.other,sizeof slot)) {
-      phase=Error;
-      return;
-    }
+    if(!(j.index==FROM_BOX?swapInBox():swapInTeam())) { phase=Error; return; }
     // Register the collection entry without a wild catch reward.
     int id=j.other.speciesId-1;
     auto &pet=team.pet;
@@ -128,7 +161,7 @@ void Trade::receive(const PvpInPacket &p,uint32_t now) {
   memcpy(&f,p.data,sizeof f);
   if(f.magic!=PVP_MAGIC || f.protocol!=(trial?0xf2:0xf1) || !f.from ||
      f.crc!=petSlotCrc(&f,offsetof(Frame,crc))) return;
-  if(phase==Search && ((f.state==Search && !f.to) || (f.state==Offer && f.to==j.local))) {
+  if(phase==Search && ((f.state==Search && !f.to) || ((f.state==Offer || f.state==Ready) && f.to==j.local))) {
     memcpy(j.mac,p.mac,6);
     j.remote=f.from;
     phase=Offer;
@@ -150,7 +183,7 @@ void Trade::receive(const PvpInPacket &p,uint32_t now) {
   if(f.state==Cancel && phase>=Offer && phase<=Vote) { finish(Cancel,now); return; }
   if(f.state>=Offer && f.state<=Vote && phase>=Offer && phase<=Vote) {
     if(!valid(f.member) || f.member.uid==j.mine.uid ||
-       (!trial && (team.hasUid(f.member.uid) || team.pet.uid==f.member.uid))) return;
+       (!trial && known(f.member.uid))) return;
     if(!j.other.uid) {
       j.other=f.member;
       memcpy(j.name,f.trainer,sizeof j.name);
@@ -174,6 +207,7 @@ void Trade::close() {
   if(!active()) return;
   if(phase==Offer || phase==Ready) { transmit(Cancel); phase=Cancel; }
   radio.stop();
+  opened=false;
 }
 
 void Trade::tick(uint32_t now) {
@@ -188,6 +222,7 @@ void Trade::tick(uint32_t now) {
     else if(phase<=Ready) finish(Cancel,now);
     else phase=Error;
   }
+  if(active() && now-started>90000) { radio.stop(); opened=false; return; }  // forgotten screen: a pending trade can be resumed
   if(active() && phase!=Error && now-sent>=200) {
     transmit(phase);
     sent=now;
