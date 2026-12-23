@@ -394,8 +394,8 @@ static void showRestoreScreen(StrId title, StrId hint) {
   panel->setBrightness(180);
   pocket::View v{gfx->getFramebuffer()};
   v.scene(false, false);
-  v.label(CX, 200, 380, 26, T(title), pocket::gold);
-  v.label(CX, 250, 360, 19, T(hint), pocket::ice);
+  v.label(CX, 335, 370, 26, T(title), pocket::gold);
+  v.label(CX, 378, 330, 19, T(hint), pocket::ice);
   gfx->flush();
 }
 
