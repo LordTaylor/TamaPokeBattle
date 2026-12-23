@@ -214,6 +214,16 @@ bool Pokebox::removeUid(uint32_t uid) {
   return false;
 }
 
+bool Pokebox::setFavorite(uint32_t uid, bool on) {
+  int16_t i = find(uid);
+  if (!writable() || i < 0) return false;
+  const uint8_t saved = slots[i].flags;
+  slots[i].flags = on ? saved | SLOT_FLAG_FAVORITE : saved & ~SLOT_FLAG_FAVORITE;
+  if (slots[i].flags == saved || commit()) return true;
+  slots[i].flags = saved;
+  return false;
+}
+
 uint16_t Pokebox::removeIf(bool (*pred)(uint32_t uid, void *ctx), void *ctx) {
   if (!writable()) return 0;
   uint16_t n = 0;

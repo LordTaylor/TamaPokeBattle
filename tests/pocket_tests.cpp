@@ -119,7 +119,7 @@ static void testWardrobe() {
 static void testBallPicker() {
   using namespace balls;
   for(Rect r:regions) bounds(r);
-  for(Rect r:{accept,cancel,sortBox,prev,next}) bounds(r);
+  for(Rect r:{accept,cancel,sortBox,filterBox,favorite,prev,next}) bounds(r);
   for(bool starter:{true,false}) {
     for(int i=0;i<(starter?3:6);++i) {
       Rect r=orb(i,starter);
@@ -138,7 +138,7 @@ static void testBallPicker() {
     assert(boxIndex(r.cx(),r.cy())==i);
     assert(boxIndex(r.x+r.w,r.cy())==-1);
   }
-  for(Rect r:{prev,next,sortBox}) assert(boxIndex(r.cx(),r.cy())==-1);
+  for(Rect r:{prev,next,sortBox,filterBox}) assert(boxIndex(r.cx(),r.cy())==-1);
   static uint16_t frame[466*466+2];
   frame[0]=frame[466*466+1]=12345;
   View v{frame+1};
@@ -149,6 +149,12 @@ static void testBallPicker() {
   for(int i=0;i<3;i++) slot(v,i,true,i==1,true,nullptr);
   for(int i=0;i<5;i++) entry(v,i,test,"#001 BULBASAUR","TRAWA TRUJACY",true);
   footer(v);
+  for(int p:{0,1,50,100}) holdButton(v,accept,"PRZYTRZYMAJ",p);
+  favoriteButton(v,true);
+  assert(frame[1+(favorite.cy()-4)*466+favorite.cx()]==heartRed);
+  favoriteButton(v,false);
+  assert(frame[1+(favorite.cy()-4)*466+favorite.cx()]==ink);
+  assert(pick(favorite.cx(),favorite.cy(),false)==-1);
   assert(frame[0]==12345 && frame[466*466+1]==12345);
 }
 

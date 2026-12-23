@@ -48,6 +48,7 @@ bool Trade::begin(uint8_t index,uint32_t nonce,uint32_t now,int16_t sample) {
       // Only a reserve changes hands. The active companion can keep sleeping.
       auto block=team.swapBlock(index,false);
       if(block!=SWAP_OK && block!=SWAP_SLEEPING) return false;
+      if(team.favorite(index)) return false;
     }
     j.index=index;
     j.local=nonce;
