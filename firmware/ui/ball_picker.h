@@ -6,6 +6,8 @@ using namespace pocket;
 constexpr Rect regions[]={{78,104,310,61},{78,174,310,61},{78,244,310,61},{78,314,310,61}};
 constexpr Rect accept{76,343,148,48}, cancel{242,343,148,48};
 constexpr Rect sortBox{296,75,97,40}, prev{76,344,94,46}, next{296,344,94,46};
+constexpr Rect filterBox{73,75,97,40};      // lustro sortBox
+constexpr Rect favorite{328,90,60,54};      // serce obok portretu
 constexpr Rect releaseActive{173,300,120,30};  // profile card: release the active companion
 inline Rect tile(int i) {
   return {i<3?48+i*126:111+(i-3)*126,i<3?123:232,118,102};
@@ -79,15 +81,39 @@ inline void slot(View &v,int i,bool starter,bool selected,bool full,const uint8_
     portrait(v,thumb,x,y,starter?44:26);
   } else v.label(x,y,26,15,"?",ink);
 }
+inline void heart(View &v,int cx,int cy,int size,uint16_t color) {
+  int r=larger(2,size/4);
+  v.oval(cx-r,cy-r/2,r,r,color);
+  v.oval(cx+r,cy-r/2,r,r,color);
+  v.panel({cx-r,cy-r/2,2*r+1,r/2},0,color);  // srodek miedzy lukami
+  int h=r*2;
+  for(int i=0;i<=h;++i) {
+    int w=2*r*(h-i)/h;
+    v.span(cx-w,cy+i,2*w+1,color);
+  }
+}
+constexpr uint16_t heartRed=rgb(238,69,69);
+inline void favoriteButton(View &v,bool on) {
+  v.panel(favorite,16,ink);
+  heart(v,favorite.cx(),favorite.cy()-3,32,cream);
+  heart(v,favorite.cx(),favorite.cy()-3,on?26:24,on?heartRed:ink);
+}
+// Przycisk akcji nieodwracalnej: pasek pokazuje, ile jeszcze trzymac palec.
+inline void holdButton(View &v,Rect r,const char *label,int percent) {
+  v.button(r,"",0xfacf);
+  v.label(r.cx(),r.cy()-6,r.w-10,18,label,ink);
+  v.meter(r.cx(),r.y+r.h-15,r.w-24,percent,100,ink);
+}
 inline void footer(View &v) {
   v.button({153,403,160,40},gLang==LANG_PL?"Wróć":T(S_BACK),ice,18);
 }
-inline void entry(View &v,int i,const uint8_t *thumb,const char *name,const char *types,bool raised) {
+inline void entry(View &v,int i,const uint8_t *thumb,const char *name,const char *types,bool raised,bool liked=false) {
   Rect r=tile(i);
   v.panel(r,17,cream);
   portrait(v,thumb,r.cx(),r.y+28,46);
   v.label(r.cx(),r.y+64,110,16,name,ink);
   v.label(r.cx(),r.y+85,110,14,types,track);
   if(raised) v.label(r.x+15,r.y+17,24,20,"*",ink);
+  if(liked) heart(v,r.x+r.w-16,r.y+15,16,heartRed);
 }
 }

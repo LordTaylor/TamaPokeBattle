@@ -123,6 +123,7 @@ void Pet::newEgg() {
   uid = 0;
   caughtOrigin = false;
   hat = HAT_NONE;
+  favorite = false;
   eggTarget = pickEggSpecies();  // especie oculta segun rareza y pokedex
   starterPick = (registeredCount() == 0);  // primera partida: el jugador elige inicial
   // sorteo shiny: 1/48 base, mejor con despedida y con racha/vinculo altos
@@ -367,7 +368,7 @@ bool Pet::importBackup(const uint8_t *data, size_t length) {
   prefs.putBool("init", true);
   fullness=b.fullness;joy=b.joy;energy=b.energy;hygiene=b.hygiene;poops=b.poops;weight=b.weight;geneAtk=b.geneAtk;geneDef=b.geneDef;geneSpe=b.geneSpe;trAtk=b.trAtk;trDef=b.trDef;trSpe=b.trSpe;berryKnown=b.berryKnown;shiny=b.shiny;eggShiny=b.eggShiny;starterPick=b.starterPick;eggTaps=b.eggTaps;careMistakes=b.careMistakes;lastEnd=b.lastEnd;bond=b.bond;collectionFrame=b.collectionFrame;dailyGoalDone=b.dailyGoalDone;expeditionRewardItem=b.expeditionRewardItem;expeditionSite=b.expeditionSite;hoennSealMask=b.hoennSealMask & 7;stepDailyRewardMask=b.stepDailyRewardMask;stepMilestoneMask=b.stepMilestoneMask;pendingStepRewardMask=b.pendingStepRewardMask;shakeCountToday=b.shakeCountToday;walkJoyToday=b.walkJoyToday;walkJoyHour=b.walkJoyHour;walkBondToday=b.walkBondToday;evoDeclinedLv=b.evoDeclinedLv;
   speciesId=b.speciesId;eggTarget=b.eggTarget;ageMinutes=b.ageMinutes;lastSeenEpoch=b.lastSeenEpoch;lastCareDay=b.lastCareDay;lastPetInteractMinute=b.lastPetInteractMinute;dailyGoalDay=b.dailyGoalDay;expeditionEndEpoch=b.expeditionEndEpoch;stepDay=b.stepDay;stepsToday=b.stepsToday;stepsTotal=b.stepsTotal;lastMorningDay=b.lastMorningDay;shakeDay=b.shakeDay;walkDay=b.walkDay;walkHour=b.walkHour;evoDeclinedAge=b.evoDeclinedAge;streak=b.streak;bestStreak=b.bestStreak;medals=b.medals;totalMedals=b.totalMedals;lastMilestone=b.lastMilestone;gameHi=b.gameHi;strHi=b.strHi;catchHi=b.catchHi;memoHi=b.memoHi;cleanHi=b.cleanHi;typeHi=b.typeHi;battleWins=b.battleWins;battleLosses=b.battleLosses;battleStreak=b.battleStreak;bestBattleStreak=b.bestBattleStreak;dexRewardMask=b.dexRewardMask;
-  memcpy(dailyGoalType,b.dailyGoalType,sizeof(dailyGoalType));memcpy(dailyGoalProgress,b.dailyGoalProgress,sizeof(dailyGoalProgress));memcpy(itemCounts,b.itemCounts,sizeof(itemCounts));memcpy(dexReg,b.dexReg,sizeof(dexReg));memcpy(dexShinyReg,b.dexShinyReg,sizeof(dexShinyReg));memcpy(dexCaught,b.dexCaught,sizeof(dexCaught));memcpy(nick,b.nick,sizeof(nick));nick[sizeof(nick)-1]=0;ceremony=CER_NONE;if (collectionFrame >= unlockedCollectionFrameCount()) collectionFrame=0;uid=(speciesId>=1)?makeUid():0;caughtOrigin=false;hat=HAT_NONE;clearBattleFlag();save();return true;
+  memcpy(dailyGoalType,b.dailyGoalType,sizeof(dailyGoalType));memcpy(dailyGoalProgress,b.dailyGoalProgress,sizeof(dailyGoalProgress));memcpy(itemCounts,b.itemCounts,sizeof(itemCounts));memcpy(dexReg,b.dexReg,sizeof(dexReg));memcpy(dexShinyReg,b.dexShinyReg,sizeof(dexShinyReg));memcpy(dexCaught,b.dexCaught,sizeof(dexCaught));memcpy(nick,b.nick,sizeof(nick));nick[sizeof(nick)-1]=0;ceremony=CER_NONE;if (collectionFrame >= unlockedCollectionFrameCount()) collectionFrame=0;uid=(speciesId>=1)?makeUid():0;caughtOrigin=false;hat=HAT_NONE;favorite=false;clearBattleFlag();save();return true;
 }
 
 bool Pet::hasEvolutionPath(int16_t dex) const {
@@ -703,6 +704,16 @@ uint8_t Pet::unlockedCollectionFrameCount() const {
   return (uint8_t)(collectionRank() + 1);
 }
 
+bool Pet::setFavorite(bool on) {
+  if (isEgg()) return false;
+  if (favorite == on) return true;
+  favorite = on;
+  save();
+  if (prefs.getUInt("favid", 0) == (on ? uid : 0)) return true;
+  favorite = !on;  // zapis nie wyszedl: nie obiecujemy ochrony, ktora zniknie po restarcie
+  return false;
+}
+
 void Pet::setHat(uint8_t id) {
   if (id >= HAT_COUNT || hat == id || isEgg()) return;
   hat = id;
@@ -786,11 +797,11 @@ bool Pet::canFarewellNow() const {
 // abandono total durante 1h: lista para escaparse. La dispara el usuario con el
 // boton (final triste); cuidarla un solo tick la salva (neglectTicks se resetea)
 bool Pet::canRunawayNow() const {
-  return !isEgg() && !sleeping && ceremony == CER_NONE && neglectTicks >= RUNAWAY_TICKS;
+  return !favorite && !isEgg() && !sleeping && ceremony == CER_NONE && neglectTicks >= RUNAWAY_TICKS;
 }
 
 void Pet::startFarewell() {
-  if (isEgg() || ceremony != CER_NONE) return;
+  if (favorite || isEgg() || ceremony != CER_NONE) return;
   lastEnd = CER_FAREWELL;
   ceremony = CER_FAREWELL;
   ceremonyUntil = millis() + CEREMONY_MS;
@@ -800,7 +811,7 @@ void Pet::startFarewell() {
 }
 
 void Pet::startRunaway() {
-  if (isEgg() || ceremony != CER_NONE) return;
+  if (favorite || isEgg() || ceremony != CER_NONE) return;
   lastEnd = CER_RUNAWAY;
   ceremony = CER_RUNAWAY;
   ceremonyUntil = millis() + CEREMONY_MS;
@@ -809,7 +820,7 @@ void Pet::startRunaway() {
 }
 
 void Pet::release() {
-  if (isEgg() || ceremony != CER_NONE) return;
+  if (favorite || isEgg() || ceremony != CER_NONE) return;
   lastEnd = CER_RELEASE;
   ceremony = CER_RELEASE;
   ceremonyUntil = millis() + CEREMONY_MS;
@@ -839,6 +850,7 @@ void Pet::hatch() {
   uid = makeUid();
   caughtOrigin = false;
   hat = HAT_NONE;
+  favorite = false;
   registerSpecies(speciesId);  // criado = registrado en la pokedex
   checkMedals();     // por si nace ya en forma final (legendario)
   applyPendingStepRewards();
@@ -1698,6 +1710,7 @@ void Pet::save() {
   prefs.putBool("eshy", eggShiny);
   prefs.putBool("orig", caughtOrigin);
   prefs.putUChar("hat", validHat(hat));
+  prefs.putUInt("favid", favorite ? uid : 0);  // uid, nie flaga: starszy firmware zamienia aktywnego bez tego klucza
   prefs.putBool("stpk", starterPick);
   prefs.putBytes("dexsh", dexShinyReg, sizeof(dexShinyReg));
   prefs.putUInt("age", ageMinutes);
@@ -1833,6 +1846,7 @@ void Pet::load() {
   caughtOrigin = prefs.getBool("orig", false);
   hat = validHat(prefs.getUChar("hat", HAT_NONE));
   uid = prefs.getUInt("uid", 0);
+  favorite = uid && prefs.getUInt("favid", 0) == uid;
   starterPick = prefs.getBool("stpk", false);
   loadDexBitmap(prefs, "dexsh", dexShinyReg, sizeof(dexShinyReg));
   ageMinutes = prefs.getUInt("age", 0);
@@ -1964,7 +1978,8 @@ PetSlot Pet::snapshot() const {
   s.uid = uid;
   s.speciesId = speciesId;
   s.flags = (shiny ? SLOT_FLAG_SHINY : 0) | (berryKnown ? SLOT_FLAG_BERRY_KNOWN : 0) |
-            (caughtOrigin ? SLOT_FLAG_CAUGHT : 0) | (validHat(hat) << 3);
+            (caughtOrigin ? SLOT_FLAG_CAUGHT : 0) | (validHat(hat) << 3) |
+            (favorite ? SLOT_FLAG_FAVORITE : 0);
   s.ageMinutes = ageMinutes;
   s.fullness = fullness; s.joy = joy; s.energy = energy; s.hygiene = hygiene;
   s.poops = poops; s.weight = weight;
@@ -1985,6 +2000,7 @@ bool Pet::restore(const PetSlot &s) {
   berryKnown = s.flags & SLOT_FLAG_BERRY_KNOWN;
   caughtOrigin = s.flags & SLOT_FLAG_CAUGHT;
   hat = validHat((s.flags & SLOT_HAT_MASK) >> 3);
+  favorite = s.flags & SLOT_FLAG_FAVORITE;
   ageMinutes = s.ageMinutes;
   fullness = clamp100(s.fullness); joy = clamp100(s.joy);
   energy = clamp100(s.energy); hygiene = clamp100(s.hygiene);

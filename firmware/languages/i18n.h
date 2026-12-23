@@ -104,6 +104,8 @@ enum StrId : uint16_t {
   // Pokebox (400 osobnikow)
   S_PBX_TITLE, S_PBX_EMPTY, S_PBX_STOW, S_PBX_TAKE, S_PBX_STOWED, S_PBX_TOOK,
   S_PBX_FULL, S_PBX_LOCKED, S_PBX_FAILED, S_PBX_PICK,
+  // ochrona ulubionych i wypuszczanie przez przytrzymanie
+  S_FAV_LOCK, S_HOLD,
   STR_COUNT
 };
 

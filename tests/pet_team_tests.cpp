@@ -513,6 +513,10 @@ static void tradeTests() {
     EXPECT_TRUE(!tb.swapWith(2));
     EXPECT_TRUE(!right.begin(0,456,0));
     EXPECT_TRUE(!left.begin(0,123,0));
+    EXPECT_TRUE(ta.setFavorite(1,true));
+    EXPECT_TRUE(!left.begin(1,123,0));  // ulubiony nie trafia na wymiane
+    EXPECT_TRUE(!left.pending() && !left.active());
+    EXPECT_TRUE(ta.setFavorite(1,false));
     EXPECT_TRUE(left.begin(1,123,0));
     EXPECT_TRUE(right.begin(2,456,0));
     uint32_t t=0;

@@ -139,6 +139,7 @@ public:
   bool berryKnown = false;  // ya descubrio su baya favorita
   bool shiny = false;       // variante de color rara (se sortea en el huevo)
   uint8_t hat = HAT_NONE;  // HatId for this individual
+  bool favorite = false;   // serce: chroni osobnika przed wypuszczeniem i wymiana
   uint32_t ageMinutes = 0;
   int16_t speciesId = -1;      // numero de Pokedex (1-DEX_COUNT), -1 = huevo
   int16_t prevSpeciesId = -1;  // para la animacion de evolucion
@@ -334,6 +335,7 @@ public:
   uint8_t unlockedCollectionFrameCount() const;
   bool setCollectionFrame(uint8_t frame);
   void setHat(uint8_t id);
+  bool setFavorite(bool on);  // false = jajko albo nieudany zapis
   void registerCaught(int16_t dex, bool shinyVariant = false);
   uint16_t nextDexGoal() const;
   uint16_t applyDexRewards();

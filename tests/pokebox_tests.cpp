@@ -6,6 +6,8 @@
 #include "pet_team.h"
 #include "pokebox.h"
 #include "pokebox_transfer.h"
+#include "pokebox_view.h"
+#include "hold_confirm.h"
 
 uint32_t gMockMillis = 0;
 SerialMock Serial;
@@ -615,7 +617,173 @@ static void testTakeOfDuplicateCleansItUp() {
   EXPECT_TRUE(w.team.occupied(0));
 }
 
+static void testFavoriteIsProtectedAndTravels() {
+  FakeFlash fl(PBX_FLASH_BYTES);
+  World w(fl);
+  makeActive(w.pet);
+  w.team.begin();
+  w.box.begin();
+  EXPECT_TRUE(w.team.put(0, mon(11)));
+  EXPECT_TRUE(w.team.setFavorite(0, true));
+  EXPECT_TRUE(!w.team.release(0));
+  EXPECT_TRUE(w.team.occupied(0));
+  EXPECT_EQ(stow(w.team, w.box, 0, false), TR_OK);  // transfer to nie wypuszczenie
+  EXPECT_TRUE(!w.team.occupied(0));
+  EXPECT_EQ(release(w.team, w.box, 11), TR_FAVORITE);
+  EXPECT_EQ(take(w.team, w.box, 11, false), TR_OK);
+  EXPECT_TRUE(w.team.favorite(0));
+  EXPECT_EQ(stow(w.team, w.box, 0, false), TR_OK);
+
+  fl.failErase = true;  // nieudany zapis nie zmienia flagi w RAM
+  EXPECT_TRUE(!w.box.setFavorite(11, false));
+  EXPECT_EQ(release(w.team, w.box, 11), TR_FAVORITE);
+  fl.failErase = false;
+  EXPECT_TRUE(w.box.setFavorite(11, false));
+  w.box.begin();
+  EXPECT_EQ(release(w.team, w.box, 11), TR_OK);
+  EXPECT_TRUE(!w.box.setFavorite(11, true));
+}
+
+static void testActiveFavoriteSurvivesSwapAndReboot() {
+  FakeFlash fl(PBX_FLASH_BYTES);
+  World w(fl);
+  makeActive(w.pet);
+  w.team.begin();
+  EXPECT_TRUE(w.team.put(0, mon(11)));
+  w.pet.setFavorite(true);
+  w.pet.release();
+  EXPECT_EQ(w.pet.ceremony, CER_NONE);
+  w.pet.startRunaway();
+  w.pet.startFarewell();
+  EXPECT_EQ(w.pet.ceremony, CER_NONE);
+  w.pet.dbgRunawayReady();
+  EXPECT_TRUE(!w.pet.canRunawayNow());
+  {
+    Pet again;
+    PetTestAccess::prefs(again) = PetTestAccess::prefs(w.pet);
+    again.begin();
+    EXPECT_TRUE(again.favorite);
+  }
+  EXPECT_TRUE(w.team.swapWith(0));
+  EXPECT_TRUE(!w.pet.favorite);
+  EXPECT_TRUE(w.team.favorite(0));
+  {  // starszy firmware zmienil aktywnego i nie zna klucza serca
+    Pet older;
+    PetTestAccess::prefs(older) = PetTestAccess::prefs(w.pet);
+    PetTestAccess::prefs(older).putUInt("favid", UID_ACTIVE);
+    older.begin();
+    EXPECT_TRUE(!older.favorite);
+  }
+  EXPECT_TRUE(w.team.swapWith(0));
+  EXPECT_TRUE(w.pet.favorite);
+  w.pet.newEgg();
+  EXPECT_TRUE(!w.pet.favorite);
+}
+
+static void testStoreCaughtFallsBackToBox() {
+  FakeFlash fl(PBX_FLASH_BYTES);
+  World w(fl);
+  makeActive(w.pet);
+  w.team.begin();
+  w.box.begin();
+  const PetSlot fresh = mon(freshUid(w.team, w.box));
+  Preferences &nvs = PetTestAccess::prefs(w.pet);
+  nvs.failWrites = true;  // wolna kulka, ale NVS nie przyjmuje
+  fl.failErase = true;
+  EXPECT_EQ(storeCaught(w.team, w.box, fresh), STORED_NONE);
+  EXPECT_EQ(w.team.count() + w.box.count(), 0);
+  fl.failErase = false;
+  EXPECT_EQ(storeCaught(w.team, w.box, fresh), STORED_BOX);
+  EXPECT_EQ(storeCaught(w.team, w.box, fresh), STORED_NONE);  // ten sam osobnik nie powstanie dwa razy
+  EXPECT_EQ(w.box.count(), 1);
+  nvs.failWrites = false;
+  EXPECT_EQ(storeCaught(w.team, w.box, mon(77)), STORED_TEAM);
+}
+
+static const char *nickOf(const PetSlot &s) { return s.nick; }
+
+static void testViewFiltersAndSorts() {
+  using namespace pokebox_view;
+  FakeFlash fl(PBX_FLASH_BYTES);
+  Preferences nv;
+  Pokebox box(fl, nv);
+  box.begin();
+  static uint16_t view[PBX_CAPACITY];
+  EXPECT_EQ(build(box, FILTER_ALL, SORT_NUMBER, nickOf, view), 0);
+  EXPECT_EQ(nextFilter(box, FILTER_ALL), FILTER_ALL);
+  struct { uint32_t uid; int16_t species; const char *nick; } rows[] = {{30, 387, "C"}, {20, 152, "A"}, {10, 7, "B"}, {40, 7, "D"}};
+  for (auto &r : rows) {
+    PetSlot s = mon(r.uid, r.species);
+    snprintf(s.nick, sizeof(s.nick), "%s", r.nick);
+    EXPECT_TRUE(box.add(s) >= 0);
+  }
+  auto order = [&](uint8_t filter, Sort sort) {
+    std::string out;
+    uint16_t n = build(box, filter, sort, nickOf, view);
+    for (uint16_t i = 0; i < n; i++) out += box.at(view[i]).nick;
+    return out;
+  };
+  const std::vector<uint8_t> before = fl.mem;
+  EXPECT_TRUE(order(FILTER_ALL, SORT_NUMBER) == "BDAC");  // 387 lokalnie = 656 krajowo
+  EXPECT_TRUE(order(FILTER_ALL, SORT_LEVEL) == "DCAB");
+  EXPECT_TRUE(order(FILTER_ALL, SORT_NAME) == "ABCD");
+  EXPECT_TRUE(order(FILTER_REGION, SORT_NAME) == "BD");
+  EXPECT_TRUE(fl.mem == before);
+  // puste filtry (ulubione, shiny, krainy bez stworkow) sa pomijane
+  EXPECT_EQ(nextFilter(box, FILTER_ALL), FILTER_REGION);
+  EXPECT_EQ(nextFilter(box, FILTER_REGION), FILTER_REGION + 1);
+  EXPECT_EQ(nextFilter(box, FILTER_REGION + 1), FILTER_REGION + 5);
+  EXPECT_EQ(nextFilter(box, FILTER_REGION + 5), FILTER_ALL);
+  EXPECT_TRUE(box.setFavorite(20, true));
+  EXPECT_EQ(nextFilter(box, FILTER_ALL), FILTER_FAVORITE);
+  EXPECT_TRUE(order(FILTER_FAVORITE, SORT_LEVEL) == "A");
+}
+
+static void testHoldConfirm() {
+  HoldConfirm h;
+  auto hold = [&](uint32_t from, uint32_t to) {
+    int fired = 0;
+    for (uint32_t t = from; t <= to; t += 20) fired += h.poll(t, true, true);
+    return fired;
+  };
+  EXPECT_TRUE(!h.poll(0, true, true));  // bez begin() nic sie nie dzieje
+  h.begin(1000);
+  EXPECT_EQ(hold(1020, 2980), 0);
+  EXPECT_EQ(h.percent(2000), 50);
+  EXPECT_EQ(hold(3000, 6000), 1);  // dokladnie raz, mimo dalszego trzymania
+  EXPECT_TRUE(h.captured() && !h.holding());
+  h.poll(6020, false, false);
+  EXPECT_TRUE(h.captured());
+  h.poll(6060, false, false);
+  EXPECT_TRUE(!h.captured());
+
+  h.begin(0);  // pojedyncza zgubiona probka nie przerywa
+  EXPECT_EQ(hold(20, 1000), 0);
+  EXPECT_TRUE(!h.poll(1020, false, false));
+  EXPECT_EQ(hold(1040, 2000), 1);
+
+  h.begin(0);  // zsuniecie anuluje, powrot nie wznawia
+  EXPECT_EQ(hold(20, 1000), 0);
+  EXPECT_TRUE(!h.poll(1020, true, false));
+  EXPECT_EQ(hold(1040, 5000), 0);
+
+  h.begin(0);  // dlugie zaciecie petli nie zalicza czasu
+  EXPECT_EQ(hold(20, 100), 0);
+  EXPECT_TRUE(!h.poll(2500, true, true));
+  EXPECT_EQ(hold(2520, 6000), 0);
+
+  h.begin(0xFFFFFF00u);  // zawiniecie millis()
+  int fired = 0;
+  for (uint32_t i = 1; i <= 120; i++) fired += h.poll(0xFFFFFF00u + i * 20, true, true);
+  EXPECT_EQ(fired, 1);
+}
+
 int main() {
+  testFavoriteIsProtectedAndTravels();
+  testActiveFavoriteSurvivesSwapAndReboot();
+  testStoreCaughtFallsBackToBox();
+  testViewFiltersAndSorts();
+  testHoldConfirm();
   testBlankAndRoundTripFull();
   testDuplicateUidAndInvalidRejected();
   testAddSurvivesPowerLossAtEveryFlashOp();

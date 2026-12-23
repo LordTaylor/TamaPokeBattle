@@ -172,7 +172,16 @@ bool PetTeam::put(uint8_t i, const PetSlot &s) {
   return writeSlot(i, s);
 }
 
-bool PetTeam::release(uint8_t i) {
+bool PetTeam::setFavorite(uint8_t i, bool on) {
+  if (!occupied(i) || journalPending()) return false;
+  PetSlot s = slots[i];
+  s.flags = on ? s.flags | SLOT_FLAG_FAVORITE : s.flags & ~SLOT_FLAG_FAVORITE;
+  return writeSlot(i, s);
+}
+
+bool PetTeam::release(uint8_t i) { return !favorite(i) && clearSlot(i); }
+
+bool PetTeam::clearSlot(uint8_t i) {
   if (!occupied(i) || journalPending()) return false;
   return writeSlot(i, PetSlot{});
 }

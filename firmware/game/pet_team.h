@@ -25,7 +25,10 @@ public:
   bool swapWith(uint8_t i, bool externalBusy = false);
 
   bool put(uint8_t i, const PetSlot &s);  // tylko do pustego slotu (zlapany stworek)
-  bool release(uint8_t i);                // zwolnienie miejsca, bez nagrody
+  bool favorite(uint8_t i) const { return occupied(i) && (slots[i].flags & SLOT_FLAG_FAVORITE); }
+  bool setFavorite(uint8_t i, bool on);
+  bool release(uint8_t i);                // wypuszczenie przez gracza, bez nagrody; ulubiony odmawia
+  bool clearSlot(uint8_t i);              // oproznienie po przeniesieniu stworka gdzie indziej
 
 private:
   Pet &pet;

@@ -43,6 +43,7 @@ public:
   // Zapis trwaly (zapis generacji + weryfikacja) albo false i stan bez zmian.
   int16_t add(const PetSlot &s);  // indeks albo -1
   bool removeUid(uint32_t uid);
+  bool setFavorite(uint32_t uid, bool on);
 
   // Usuwa rekordy, dla ktorych pred() zwroci true, jednym zapisem. Zwraca liczbe usunietych;
   // przy bledzie zapisu RAM zostaje bez duplikatow, a flash je zachowuje (powtorka przy nastepnym starcie).
