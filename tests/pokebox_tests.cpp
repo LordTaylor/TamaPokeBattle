@@ -778,7 +778,40 @@ static void testHoldConfirm() {
   EXPECT_EQ(fired, 1);
 }
 
+static void testRoundTripAfterMakingRoom() {
+  FakeFlash flash(PBX_FLASH_BYTES);
+  World start(flash);
+  makeActive(start.pet);
+  start.team.begin();
+  start.box.begin();
+  for (int i=0; i<TEAM_SIZE; ++i) EXPECT_TRUE(start.team.put(i, mon(201+i)));
+  PetSlot target=mon(501,25);
+  target.bond=70;
+  target.trAtk=8;
+  target.flags |= SLOT_FLAG_SHINY | SLOT_FLAG_FAVORITE | SLOT_FLAG_HAT;
+  EXPECT_TRUE(start.box.add(target)>=0);
+  EXPECT_EQ(take(start.team,start.box,target.uid,false),TR_TEAM_FULL);
+  EXPECT_EQ(stow(start.team,start.box,2,false),TR_OK);
+  EXPECT_EQ(take(start.team,start.box,target.uid,false),TR_OK);
+  World mid(flash);
+  mid.nv=start.nv;
+  PetTestAccess::prefs(mid.pet)=PetTestAccess::prefs(start.pet);
+  mid.boot();
+  EXPECT_TRUE(sameSlot(target,mid.team.slot(2)) && mid.box.find(target.uid)<0);
+  EXPECT_EQ(stow(mid.team,mid.box,2,false),TR_OK);
+  EXPECT_EQ(take(mid.team,mid.box,203,false),TR_OK);
+  World end(flash);
+  end.nv=mid.nv;
+  PetTestAccess::prefs(end.pet)=PetTestAccess::prefs(mid.pet);
+  end.boot();
+  EXPECT_TRUE(end.box.count()==1 && end.team.count()==TEAM_SIZE && end.pet.uid==UID_ACTIVE);
+  int pos=end.box.find(target.uid);
+  EXPECT_TRUE(pos>=0 && sameSlot(target,end.box.at(pos)) && !end.team.hasUid(target.uid));
+  EXPECT_TRUE(sameSlot(end.team.slot(2),mon(203)));
+}
+
 int main() {
+  testRoundTripAfterMakingRoom();
   testFavoriteIsProtectedAndTravels();
   testActiveFavoriteSurvivesSwapAndReboot();
   testStoreCaughtFallsBackToBox();
