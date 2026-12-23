@@ -1,0 +1,138 @@
+"""Pack the seven supplied sheets. Coordinates are in original sheet pixels."""
+import argparse
+import struct
+from pathlib import Path
+from PIL import Image, ImageOps
+
+parser = argparse.ArgumentParser()
+parser.add_argument("sheets", type=Path)
+parser.add_argument("output", type=Path)
+args = parser.parse_args()
+args.output.mkdir(exist_ok=True, parents=True)
+pack = bytearray(b'EB01' + bytes(10*4*4))
+offset = 4
+
+
+def sheet(name):
+    global source
+    path, = args.sheets.glob('Game Boy Advance - One Piece - * - '+name+'.png')
+    source = Image.open(path).convert('RGBA')
+
+
+def row(top, bottom, cuts, mirror=True, pivots=None, delay=130):
+    frames = []
+    for i, (left, right) in enumerate(zip(cuts, cuts[1:])):
+        tile = source.crop((left, top, right, bottom))
+        tile = tile.crop(tile.getbbox())
+        if mirror:
+            tile = ImageOps.mirror(tile)
+        pivot = pivots[i] if pivots else tile.width//2
+        frames.append((tile, pivot, delay))
+    return frames
+
+
+def clip(frames):
+    global offset
+    struct.pack_into('<I',pack,offset,len(pack))
+    offset += 4
+    # Share a palette across every frame to avoid shimmering in the 3DS art.
+    if offset > 4+6*4*4:
+        strip = Image.new('RGBA',(sum(im.width for im,_,_ in frames),max(im.height for im,_,_ in frames)))
+        left = 0
+        for im,_,_ in frames:
+            strip.paste(im,(left,0))
+            left += im.width
+        strip = strip.quantize(colors=240).convert('RGBA')
+        left = 0
+        for i,(im,x,ms) in enumerate(frames):
+            frames[i] = (strip.crop((left,0,left+im.width,im.height)),x,ms)
+            left += im.width
+    palette = {None:0}
+    data = bytearray()
+    for im, pivot, ms in frames:
+        data.extend(struct.pack('<BBBH',*im.size,pivot,ms))
+        for r,g,b,a in im.getdata():
+            color = (r>>3)<<11 | (g>>2)<<5 | (b>>3) if a >= 128 else None
+            data.append(palette.setdefault(color,len(palette)))
+    pack.extend([len(frames), len(palette)])
+    for c in palette:
+        pack.extend(struct.pack('<H',c or 0))
+    pack.extend(data)
+
+
+def actor(idle, walk, attack):
+    thumb = idle[0][0].copy()
+    thumb.thumbnail((38,38),Image.Resampling.NEAREST)
+    clip([(thumb,thumb.width//2,500)])
+    clip([(im,x,320) for im,x,_ in idle])
+    clip(walk)
+    clip(attack)
+
+
+sheet('Monkey D. Luffy')
+actor(row(0,55,[0,41,79,118,155,196,236,277]),
+      row(56,110,[0,49,82,131,175,207,250]),
+      row(563,623,[0,60,117,181,285,356,425],True,[27,30,39,22,22,22],115))
+sheet('Roronoa Zoro')
+actor(row(58,120,[0,55,98]),
+      row(0,58,[0,48,81,117,155,194,238]),
+      row(181,242,[0,67,111,157,212,286],True,[26,18,18,17,17],150))
+sheet('Nami')
+actor(row(118,175,[39,73]),
+      row(235,287,[0,41,81,116,161,201,246]),
+      row(385,446,[137,180],False)+row(385,446,[94,137],False)+
+      row(385,446,[0,46,94],False,[10,10],170)+row(385,446,[94,137],False))
+sheet('Usopp')
+actor(row(272,332,[0,32,67]),
+      row(216,268,[0,48,95,137,184,234,276]),
+      row(50,103,[0,49,96,145,199,258],True,[15,15,18,15,15])+
+      row(107,156,[0,56],True,[15],200))
+sheet('Sanji')
+actor(row(407,470,[0,36,66,96]),
+      row(343,405,[0,29,49,74,105,132,161]),
+      row(0,60,[0,43,82,117,163,219,281],True,[20,14,13,19,17,16],120))
+sheet('Captain Smoker')
+actor(row(0,68,[0,35,75,115,155,195,235,275,316]),
+      row(69,140,[0,48,100,155,204,258]),
+      row(265,341,[0,94,189,287],True,[49,49,49])+
+      row(342,412,[0,93,181,270],True,[48,48,48]))
+
+# 3DS sheet has opaque lavender cells separated by 2px teal gutters.
+path, = args.sheets.glob('3DS - One Piece*Great Pirate Colosseum* - Tony Tony Chopper.png')
+source = Image.open(path).convert('RGB')
+assert source.size == (2298,7397)
+
+
+def frames(top, bottom, stride, order, factor, delay=130):
+    result = []
+    for i in order:
+        cell = source.crop((stride*i+2,top,stride*(i+1),bottom))
+        alpha = Image.new("L",cell.size)
+        alpha.putdata([0 if c in ((180,180,255),(0,128,128)) else 255 for c in cell.getdata()])
+        cell.putalpha(alpha)
+        cell = ImageOps.mirror(cell.crop(cell.getbbox()))
+        cell = cell.resize(tuple(round(n*factor) for n in cell.size), Image.Resampling.NEAREST)
+        result.append((cell,cell.width//2,delay))
+    return result
+
+
+brain = frames(702,774,65,range(4),.64)
+run = frames(778,851,70,range(8),.64)
+horn = frames(2542,2736,200,range(5),.30,160)
+gallop = frames(2740,2903,152,range(4),.34)
+heavy = frames(3080,3248,256,range(5),.36,160)
+smash = frames(1548,1761,229,range(6),.28)
+monster = frames(5205,5454,287,range(8),.246,110)
+slam = frames(4957,5201,243,range(6),.246)
+actor(brain,run,frames(1468,1544,99,[0,1,2,3,2,0],.64))
+actor([horn[-1]],gallop,horn)
+actor([heavy[-1]],smash,heavy)
+actor([monster[0]],slam,monster)
+assert offset == 4+10*4*4
+(args.output/'east-blue.eb').write_bytes(pack)
+with (args.output/'east_blue_assets.h').open('w') as f:
+    f.write('// Generated by pack_east_blue.py\n#pragma once\n#include <stdint.h>\nnamespace east {\nconstexpr uint8_t assets[] = {\n')
+    for start in range(0,len(pack),32):
+        f.write(','.join(map(str,pack[start:start+32]))+',\n')
+    f.write('};\n}\n')
+print(len(pack),'bytes')

@@ -31,6 +31,7 @@ for part, suffix, limit in zip(parts, ["bootloader", "partitions", "boot_app0", 
     (out / path).write_bytes(image)
 shutil.copyfile(manifest, out / manifest.name)
 shutil.copyfile(root / "docs/pocket/pocket-screens.png", out / "screens.png")
+shutil.copyfile(root / "docs/pocket/east-blue.png", out / "east-blue.png")
 # one hash for both scripts: a browser never mixes an old one with a new one
 scripts = {name: (web / "pages" / name).read_text() for name in ("backup.js", "backup-ui.js")}
 stamp = hashlib.sha256("".join(scripts.values()).encode()).hexdigest()[:12]

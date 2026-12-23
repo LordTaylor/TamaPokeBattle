@@ -420,3 +420,10 @@ build/world_tests.o build/party_tests.o: build/%.o: %.cpp $(WORLD_HEADERS) | bui
 
 build/adventure.o build/encounter.o build/party.o build/raid.o: build/%.o: %.cpp $(WORLD_HEADERS) | build
 	$(CXX) $(CXXFLAGS) -O1 -c $< -o $@
+
+.PHONY: east-blue-test
+test: east-blue-test
+east-blue-test: build/east_blue_tests
+	./build/east_blue_tests
+build/east_blue_tests: east_blue_tests.cpp east_blue.h east_blue_ui.h east_blue_assets.h build/battle.o build/battle_moves.o build/i18n.o | build
+	$(CXX) $(CXXFLAGS) $< build/battle.o build/battle_moves.o build/i18n.o -o $@

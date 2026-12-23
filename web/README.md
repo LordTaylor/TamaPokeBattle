@@ -3,17 +3,15 @@
 ## World installer
 
 `pages/` is the source of <https://lordtaylor.github.io/TamaPokeBattle/>. `tools/build_pages.py` stages it with
-`manifest-world.json` and the five `1.42.0-world` images. `pages/backup.js` speaks the backup protocol of
+`manifest-world.json` and the five `1.43.0-east-blue` images. `pages/backup.js` speaks the backup protocol of
 `firmware/game/backup_usb.h`, `pages/backup-ui.js` holds the buttons and texts.
 `world.html` is the same firmware for a local server.
 
-## Current public installer
+## Legacy installer
 
-End users currently use:
+The local root opens East Blue. The older Gen 3 installer is available separately.
 
-<https://shadowenemyx.github.io/TamaPoke/web/>
-
-`index.html` and `manifest.json` serve the public Gen‑3 release `1.36.2` with
+`legacy-gen3.html` and `manifest.json` serve the public Gen‑3 release `1.36.2` with
 Pokémon #1–386. They expose no debug controls and require the complete two-step
 firmware-plus-sprites installation.
 

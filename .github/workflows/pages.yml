@@ -6,7 +6,8 @@ on:
       - '.github/workflows/pages.yml'
       - 'web/pages/**'
       - 'web/manifest-world.json'
-      - 'web/firmware/*world*.bin'
+      - 'web/firmware/tamapoke-*.bin'
+      - 'docs/pocket/east-blue.png'
       - 'docs/pocket/pocket-screens.png'
       - 'tools/build_pages.py'
   workflow_dispatch:
