@@ -441,10 +441,11 @@ static bool backupSerialCommand(const String &line) {
 }
 
 static void wipeEverything() {
-  Serial.printf("BACKUP wipe %s\n", backupStore.clear() ? "ok" : "failed");
   pokebox.begin();
   Serial.printf("POKEBOX wipe %s\n", pokebox.format() ? "ok" : "skipped");
   backupNvs.clear();
+  // dziennik na koncu: zanik zasilania w trakcie WIPE dokonczy przywracanie, zamiast uruchomic mieszanke
+  Serial.printf("BACKUP wipe %s\n", backupStore.clear() ? "ok" : "failed");
   Serial.println("DONE");
   delay(100);
   ESP.restart();
@@ -696,7 +697,7 @@ void loop() {
   if (catchRing.active) updateCatchRing(millis(),false);
   pet.maintainCare();
   handleSerial();
-  backupUsb.tick(now);
+  backupUsb.tick(millis());
   pvpAppUpdate(now);
   if (pvpAppActive()) {
     cardDirty = true;

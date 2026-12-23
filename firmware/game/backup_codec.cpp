@@ -20,6 +20,10 @@ uint32_t crc32(const void *data, size_t length, uint32_t previous) {
   return ~crc;
 }
 
+uint32_t imageId(const uint8_t *data, size_t length) {
+  return crc32(data, length > CRC_BYTES ? length - CRC_BYTES : length);
+}
+
 void Writer::put(const void *data, size_t n) {
   if (overflow || n > capacity - at) {
     overflow = true;

@@ -99,8 +99,15 @@ bool applyKey(Preferences &nvs, const BackupKey &k, const Info &image) {
   return sameValue(nvs, k, r);
 }
 
+// Slot, ktorego gra nie umie odczytac: zrzut przechowuje jego bajty pod nazwa klucza
+BackupKey rawSlotKey(uint8_t i) {
+  return { PetTeam::storedKey(i), BK_BLOB, 1, 256, BK_REJECT, false };
+}
+
 bool applySlot(Preferences &nvs, uint8_t i, const Info &image) {
   const PetSlot want = slotAt(image.team, i);
+  KeyRecord raw;
+  if ((image.header.kind & KIND_SNAPSHOT) && findRecord(image, PetTeam::storedKey(i), raw)) return applyKey(nvs, rawSlotKey(i), image);
   if (petSlotEmpty(want)) return PetTeam::clearStored(nvs, i);
   const auto same = [&] {
     PetSlot now;
@@ -141,6 +148,11 @@ size_t snapshot(Preferences &nvs, const Pokebox &box, const char *fw, uint32_t c
   size_t section = w.openSection();
   for (const BackupKey &k : BACKUP_KEYS)
     if (nvs.isKey(k.name)) exportKey(w, nvs, k);  // nieczytelnego klucza i tak nie da sie odtworzyc
+  for (uint8_t i = 0; i < TEAM_SIZE; i++) {
+    PetSlot s;
+    const auto state = PetTeam::readStored(nvs, i, s);
+    if (state == PetTeam::SLOT_BAD_SIZE || state == PetTeam::SLOT_DAMAGED) exportKey(w, nvs, rawSlotKey(i));
+  }
   w.closeSection(section, SEC_KEYS);
 
   section = w.openSection();
