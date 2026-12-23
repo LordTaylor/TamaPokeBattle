@@ -3,6 +3,8 @@
 #include "dex.h"
 #include "thumb_format.h"
 #include "asset_pack.h"
+#include "east_companions.h"
+static_assert(sizeof(eastart::pets)/sizeof(eastart::pets[0])==PET_COUNT-DEX_COUNT);
 #include <FS.h>
 #include <SD_MMC.h>
 
@@ -38,9 +40,14 @@ static uint8_t *regionSprite(unsigned id,bool shiny,uint32_t &size) {
 
 bool PmdMon::load(uint16_t dexNum, bool shiny) {
   unload();
-  if(!dexNum || dexNum>DEX_COUNT) return false;
+  if(!dexNum || dexNum>PET_COUNT) return false;
   uint32_t size=0;
-  if(sdReady && dexNum<=395) {
+  if(eastPet(dexNum)) {
+    const auto &art=eastart::pets[dexNum-EAST_FIRST];
+    size=art.length;
+    blob=inflateAsset(art.packed,art.size,size);
+    if (!blob) return false;
+  } else if(sdReady && dexNum<=395) {
     char path[28];
     snprintf(path,sizeof path,"/mons/p%s%03u.bin",shiny?"s":"",dexNum);
     blob=readBlob(path,size);
@@ -133,6 +140,7 @@ void SdThumbs::unload() {
 }
 
 const uint8_t *SdThumbs::get(int16_t dex) const {
+  if (eastPet(dex)) return eastart::pets[dex-EAST_FIRST].thumb;
   if (!loaded || dex < 1 || dex > count) return nullptr;
   uint32_t off;
   memcpy(&off, data + 6 + 4 * (dex - 1), 4);

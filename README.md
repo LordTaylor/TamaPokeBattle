@@ -1,6 +1,6 @@
-## Local firmware 1.43.1
+## Local firmware 1.44.0
 
-Tap **East Blue** in the first row of the region picker to play before choosing a starter. Back returns to the picker. In an existing game use **Play → Adventure → East Blue**. The download links below refer to the public 1.43.0 release.
+Tap **East Blue** in the last row of the region picker, after Paldea, then select a portrait and press **Choose** to raise that companion. Back returns to the picker. In an existing game use **Play → Adventure → East Blue → Add to team**, then switch in **Team**. Chopper can evolve at levels 5, 12 and 20 with good care. East Blue companions are local only and cannot be traded. The download links below refer to the public 1.43.0 release.
 
 # TamaPoke East Blue 1.43.0
 

@@ -68,7 +68,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.43.1-east-blue"
+#define FW_VERSION "1.44.0-east-blue"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -654,7 +654,7 @@ void ensureMon() {
   beh.x = beh.targetX = 233;
   beh.mode = 0;
   beh.until = 0;
-  if (pet.speciesId >= 1 && pet.speciesId <= DEX_COUNT) {
+  if (pet.speciesId >= 1 && pet.speciesId <= PET_COUNT) {
     pmd.load(pet.speciesId, pet.shiny);          // principal: PMD
     if (!pmd.loaded) mon.load(pet.speciesId, pet.shiny);  // respaldo: B/N
   }
@@ -1259,7 +1259,7 @@ void handleSerial() {
                   pet.atkStat(), pet.defStat(), pet.speStat(), pet.hat, pet.statsLocked());
     Serial.printf("dex=%u thumbs=%u pmd=%d team=%u/%u caught=%u lang=%u\n",
                   DEX_COUNT, thumbs.count, pmd.loaded, petTeam.count(), TEAM_SIZE, pet.caughtCount(), (unsigned)gLang);
-    if (!pet.isEgg() && pet.speciesId >= 1 && pet.speciesId <= DEX_COUNT) {
+    if (!pet.isEgg() && pet.speciesId >= 1 && pet.speciesId <= PET_COUNT) {
       BattleStats mine = petBattleStats();
       Serial.printf("pve=%u/%u/%u moves=%u/%u\n", mine.atk, mine.def, mine.spe,
                     battleTypeMove(mine, 0), battleTypeMove(mine, 1));
@@ -1639,7 +1639,14 @@ void onTap(int16_t x, int16_t y) {
   }
   if (pet.awaitingStarter()) {  // primera partida: region y despues inicial
     if (starterEast) {
-      starterEast=east::startTap(voyage,x,y,random(100),millis());
+      const int chosen=east::startTap(voyage,x,y);
+      if (chosen==east::backToRegions) starterEast=false;
+      else if (chosen>0 && pet.chooseEastStarter(chosen)) {
+        starterEast=false;
+        starterRegion=starterPreview=0xff;
+        markUiDirty();
+        sfxPlay(SFX_HATCH);
+      }
       starterDirty=true;
       lockTouchBrief();
       return;
@@ -2230,7 +2237,7 @@ void renderStarterRegionSelect() {
   for(int i=0;i<4;i++) {
     const int choice=east::startRow(starterPage,i);
     if (choice==east::empty) break;
-    if (choice==east::launch) { east::launchTile(v); continue; }
+    if (choice==east::launch) { east::launchTile(v,i); continue; }
     const auto &region=regions[choice];
     auto r=balls::regions[i];
     v.panel(r,18,pocket::cream);
@@ -2287,7 +2294,7 @@ void render() {
   if (pet.awaitingStarter()) {  // primera partida: region y starter (prioridad total)
     if (starterEast) {
       pocket::View v{gfx->getFramebuffer()};
-      east::draw(v,voyage,millis());
+      east::draw(v,voyage,millis(),true);
       pages::nav(v,voyage.mode==east::Pick,voyage.mode==east::Pick);
       flushStampedFrame();
     } else if (starterRegion == 0xFF) renderStarterRegionSelect();
@@ -3327,7 +3334,7 @@ BattleStats petBattleStats() {
   stats.def = pet.defStat();
   stats.spe = pet.speStat();
   stats.hp = 0;
-  if (!pet.isEgg() && pet.speciesId >= 1 && pet.speciesId <= DEX_COUNT) {
+  if (!pet.isEgg() && pet.speciesId >= 1 && pet.speciesId <= PET_COUNT) {
     stats.type1 = DEX_TBL[pet.speciesId].type1;
     stats.type2 = DEX_TBL[pet.speciesId].type2;
   }

@@ -30,7 +30,7 @@ constexpr int64_t BK_U8_ANY = 0xFF, BK_U16_ANY = 0xFFFF, BK_U32_ANY = 0xFFFFFFFF
 constexpr BackupKey BACKUP_KEYS[] = {
   { "init", BK_BOOL, 1, 1, BK_REJECT, true },
   // aktywny stworek
-  { "dexn", BK_I16, -1, DEX_COUNT, BK_REJECT, true },
+  { "dexn", BK_I16, -1, PET_COUNT, BK_REJECT, true },
   { "eggT2", BK_I16, 1, DEX_COUNT, BK_REJECT, true },
   { "uid", BK_U32, 0, BK_U32_ANY, BK_REJECT, true },
   { "favid", BK_U32, 0, BK_U32_ANY, BK_CLAMP, false },

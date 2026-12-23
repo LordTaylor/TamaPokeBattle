@@ -113,7 +113,12 @@ def main():
     }
     evolved = {rule[1] for rule in rules}
     rarities = []
-    out.append("static const DexEntry DEX_TBL[DEX_COUNT + 1] = {\n")
+    # Stable save IDs after the national roster. Keep the 984-bit collections
+    # and wild/SD indexes independent from the local East Blue companions.
+    assert len(DEX) == 984
+    out.append("constexpr int EAST_FIRST = DEX_COUNT + 1, PET_COUNT = DEX_COUNT + 10;\n")
+    out.append("constexpr bool eastPet(int id) { return id >= EAST_FIRST && id <= PET_COUNT; }\n")
+    out.append("static const DexEntry DEX_TBL[PET_COUNT + 1] = {\n")
     out.append('  { "?", 0, 0, 0, 0x2946, 50, 50, 50, 50, TYPE_NONE, TYPE_NONE, 0 },  // 0: sin usar\n')
     for num, slug, display, typ, evo, lvl in DEX:
         acc = rgb565(TYPE_ACCENTS[typ])
@@ -132,6 +137,24 @@ def main():
         t1 = f"TYPE_{type1.upper()}"
         t2 = "TYPE_NONE" if type2 is None else f"TYPE_{type2.upper()}"
         out.append(f'  {{ "{display}", {evo}, {lvl}, {rar}, 0x{acc:04X}, {hp}, {atk}, {df}, {spe}, {t1}, {t2}, {bio} }},  // {num} {type1}' + (f'/{type2}' if type2 else '') + '\n')
+    heroes = [
+        ("Luffy",115,106,88,96,"FIGHTING","NORMAL"),
+        ("Zoro",104,112,96,82,"STEEL","DARK"),
+        ("Nami",92,106,92,115,"ELECTRIC","WATER"),
+        ("Usopp",102,108,95,96,"GRASS","FIRE"),
+        ("Sanji",100,107,88,109,"FIGHTING","FIRE"),
+        ("Smoker",110,98,106,88,"FLYING","POISON"),
+        ("Chopper",100,101,93,105,"ICE","FIGHTING"),
+        ("Horn Point",120,111,97,125,"GROUND","STEEL"),
+        ("Heavy Point",138,124,111,89,"FIGHTING","ROCK"),
+        ("Monster Point",165,140,123,80,"DARK","FIGHTING"),
+    ]
+    for id_, (name,hp,atk,df,spe,a,b) in enumerate(heroes,985):
+        level = {991:5,992:12,993:20}.get(id_,0)
+        target = id_+1 if level else 0
+        if level:
+            rules.append((id_,target,level,"LEVEL"))
+        out.append(f'  {{ "{name}", {target}, {level}, R_EVO, 0xFE8A, {hp}, {atk}, {df}, {spe}, TYPE_{a}, TYPE_{b}, 1 }},  // {id_} East Blue\n')
     out.append("};\n\n")
     out.append("// Evoluciones, incluidas ramas y condiciones especiales.\n")
     out.append("static const EvolutionRule EVOLUTION_RULES[] = {\n")

@@ -155,7 +155,7 @@ size_t finishImage(Writer &w, Header &h, const char *fw, uint32_t created) {
   h.format = h.minReader = FORMAT;
   h.total = (uint32_t)(w.at + CRC_BYTES);
   h.headerBytes = sizeof(h);
-  h.dexCount = DEX_COUNT;
+  h.dexCount = PET_COUNT;
   h.created = created;
   strncpy(h.fw, fw, sizeof(h.fw) - 1);
   memcpy(w.out, &h, sizeof(h));

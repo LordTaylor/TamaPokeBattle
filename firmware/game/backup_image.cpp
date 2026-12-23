@@ -72,7 +72,7 @@ bool uidTaken(const Info &info, uint32_t activeUid, uint32_t uid, uint8_t teamEn
     if (slotAt(info.team, i).uid == uid) return true;
   for (uint16_t i = 0; i < boxEnd; i++) {
     const PetSlot s = slotAt(info.box, i);
-    if (s.uid == uid && petSlotValid(s, DEX_COUNT)) return true;
+    if (s.uid == uid && petSlotValid(s, PET_COUNT)) return true;
   }
   return false;
 }
@@ -90,7 +90,7 @@ Result parseCreatures(Info &info) {
   for (uint8_t i = 0; i < TEAM_SIZE; i++) {
     const PetSlot s = slotAt(info.team, i);
     if (allZero(s)) continue;
-    if (!petSlotValid(s, DEX_COUNT) || s.nick[sizeof(s.nick) - 1]) return IMG_BAD_VALUE;
+    if (!petSlotValid(s, PET_COUNT) || s.nick[sizeof(s.nick) - 1]) return IMG_BAD_VALUE;
     if (uidTaken(info, activeUid, s.uid, i, 0)) return IMG_DUPLICATE;
     members++;
   }
@@ -100,7 +100,7 @@ Result parseCreatures(Info &info) {
   for (uint16_t i = 0; i < info.header.boxCount; i++) {
     const PetSlot s = slotAt(info.box, i);
     if (petSlotEmpty(s)) return IMG_BAD_VALUE;
-    if (!petSlotValid(s, DEX_COUNT)) info.boxUnknown++;
+    if (!petSlotValid(s, PET_COUNT)) info.boxUnknown++;
     else if (uidTaken(info, activeUid, s.uid, TEAM_SIZE, i)) return IMG_DUPLICATE;
   }
   return IMG_OK;
@@ -162,7 +162,7 @@ static Result parseStructure(const uint8_t *data, size_t length, Info &info) {
   uint32_t stored;
   memcpy(&stored, data + end, sizeof(stored));
   if (stored != crc32(data, end)) return IMG_DAMAGED;  // przed wersja: uszkodzony plik nie udaje nowszego
-  if (info.header.minReader > FORMAT || info.header.dexCount > DEX_COUNT) return IMG_NEWER;
+  if (info.header.minReader > FORMAT || info.header.dexCount > PET_COUNT) return IMG_NEWER;
   return parseSections(data, end, info);
 }
 

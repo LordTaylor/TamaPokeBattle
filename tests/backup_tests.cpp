@@ -196,6 +196,17 @@ static void expectSameWorld(World &w, const Info &info) {
 }
 
 static void testRoundTrip() {
+  {
+    World w(0,0,true);
+    EXPECT_TRUE(w.pet.chooseEastStarter(EAST_FIRST+6));
+    EXPECT_TRUE(w.team.put(0,mon(456,EAST_FIRST)));
+    EXPECT_TRUE(w.box.add(mon(789,PET_COUNT))>=0);
+    Bytes b=w.image();
+    Info info;
+    EXPECT_EQ(check(b,&info),IMG_OK);
+    EXPECT_EQ(info.header.activeSpecies,EAST_FIRST+6);
+    expectSameWorld(w,info);
+  }
   const unsigned sizes[] = { 0, 1, 399, 400 };
   for (unsigned n : sizes) {
     World w(n % 6, n);
@@ -309,7 +320,7 @@ static void testVersions() {
   editHeader(b, [](Header &h) { h.minReader = FORMAT + 1; });
   EXPECT_EQ(check(b), IMG_NEWER);
   b = good;
-  editHeader(b, [](Header &h) { h.dexCount = DEX_COUNT + 1; });
+  editHeader(b, [](Header &h) { h.dexCount = PET_COUNT + 1; });
   EXPECT_EQ(check(b), IMG_NEWER);
   b = good;
   b.insert(b.begin() + sizeof(Header), 5, 0xEE);  // dluzszy naglowek z przyszlosci
@@ -349,7 +360,7 @@ static void testValues() {
   const Bytes good = World().image();
   struct Case { const char *key; uint32_t value; size_t bytes; };
   const Case rejected[] = {
-    { "dexn", 0, 2 }, { "dexn", DEX_COUNT + 1, 2 }, { "dexn", 0xFFFE, 2 }, { "eggT2", 0, 2 },
+    { "dexn", 0, 2 }, { "dexn", PET_COUNT + 1, 2 }, { "dexn", 0xFFFE, 2 }, { "eggT2", 0, 2 },
     { "eggT2", DEX_COUNT + 1, 2 }, { "cerp", CER_FAREWELL, 1 }, { "init", 0, 1 }, { "uid", 0, 4 },
   };
   for (const Case &c : rejected) {
@@ -418,10 +429,10 @@ static void testCreatures() {
   put(b, box, mon(2));  // dwa razy w Pokeboksie
   EXPECT_EQ(check(b), IMG_DUPLICATE);
   b = good;
-  put(b, team, mon(5, DEX_COUNT + 1));  // gatunek spoza tej wersji nie moze trafic do druzyny
+  put(b, team, mon(5, PET_COUNT + 1));  // gatunek spoza tej wersji nie moze trafic do druzyny
   EXPECT_EQ(check(b), IMG_BAD_VALUE);
   b = good;
-  put(b, box, mon(2, DEX_COUNT + 1));  // w Pokeboksie zostaje nietkniety, nawet z powtorzonym uid
+  put(b, box, mon(2, PET_COUNT + 1));  // w Pokeboksie zostaje nietkniety, nawet z powtorzonym uid
   EXPECT_EQ(check(b, &info), IMG_OK);
   EXPECT_EQ(info.boxUnknown, 1);
   b = good;
@@ -498,7 +509,7 @@ static void testExportKeepsUnknownBoxRecords() {
   World w(0, 2);
   Pokebox writer(w.flash, w.marker);
   writer.begin();
-  const_cast<PetSlot &>(writer.at(0)).speciesId = DEX_COUNT + 5;  // rekord z nowszej gry
+  const_cast<PetSlot &>(writer.at(0)).speciesId = PET_COUNT + 5;  // rekord z nowszej gry
   EXPECT_TRUE(writer.setFavorite(2, true));                       // zapis generacji
   w.box.begin();
   EXPECT_EQ(w.box.count(), 1);

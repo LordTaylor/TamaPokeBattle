@@ -31,7 +31,7 @@ struct BoxWriter {
   }
   bool add(const PetSlot &s) {
     if (petSlotEmpty(s)) return false;
-    const bool valid = petSlotValid(s, DEX_COUNT);
+    const bool valid = petSlotValid(s, PET_COUNT);
     if (valid && present(s.uid)) return false;
     if (count >= PBX_CAPACITY) {
       full = true;

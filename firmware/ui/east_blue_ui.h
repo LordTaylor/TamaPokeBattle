@@ -61,7 +61,8 @@ inline void health(View &v,int x,const char *name,int hp,int full) {
   v.panel({x-66,108,132,9},4,track);
   for (int i=0;i<7 && hp;i++) v.span(x-66,109+i,larger(1,hp*132/full),hp*4>full?mint:gold);
 }
-inline void draw(View &v,Voyage &s,uint32_t now) {
+constexpr Rect recruit{80,332,166,54}, duel{254,332,132,54};
+inline void draw(View &v,Voyage &s,uint32_t now,bool starter=false,const char *teamLabel=nullptr) {
   s.tick(now);
   bool pl=gLang==LANG_PL;
   const auto &f=crew[s.form()];
@@ -74,16 +75,22 @@ inline void draw(View &v,Voyage &s,uint32_t now) {
     sprite(v,s.hero,Walk,now%((uint32_t)clip(s.hero,Walk)[0]*130),141,228,2);
     v.panel({203,88,175,130},21,ink);
     v.label(290,111,155,25,f.name,gold);
-    snprintf(line,sizeof line,"HP %u   ATK %u",beginBattleRuntime(f.stats,f.stats).playerMaxHp,f.stats.atk);
+    if (starter) snprintf(line,sizeof line,"%s",pl?"Podopieczny":"Companion");
+    else snprintf(line,sizeof line,"HP %u   ATK %u",beginBattleRuntime(f.stats,f.stats).playerMaxHp,f.stats.atk);
     v.label(290,147,153,19,line);
-    snprintf(line,sizeof line,"DEF %u   %s %u",f.stats.def,pl?"SZY":"SPD",f.stats.spe);
+    if (starter) snprintf(line,sizeof line,"%s",s.hero==chopper?(pl?"3 ewolucje":"3 evolutions"):(pl?"Poziom 1":"Level 1"));
+    else snprintf(line,sizeof line,"DEF %u   %s %u",f.stats.def,pl?"SZY":"SPD",f.stats.spe);
     v.label(290,182,154,19,line,mint);
     for (int i=0;i<count;i++) {
       auto r=portrait(i);
       v.panel(r,14,i==s.hero?gold:cream);
       sprite(v,i,Thumb,0,r.x+26,306,1);
     }
-    v.button(go,pl?"Wyrusz":"Set sail",gold,24);
+    if (starter) v.button(go,pl?"Wybieram":"Choose",gold,24);
+    else if (teamLabel) {
+      v.button(recruit,teamLabel,mint,19);
+      v.button(duel,pl?"Walka":"Fight",gold,20);
+    } else v.button(go,pl?"Wyrusz":"Set sail",gold,24);
     return;
   }
   if (s.evolving()) {

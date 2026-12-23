@@ -1,6 +1,6 @@
-## Lokalna poprawka 1.43.1
+## Lokalna poprawka 1.44.0
 
-Na pierwszej stronie wyboru krain dotknij żółtego wiersza **East Blue**. Możesz wrócić bez wyboru startera. W trwającej grze użyj **Baw się → Przygoda → East Blue**. Poniższe odnośniki dotyczą publicznej wersji 1.43.0.
+Na ostatniej stronie wyboru krain, za Paldeą, dotknij żółtego wiersza **East Blue**. Dotknij portretu i potwierdź przyciskiem **Wybieram**, żeby rozpocząć opiekę. W trwającej grze użyj **Baw się → Przygoda → East Blue → Do drużyny**, potem przełącz postać w drużynie. Przy dobrej opiece Chopper może ewoluować na poziomach 5, 12 i 20. Bohaterów East Blue nie można wymieniać. Poniższe odnośniki dotyczą publicznej wersji 1.43.0.
 
 # 1.43.0-east-blue
 

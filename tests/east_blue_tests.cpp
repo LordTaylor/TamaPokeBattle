@@ -23,28 +23,28 @@ static void render(east::Voyage &s,uint32_t now,const char *prefix=nullptr,int i
 int main(int argc,char **argv) {
   using namespace east; gLang=LANG_PL;
   static_assert(DEX_COUNT==984);
-  static_assert(startPages==3 && startRow(0,0)==launch);
+  static_assert(startPages==3 && startRow(0,0)==0 && startRow(2,1)==9 && startRow(2,2)==launch);
   int regionsSeen=0;
   for (int page=0;page<startPages;page++) for (int row=0;row<4;row++) {
     int region=startRow(page,row);
-    if (!page && !row) continue;
+    if (page==2 && row==2) continue;
     if (regionsSeen==REGION_COUNT) assert(region==east::empty);
     else assert(region==regionsSeen++);
   }
   assert(regionsSeen==REGION_COUNT);
   Voyage direct;
-  auto press=[&](pocket::Rect r) { return startTap(direct,r.cx(),r.cy(),80,100); };
-  assert(press(pages::left) && direct.hero==chopper);
-  assert(press(pages::right) && direct.hero==0);
-  assert(press(portrait(chopper)) && direct.hero==chopper);
-  assert(press(go) && direct.mode==east::Fight);
-  assert(press(east::moves[0]) && direct.animating);
-  assert(press(pages::back) && direct.mode==Pick);
-  assert(!press(pages::back));
+  auto press=[&](pocket::Rect r) { return startTap(direct,r.cx(),r.cy()); };
+  assert(press(pages::left)==0 && direct.hero==chopper);
+  assert(press(pages::right)==0 && direct.hero==0);
+  for(int i=0;i<count;i++) {
+    assert(press(portrait(i))==0 && direct.hero==i);
+    assert(press(go)==EAST_FIRST+i && direct.mode==Pick);
+    assert(press(pages::back)==backToRegions);
+  }
   pocket::View v{screen+1};
   v.scene(false);
-  launchTile(v);
-  auto tile=balls::regions[0];
+  launchTile(v,2);
+  auto tile=balls::regions[2];
   assert(v.fb[(tile.y+3)*466+tile.cx()]==pocket::gold);
   if (argc>1) {
     char path[512];
