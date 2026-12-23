@@ -67,8 +67,8 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <div>
 <div class="tag"><span lang="en">USB installer</span><span lang="pl">Instalator USB</span> · v{{VERSION}}</div>
 <h1>TamaPoke <span>East Blue</span></h1>
-<p class="lead" lang="en">984 species, 10 regions and 7 East Blue fighters. Find Chopper in Play → Adventure → East Blue.</p>
-<p class="lead" lang="pl">984 gatunki, 10 krain i 7 bohaterów East Blue. Chopper czeka w Baw się → Przygoda → East Blue.</p>
+<p class="lead" lang="en">Raise one of 7 East Blue companions alongside 984 Pokémon. Choose East Blue after Paldea on page 3, or use Play → Adventure → East Blue → Add to team.</p>
+<p class="lead" lang="pl">Wychowaj jednego z 7 bohaterów East Blue obok 984 Pokémonów. Wybierz East Blue za Paldeą na stronie 3 lub Baw się → Przygoda → East Blue → Do drużyny.</p>
 <p class="board">Waveshare ESP32-S3-Touch-AMOLED-1.75<br>16 MB flash · OPI PSRAM</p>
 <esp-web-install-button manifest="manifest-world.json?v={{VERSION}}" hidden>
 <button class="install" slot="activate"><span lang="en">Connect &amp; install</span><span lang="pl">Połącz i zainstaluj</span> {{NUMBER}} <b aria-hidden="true">→</b></button>
@@ -77,7 +77,7 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <noscript>Enable JavaScript to connect via USB.</noscript>
 </div>
 <figure>
-<div class="face"><img src="east-blue.png" style="width:100%;transform:none" alt="TamaPoke game preview in Polish"></div>
+<div class="face"><img src="east-blue.png?v={{VERSION}}" style="width:100%;transform:none" alt="TamaPoke game preview in Polish"></div>
 <div class="tabs" role="group" aria-label="Game previews">
 <button aria-pressed="true">East Blue</button>
 <button aria-pressed="false"><span lang="en">Home</span><span lang="pl">Dom</span></button>
@@ -148,7 +148,7 @@ const tabs=document.querySelectorAll('.tabs button');
 tabs.forEach((tab,i)=>tab.onclick=()=>{
  tabs.forEach(b=>b.setAttribute('aria-pressed',String(tab===b)));
  const image=document.querySelector('.face img');
- image.src=i?'screens.png':'east-blue.png';
+ image.src=i?'screens.png':'east-blue.png?v={{VERSION}}';
  image.style.width=i?'':'100%';
  image.style.transform=i?'translate('+(-1.27-33.333*(i-1))+'%,-4.55%)':'none';
 });

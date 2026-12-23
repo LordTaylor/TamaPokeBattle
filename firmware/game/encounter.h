@@ -15,10 +15,15 @@ bool weatherLikes(Weather w, uint8_t type1, uint8_t type2);
 // Hisui ma same formy koncowe, wiec bez tego nie mialoby zadnego spotkania.
 struct Habitat {
   explicit Habitat(uint8_t region);
-  bool has(int16_t dex) const { return bits[dex >> 3] & (1 << (dex & 7)); }
+  // Evolution rules also contain companions that have no wild habitat.
+  bool has(int16_t dex) const {
+    return dex >= 1 && dex <= DEX_COUNT && (bits[dex >> 3] & (1 << (dex & 7)));
+  }
 
  private:
-  void mark(int16_t dex) { bits[dex >> 3] |= (uint8_t)(1 << (dex & 7)); }
+  void mark(int16_t dex) {
+    if (dex >= 1 && dex <= DEX_COUNT) bits[dex >> 3] |= (uint8_t)(1 << (dex & 7));
+  }
   uint8_t bits[DEX_COUNT / 8 + 1] = {};
 };
 

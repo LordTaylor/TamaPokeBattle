@@ -1,10 +1,10 @@
-## Lokalna poprawka 1.44.0
+# TamaPoke East Blue 1.44.0
 
-Na ostatniej stronie wyboru krain, za Paldeą, dotknij żółtego wiersza **East Blue**. Dotknij portretu i potwierdź przyciskiem **Wybieram**, żeby rozpocząć opiekę. W trwającej grze użyj **Baw się → Przygoda → East Blue → Do drużyny**, potem przełącz postać w drużynie. Przy dobrej opiece Chopper może ewoluować na poziomach 5, 12 i 20. Bohaterów East Blue nie można wymieniać. Poniższe odnośniki dotyczą publicznej wersji 1.43.0.
+Na ostatniej stronie wyboru krain, za Paldeą, dotknij żółtego wiersza **East Blue**. Dotknij portretu i potwierdź przyciskiem **Wybieram**, żeby rozpocząć opiekę. W trwającej grze użyj **Baw się → Przygoda → East Blue → Do drużyny**, potem przełącz postać w drużynie. Przy dobrej opiece Chopper może ewoluować na poziomach 5, 12 i 20. Bohaterów East Blue nie można wymieniać.
 
-# 1.43.0-east-blue
+![Wybór i opieka nad Chopperem](docs/pocket/East-Care.png)
 
-**Baw się → Przygoda → East Blue**. Wybierz jedną z siedmiu postaci. Chopper zmienia formę po 1., 3. i 5. wygranej. Wszystkie animacje East Blue są wbudowane w firmware.
+W opcjonalnej wyprawie przemiany po 1., 3. i 5. wygranej trwają tylko do końca wyprawy. Nie zmieniają podopiecznego w domu.
 
 ![Cztery formy Choppera](docs/pocket/Chopper.png)
 
@@ -79,7 +79,7 @@ Wybierz port, pozostaw „Erase device” wyłączone i poczekaj na restart.
 
 ### Instalacja z pobranego archiwum
 
-Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.43.0-east-blue/TamaPoke-East-Blue-1.43.0.zip).
+Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.44.0-east-blue/TamaPoke-East-Blue-1.44.0.zip).
 Rozpakuj ZIP. W folderze z plikiem `index.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).
 Otwórz [instalator](http://127.0.0.1:8000/index.html) w Chrome lub Edge.
