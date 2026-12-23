@@ -1,4 +1,8 @@
-# 1.42.0-world
+# 1.43.0-east-blue
+
+**Baw się → Przygoda → East Blue**. Wybierz jedną z siedmiu postaci. Chopper zmienia formę po 1., 3. i 5. wygranej. Wszystkie animacje East Blue są wbudowane w firmware.
+
+![Cztery formy Choppera](docs/pocket/Chopper.png)
 
 Przesuń ekran domu w bok, otwórz Pokédex i dotknij „Krainy”.
 Kolejne dotknięcia zmieniają filtr. W nowej grze krainy mają trzy strony.
@@ -71,10 +75,10 @@ Wybierz port, pozostaw „Erase device” wyłączone i poczekaj na restart.
 
 ### Instalacja z pobranego archiwum
 
-Pobierz [instalator World](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.42.0-world/TamaPoke-World-1.42.0.zip).
-Rozpakuj ZIP. W folderze z plikiem `world.html` uruchom
+Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.43.0-east-blue/TamaPoke-East-Blue-1.43.0.zip).
+Rozpakuj ZIP. W folderze z plikiem `index.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).
-Otwórz [instalator](http://127.0.0.1:8000/world.html) w Chrome lub Edge.
+Otwórz [instalator](http://127.0.0.1:8000/index.html) w Chrome lub Edge.
 Zrób kopię zapisu i pozostaw opcję „Erase device” wyłączoną.
 Nowa gra zaczyna się po angielsku. Po wyborze startera i wpisaniu imienia
 przesuń ekran główny w dół i przełącz język na polski.

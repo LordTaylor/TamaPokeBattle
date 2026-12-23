@@ -2,7 +2,6 @@
 # Build the World edition from the assets stored in this checkout.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export EAST_BLUE_OUTPUT="${EAST_BLUE_OUTPUT:-$(mktemp -d)/east-blue}"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/TamaPoke" "$stage/sdcard/all" "$stage/build"
@@ -33,20 +32,11 @@ arduino-cli compile --clean --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=1
 python3 tools/size_report.py "$stage/build/TamaPoke.ino.bin"
 cp "$stage/assets/graphics.bin" "$stage/build/"
 python3 - "$stage/build" <<'PY'
-import sys,json,os
+import sys,json
 from pathlib import Path
 root=Path(sys.argv[1])
 files=['TamaPoke.ino.bootloader.bin','TamaPoke.ino.partitions.bin','boot_app0.bin','TamaPoke.ino.bin','graphics.bin']
 manifest=json.loads(Path('web/manifest-world.json').read_text())
-out=Path(os.environ['EAST_BLUE_OUTPUT']).resolve()
-assert out != Path('web').resolve()
-out.mkdir(parents=True,exist_ok=True)
-version=manifest['version']
-manifest['version']='1.43.0-east-blue'
-manifest['name']='TamaPoke East Blue'
-manifest.pop('released',None)
-for part in manifest['builds'][0]['parts']:
-    part['path']=part['path'].replace(version,manifest['version'])
 app=(root/files[3]).read_bytes()
 assert str(Path.home()).encode() not in app
 assert manifest['version'].encode() in app and len(app)<=0x300000
@@ -54,11 +44,8 @@ assert not any(x in app for x in [b'TRADETEST',b'TRADECHECK',b'TESTMON',b'TESTEV
 parts=manifest['builds'][0]['parts']
 assert [p['offset'] for p in parts]==[0,32768,57344,65536,0x710000]
 for name,part in zip(files,parts):
-    dest=out/part['path']
+    dest=Path('web')/part['path']
     dest.parent.mkdir(parents=True,exist_ok=True)
     dest.write_bytes((root/name).read_bytes())
     print(dest,dest.stat().st_size)
-(out/'manifest-world.json').write_text(json.dumps(manifest,indent=2))
-html=Path('web/world.html').read_text().replace('TamaPoke World','TamaPoke East Blue').replace('Install 1.42.0</title>','1.43.0</title>')
-(out/'index.html').write_text(html.replace('10 regions · 984','East Blue · 7 fighters · 10 regions · 984').replace(version+'<',manifest['version']+'<'))
 PY

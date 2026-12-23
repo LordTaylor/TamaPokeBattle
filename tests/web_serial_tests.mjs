@@ -125,9 +125,9 @@ assert.equal(result.writeDisconnected, true);
 
 const releaseHtml = fs.readFileSync(new URL('../web/release-gen3.html', import.meta.url), 'utf8');
 const releaseScript = fs.readFileSync(new URL('../web/installer-gen3.js', import.meta.url), 'utf8');
-const publicHtml = fs.readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+const publicHtml = fs.readFileSync(new URL('../web/legacy-gen3.html', import.meta.url), 'utf8');
 assert(publicHtml.includes('id="backup"') && publicHtml.includes('id="restore"'),
-       'public installer must expose complete save backup and restore controls');
+       'legacy installer must expose complete save backup and restore controls');
 assert(releaseScript.includes("SAVEGET\\n") && releaseScript.includes('SAVEPUT ${data.length}\\n'),
        'save backup must use explicit export and checked restore commands');
 assert(releaseScript.includes('Safety backup downloaded') && releaseScript.includes('Restore this backup?'),

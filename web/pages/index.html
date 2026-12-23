@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23ffca4e' stroke='%23112f40' stroke-width='2'/%3E%3Cpath d='M8 10H24M16 10V24' stroke='%23112f40' stroke-width='5'/%3E%3C/svg%3E">
-<title>TamaPoke World · USB installer</title>
-<meta name="description" content="Install TamaPoke World on the Waveshare ESP32-S3-Touch-AMOLED-1.75 directly from your browser.">
+<title>TamaPoke East Blue · USB installer</title>
+<meta name="description" content="Install TamaPoke East Blue on the Waveshare ESP32-S3-Touch-AMOLED-1.75 directly from your browser.">
 <style>
 *{box-sizing:border-box}
 :root{--ink:#112f40;--blue:#b9e8ff;--green:#006456;--paper:#fffbee;--sun:#ffca4e}
@@ -66,20 +66,21 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <section class="hero"><div class="wrap grid">
 <div>
 <div class="tag"><span lang="en">USB installer</span><span lang="pl">Instalator USB</span> · v{{VERSION}}</div>
-<h1>TamaPoke <span>World</span></h1>
-<p class="lead" lang="en">10 regions. 984 species. Trade with a friend.</p>
-<p class="lead" lang="pl">10 krain. 984 gatunki. Wymieniaj się z przyjaciółmi.</p>
+<h1>TamaPoke <span>East Blue</span></h1>
+<p class="lead" lang="en">984 species, 10 regions and 7 East Blue fighters. Find Chopper in Play → Adventure → East Blue.</p>
+<p class="lead" lang="pl">984 gatunki, 10 krain i 7 bohaterów East Blue. Chopper czeka w Baw się → Przygoda → East Blue.</p>
 <p class="board">Waveshare ESP32-S3-Touch-AMOLED-1.75<br>16 MB flash · OPI PSRAM</p>
-<esp-web-install-button manifest="manifest-world.json" hidden>
+<esp-web-install-button manifest="manifest-world.json?v={{VERSION}}" hidden>
 <button class="install" slot="activate"><span lang="en">Connect &amp; install</span><span lang="pl">Połącz i zainstaluj</span> <b aria-hidden="true">→</b></button>
 </esp-web-install-button>
 <p id="status" role="status"><span lang="en">Loading USB installer…</span><span lang="pl">Ładowanie instalatora USB…</span></p>
 <noscript>Enable JavaScript to connect via USB.</noscript>
 </div>
 <figure>
-<div class="face"><img src="screens.png" alt="TamaPoke game preview in Polish"></div>
+<div class="face"><img src="east-blue.png" style="width:100%;transform:none" alt="TamaPoke game preview in Polish"></div>
 <div class="tabs" role="group" aria-label="Game previews">
-<button aria-pressed="true"><span lang="en">Home</span><span lang="pl">Dom</span></button>
+<button aria-pressed="true">East Blue</button>
+<button aria-pressed="false"><span lang="en">Home</span><span lang="pl">Dom</span></button>
 <button aria-pressed="false"><span lang="en">Battle</span><span lang="pl">Walka</span></button>
 <button aria-pressed="false"><span lang="en">Catch</span><span lang="pl">Łapanie</span></button>
 </div>
@@ -99,7 +100,7 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <p lang="pl">Kliknij Połącz i zainstaluj, wybierz płytkę i poczekaj na restart. Nowa gra startuje po angielsku. Podstawowe grafiki działają bez karty.</p></li>
 </ol>
 <div class="links">
-<a href="https://github.com/LordTaylor/TamaPokeBattle/releases/download/v{{VERSION}}/TamaPoke-World-{{NUMBER}}-microSD.zip"><span lang="en">Extra animations · microSD</span><span lang="pl">Dodatkowe animacje · microSD</span></a>
+<a href="https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.42.0-world/TamaPoke-World-1.42.0-microSD.zip"><span lang="en">Pokémon animations · microSD</span><span lang="pl">Animacje Pokémonów · microSD</span></a>
 <a href="https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v{{VERSION}}"><span lang="en">Downloads &amp; checksums</span><span lang="pl">Pliki i sumy kontrolne</span></a>
 <a href="https://github.com/LordTaylor/TamaPokeBattle#readme"><span lang="en">Player guide</span><span lang="pl">Instrukcja gry</span></a>
 </div>
@@ -146,7 +147,10 @@ document.querySelector('#lang').onclick=()=>{
 const tabs=document.querySelectorAll('.tabs button');
 tabs.forEach((tab,i)=>tab.onclick=()=>{
  tabs.forEach(b=>b.setAttribute('aria-pressed',String(tab===b)));
- document.querySelector('.face img').style.transform='translate('+(-1.27-33.333*i)+'%,-4.55%)';
+ const image=document.querySelector('.face img');
+ image.src=i?'screens.png':'east-blue.png';
+ image.style.width=i?'':'100%';
+ image.style.transform=i?'translate('+(-1.27-33.333*(i-1))+'%,-4.55%)':'none';
 });
 if(!window.isSecureContext || !('serial' in navigator)){
  state='browser';
