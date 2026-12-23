@@ -242,6 +242,17 @@ uint16_t Pokebox::removeIf(bool (*pred)(uint32_t uid, void *ctx), void *ctx) {
   return n;
 }
 
+bool Pokebox::replaceAll(const uint8_t *records, uint16_t n) {
+  if (n > PBX_CAPACITY || st == PBX_NOPART || st == PBX_NEWER) return false;
+  st = PBX_OK;  // winner = -1 po uszkodzeniu: zapis zaczyna od generacji 0
+  memset(slots, 0, sizeof(slots));
+  if (n) memcpy(slots, records, n * sizeof(PetSlot));
+  recount();
+  if (commit()) return true;
+  begin();  // RAM znowu zgodny z flash
+  return false;
+}
+
 bool Pokebox::format() {
   if (!flash.present() || st == PBX_NEWER) return false;
   bool ok = flash.erase(0, PBX_FLASH_BYTES);

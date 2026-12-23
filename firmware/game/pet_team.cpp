@@ -26,22 +26,34 @@ bool slotValid(const PetSlot &s) {
 uint32_t journalCrc(const Journal &j) { return petSlotCrc(&j, offsetof(Journal, crc)); }
 }  // namespace
 
-void PetTeam::loadSlot(uint8_t i) {
-  memset(&slots[i], 0, sizeof(PetSlot));
-  Preferences &prefs = store();
-  if (!prefs.isKey(SLOT_KEYS[i])) return;
+PetTeam::Stored PetTeam::readStored(Preferences &prefs, uint8_t i, PetSlot &s) {
+  memset(&s, 0, sizeof(s));
+  if (!prefs.isKey(SLOT_KEYS[i])) return SLOT_ABSENT;
   StoredSlot stored;
-  if (prefs.getBytesLength(SLOT_KEYS[i]) != sizeof(stored)) {
-    Serial.printf("TEAM slot %u: zly rozmiar, pomijam\n", (unsigned)i);
-    return;
-  }
-  prefs.getBytes(SLOT_KEYS[i], &stored, sizeof(stored));
-  if (stored.crc != petSlotCrc(&stored.slot, sizeof(stored.slot)) || !slotValid(stored.slot)) {
-    Serial.printf("TEAM slot %u: uszkodzony, pomijam\n", (unsigned)i);
-    return;
-  }
-  slots[i] = stored.slot;
+  if (prefs.getBytesLength(SLOT_KEYS[i]) != sizeof(stored)) return SLOT_BAD_SIZE;
+  if (prefs.getBytes(SLOT_KEYS[i], &stored, sizeof(stored)) != sizeof(stored) ||
+      stored.crc != petSlotCrc(&stored.slot, sizeof(stored.slot)) || !slotValid(stored.slot)) return SLOT_DAMAGED;
+  s = stored.slot;
+  return SLOT_READ;
+}
+
+bool PetTeam::writeStored(Preferences &prefs, uint8_t i, const PetSlot &s) {
+  StoredSlot stored;
+  stored.slot = s;
+  stored.crc = petSlotCrc(&stored.slot, sizeof(stored.slot));
+  return prefs.putBytes(SLOT_KEYS[i], &stored, sizeof(stored)) == sizeof(stored);
+}
+
+bool PetTeam::clearStored(Preferences &prefs, uint8_t i) {
+  if (prefs.isKey(SLOT_KEYS[i])) prefs.remove(SLOT_KEYS[i]);
+  return !prefs.isKey(SLOT_KEYS[i]);
+}
+
+void PetTeam::loadSlot(uint8_t i) {
+  const Stored r = readStored(store(), i, slots[i]);
   slots[i].nick[sizeof(slots[i].nick) - 1] = 0;
+  if (r == SLOT_BAD_SIZE) Serial.printf("TEAM slot %u: zly rozmiar, pomijam\n", (unsigned)i);
+  if (r == SLOT_DAMAGED) Serial.printf("TEAM slot %u: uszkodzony, pomijam\n", (unsigned)i);
 }
 
 bool PetTeam::writeSlot(uint8_t i, const PetSlot &s) {
@@ -52,10 +64,7 @@ bool PetTeam::writeSlot(uint8_t i, const PetSlot &s) {
     memset(&slots[i], 0, sizeof(PetSlot));
     return true;
   }
-  StoredSlot stored;
-  stored.slot = s;
-  stored.crc = petSlotCrc(&stored.slot, sizeof(stored.slot));
-  if (prefs.putBytes(SLOT_KEYS[i], &stored, sizeof(stored)) != sizeof(stored)) return false;
+  if (!writeStored(prefs, i, s)) return false;
   slots[i] = s;
   return true;
 }

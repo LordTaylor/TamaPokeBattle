@@ -73,6 +73,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "CARG", "USB", "BAT",
     "Guardar?", "En la pokebola!", "Equipo lleno", "EQUIPO", "CAMBIAR", "SOLTAR", "Cambiado!", "Ahora no", "En expedicion", "Esta durmiendo", "Es un huevo", "vacio", "POKEBOX", "Caja vacia", "GUARDAR", "SACAR", "En la caja!", "En el equipo!", "Caja llena", "Caja bloqueada", "Fallo al guardar", "Elige uno",
     "Quita antes el corazon", "MANTEN",
+    "Restaurando", "No lo apagues", "Error al restaurar", "Conecta al ordenador",
   },
   // ---------------- EN ----------------
   {
@@ -139,6 +140,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "CHG", "USB", "BAT",
     "Keep it?", "In the ball!", "Team full", "TEAM", "SWAP", "RELEASE", "Swapped!", "Not now", "On expedition", "Is sleeping", "Is an egg", "empty", "POKEBOX", "Box is empty", "STORE", "TAKE", "Stored!", "Taken out!", "Box full", "Box locked", "Save failed", "Pick one",
     "Remove the heart first", "HOLD",
+    "Restoring save", "Do not turn off", "Restore failed", "Connect to a computer",
   },
   // ---------------- FR ----------------
   {
@@ -205,6 +207,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "CHG", "USB", "BAT",
     "Garder?", "Dans la ball!", "Equipe pleine", "EQUIPE", "ECHANGER", "LIBERER", "Echange!", "Pas maintenant", "En expedition", "Il dort", "Un oeuf", "vide", "POKEBOX", "Boite vide", "RANGER", "SORTIR", "Range!", "Sorti!", "Boite pleine", "Boite bloquee", "Echec ecriture", "Choisis",
     "Retire d'abord le coeur", "MAINTIENS",
+    "Restauration", "Ne pas eteindre", "Echec restauration", "Connecte un ordinateur",
   },
   // ---------------- DE ----------------
   {
@@ -271,6 +274,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "LAD", "USB", "AKKU",
     "Behalten?", "Im Ball!", "Team voll", "TEAM", "TAUSCH", "FREILASSEN", "Getauscht!", "Jetzt nicht", "Auf Expedition", "Schlaeft", "Ist ein Ei", "leer", "POKEBOX", "Box ist leer", "ABLEGEN", "HOLEN", "Abgelegt!", "Geholt!", "Box voll", "Box gesperrt", "Speicherfehler", "Waehle eins",
     "Erst Herz entfernen", "HALTEN",
+    "Stelle wieder her", "Nicht ausschalten", "Fehlgeschlagen", "Mit Computer verbinden",
   },
   // ---------------- IT ----------------
   {
@@ -337,6 +341,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "CAR", "USB", "BAT",
     "Tenere?", "Nella ball!", "Squadra piena", "SQUADRA", "SCAMBIA", "LIBERA", "Scambiato!", "Non ora", "In spedizione", "Sta dormendo", "E un uovo", "vuoto", "POKEBOX", "Box vuoto", "METTI", "PRENDI", "Nel box!", "Preso!", "Box pieno", "Box bloccato", "Salvataggio ko", "Scegli",
     "Togli prima il cuore", "TIENI",
+    "Ripristino", "Non spegnere", "Ripristino fallito", "Collega al computer",
   },
   // ---------------- PT ----------------
   {
@@ -403,6 +408,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "CARR", "USB", "BAT",
     "Guardar?", "Na pokebola!", "Equipe cheia", "EQUIPE", "TROCAR", "SOLTAR", "Trocado!", "Agora nao", "Em expedicao", "Esta dormindo", "E um ovo", "vazio", "POKEBOX", "Caixa vazia", "GUARDAR", "TIRAR", "Guardado!", "Retirado!", "Caixa cheia", "Caixa travada", "Falha ao gravar", "Escolha",
     "Tire antes o coracao", "SEGURE",
+    "Restaurando", "Nao desligues", "Falha ao restaurar", "Liga ao computador",
   },
   // ---------------- PL ----------------
   {
@@ -469,6 +475,7 @@ static const char *const STRINGS[LANG_COUNT][STR_COUNT] = {
     "LAD", "USB", "BAT",
     "Zatrzymac?", "W pokeboli!", "Druzyna pelna", "DRUZYNA", "WYMIEN", "ZWOLNIJ", "Wymieniono!", "Teraz nie", "Na wyprawie", "Spi", "To jajko", "pusty", "POKEBOX", "Pokebox pusty", "WSADZ", "WYJMIJ", "W pokeboksie!", "Wyjeto!", "Pokebox pelny", "Pokebox zablok.", "Blad zapisu", "Wybierz",
     "Najpierw zdejmij serce", "TRZYMAJ",
+    "Przywracam zapis", "Nie wylaczaj", "Blad przywracania", "Podlacz do komputera",
   },
 };
 

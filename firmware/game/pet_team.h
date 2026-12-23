@@ -30,6 +30,12 @@ public:
   bool release(uint8_t i);                // wypuszczenie przez gracza, bez nagrody; ulubiony odmawia
   bool clearSlot(uint8_t i);              // oproznienie po przeniesieniu stworka gdzie indziej
 
+  // Slot w NVS razem z suma kontrolna. Statyczne, bo przywracanie kopii pracuje przed wczytaniem gry.
+  enum Stored : uint8_t { SLOT_ABSENT, SLOT_READ, SLOT_BAD_SIZE, SLOT_DAMAGED };
+  static Stored readStored(Preferences &prefs, uint8_t i, PetSlot &s);  // poza SLOT_READ slot jest wyzerowany
+  static bool writeStored(Preferences &prefs, uint8_t i, const PetSlot &s);
+  static bool clearStored(Preferences &prefs, uint8_t i);
+
 private:
   Pet &pet;
   PetSlot slots[TEAM_SIZE] = {};

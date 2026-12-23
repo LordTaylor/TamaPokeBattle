@@ -15,6 +15,7 @@ public:
   bool failRead = false, failErase = false, failWrite = false;
   int writeViolations = 0;  // proby ustawienia bitu 0->1 bez kasowania
   int ops = 0;
+  int *budget = nullptr;  // wspolny z Preferences licznik operacji, zamiast crashAfter
   bool hasPartition = true;
 
   explicit FakeFlash(size_t n) : mem(n, 0xFF) {}
@@ -52,6 +53,11 @@ public:
 private:
   bool tick() {
     ops++;
+    if (budget) {
+      if (*budget == 0) return true;
+      if (*budget > 0) --*budget;
+      return false;
+    }
     if (crashAfter < 0) return false;
     if (crashAfter == 0) return true;
     crashAfter--;
