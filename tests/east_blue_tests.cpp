@@ -1,0 +1,97 @@
+#include <initializer_list>
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+#include "east_blue_ui.h"
+#include "pocket_pages.h"
+
+static uint16_t screen[466*466+2];
+static void render(east::Voyage &s,uint32_t now,const char *prefix=nullptr,int i=0) {
+  screen[0]=screen[466*466+1]=12345;
+  pocket::View v{screen+1};
+  east::draw(v,s,now);
+  pages::nav(v,s.mode==east::Pick,s.mode==east::Pick);
+  assert(screen[0]==12345 && screen[466*466+1]==12345);
+  if (!prefix) return;
+  char path[512];
+  snprintf(path,sizeof path,"%s%d.raw",prefix,i);
+  FILE *fp=fopen(path,"wb");
+  assert(fp);
+  assert(fwrite(screen+1,2,466*466,fp)==466*466);
+  fclose(fp);
+}
+int main(int argc,char **argv) {
+  using namespace east; gLang=LANG_PL;
+  static_assert(DEX_COUNT==984);
+  assert(!memcmp(assets,"EB01",4));
+  const uint8_t *end=assets+100;
+  for (int id=0;id<count;id++) {
+    for (auto pose:{Thumb,Idle,Walk,Attack}) {
+      auto a=clip(id,pose);
+      assert(a==end && a[0] && a[1]);
+      if (pose==Walk || pose==Attack) assert(a[0]>=4);
+      end=a+2+2*a[1];
+      unsigned duration=0;
+      for (int frame=0;frame<a[0];frame++) {
+        int size=end[0]*end[1];
+        assert(size && end[2]<end[0] && word(end+3));
+        duration+=word(end+3);
+        end+=5;
+        assert(end+size<=assets+sizeof assets);
+        for (int j=0;j<size;j++) assert(*end++<a[1]);
+      }
+      if (pose==Attack) assert(duration<=900);
+    }
+    Voyage s;
+    auto r=portrait(id);
+    tap(s,r.cx(),r.cy(),0,0);
+    assert(s.hero==id);
+    s.select(1); s.select(-1);
+    assert(s.hero==id);
+    render(s,0,argc>1?argv[1]:nullptr,id);
+    tap(s,go.cx(),go.cy(),0,0);
+    int seen=1<<id;
+    for (int n=0;n<5;n++) {
+      assert(s.mode==east::Fight && s.stage==n && !(seen&(1<<s.rival())));
+      seen|=1<<s.rival();
+      for (int k=0;k<4;k++) {
+        auto check=s;
+        auto button=east::moves[k];
+        tap(check,button.cx(),button.cy(),55,0xfffffff0);
+        auto &t=check.turn;
+        if (k<2) assert(t.playerMoveType==battleTypeMove(crew[id].stats,k));
+        assert(check.animating);
+        auto round=check.battle.round;
+        check.play(BATTLE_DODGE,42,45);
+        assert(round==check.battle.round);
+        render(check,883);
+        assert(check.animating);
+        render(check,884);
+        assert(!check.animating);
+      }
+      if (n==0 && argc>1) {
+        auto preview=s;
+        preview.play(BATTLE_ATTACK_TYPE_A,88,0);
+        for (int j=0;j<10;j++) render(preview,100*j,argv[1],10+10*id+j);
+      }
+      bool won=false;
+      for (int attempt=0;attempt<8 && !won;attempt++) {
+        for (int step=0;step<80 && s.mode==east::Fight;step++) {
+          const auto &e=s.battle.enemy;
+          auto eff=[&](int k){return battleTypeEffectPct(battleTypeMove(crew[id].stats,k),e.type1,e.type2);};
+          s.play(eff(0)>=eff(1)?BATTLE_ATTACK_TYPE_A:BATTLE_ATTACK_TYPE_B,(attempt*31+step*17)%100,0);
+          s.tick(900);
+        }
+        assert(s.mode==Result);
+        won=s.turn.playerWon;
+        s.advance();
+        if (!won) assert(s.stage==n && s.mode==east::Fight);
+      }
+      if (!won) fprintf(stderr,"Unwinnable %d vs %d\n",id,s.rival());
+      assert(won);
+    }
+    assert(seen==63 && s.mode==Pick);
+  }
+  assert(end==assets+sizeof assets);
+  puts("East Blue: 6 routes, 30 matchups, 24 clips OK");
+}

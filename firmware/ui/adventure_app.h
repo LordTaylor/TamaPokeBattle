@@ -2,12 +2,14 @@
 #include "adventure_ui.h"
 #include "party.h"
 #include "raid.h"
+#include "east_blue_ui.h"
+east::Voyage voyage;
 
 // Karta "Przygoda" i ekran wspolnej gry. Wlaczany raz, z TamaPoke.ino: korzysta z jego stanu ekranu.
 Adventure adventure(backupNvs, pet);
 Party party(exchangeRadio);
 
-enum AdvMode : uint8_t { ADV_HUB, ADV_TRAVEL, ADV_EGG, ADV_HATCHED, ADV_LEAGUE, ADV_LEADER, ADV_ALBUM, ADV_GOALS, ADV_TOGETHER };
+enum AdvMode : uint8_t { ADV_HUB, ADV_TRAVEL, ADV_EGG, ADV_HATCHED, ADV_LEAGUE, ADV_LEADER, ADV_ALBUM, ADV_GOALS, ADV_TOGETHER, ADV_EAST };
 constexpr uint8_t ADV_PAGE = 12;
 AdvMode advMode = ADV_HUB;
 uint8_t advRegion = 0, advLeader = 0, advPage = 0;
@@ -114,6 +116,7 @@ static void renderAlbum(pocket::View &v) {
 void renderCardAdventure() {
   pocket::View v{gfx->getFramebuffer()};
   switch (advMode) {
+    case ADV_EAST: east::draw(v, voyage, millis()); break;
     case ADV_TRAVEL: renderTravel(v); break;
     case ADV_EGG:
       if (!adventure.eggPresent()) advui::drawEggPick(v);
@@ -147,7 +150,8 @@ void renderCardAdventure() {
 // Strzalki i przeciagniecie: na podstronach zmieniaja ich zawartosc, na glownej karte
 bool adventureStep(int by) {
   if (advMode == ADV_HUB) return false;
-  if (advMode == ADV_TRAVEL) advRegion = (uint8_t)((advRegion + by + REGION_COUNT + 1) % (REGION_COUNT + 1));
+  if (advMode == ADV_EAST) voyage.select(by);
+  else if (advMode == ADV_TRAVEL) advRegion = (uint8_t)((advRegion + by + REGION_COUNT + 1) % (REGION_COUNT + 1));
   else if (advMode == ADV_LEADER) advLeader = (uint8_t)((advLeader + by + league::CHALLENGES) % league::CHALLENGES);
   else if (advMode == ADV_ALBUM || advMode == ADV_GOALS) {
     const int count = advMode == ADV_GOALS ? GOAL_COUNT : adventure.albumCount();
@@ -161,6 +165,7 @@ bool adventureStep(int by) {
 
 bool adventureBack() {
   if (advMode == ADV_HUB) return false;
+  if (advMode == ADV_EAST && voyage.mode != east::Pick) { voyage = {}; return true; }
   advMode = advMode == ADV_LEADER ? ADV_LEAGUE : advMode == ADV_HATCHED ? ADV_EGG : ADV_HUB;
   advNotice = W_COUNT;
   cardDirty = true;
@@ -195,11 +200,13 @@ void adventureTap(int16_t x, int16_t y) {
   advNotice = W_COUNT;
   lockTouchBrief();
   switch (advMode) {
+    case ADV_EAST: east::tap(voyage,x,y,random(100),millis()); return;
     case ADV_HUB: {
-      static const AdvMode target[5] = { ADV_TRAVEL, ADV_EGG, ADV_LEAGUE, ADV_ALBUM, ADV_TOGETHER };
-      for (int i = 0; i < 5; i++) {
+      static const AdvMode target[6] = { ADV_TRAVEL, ADV_EGG, ADV_LEAGUE, ADV_ALBUM, ADV_TOGETHER, ADV_EAST };
+      for (int i = 0; i < 6; i++) {
         if (!advui::hub[i].hit(x, y)) continue;
         advMode = target[i];
+        if (advMode == ADV_EAST) voyage = {};
         advRegion = adventure.region();
         advPage = 0;
         sfxPlay(SFX_MENU);

@@ -8,7 +8,7 @@
 namespace advui {
 using namespace pocket;
 
-constexpr Rect hub[5] = { {63,108,166,76}, {237,108,166,76}, {63,196,166,76}, {237,196,166,76}, {93,290,280,62} };
+constexpr Rect hub[6] = { {63,108,166,76}, {237,108,166,76}, {63,196,166,76}, {237,196,166,76}, {72,284,157,66}, {237,284,157,66} };
 constexpr Rect mainButton{93,336,280,50};
 constexpr Rect halves[2] = { {73,336,154,50}, {239,336,154,50} };
 inline Rect egg(int i) { return {93, 124 + i * 66, 280, 56}; }
@@ -76,6 +76,7 @@ inline void drawHub(View &v, bool eggReady) {
   static const WorldText names[5] = { W_TRAVEL, W_INCUBATOR, W_LEAGUE, W_ALBUM, W_TOGETHER };
   const uint16_t colors[5] = { gold, mint, ice, cream, 0xfdb8 };
   for (int i = 0; i < 5; i++) v.button(hub[i], W(names[i]), colors[i], 22);
+  v.button(hub[5], "East Blue", gold, 22);
   if (eggReady) v.oval(hub[1].x + hub[1].w - 14, hub[1].y + 13, 8, 8, balls::heartRed);
 }
 

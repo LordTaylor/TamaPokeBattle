@@ -68,7 +68,7 @@
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.42.0-world"
+#define FW_VERSION "1.42.0-world-eb"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -683,6 +683,7 @@ uint16_t renderIntervalMs() {
   if (screenOff) return 5000;
   if (releaseHold.holding()) return 80;  // plynny pasek
   if (pvpAppActive()) return pvpAppRenderIntervalMs();
+  if (cardOpen && cardPage == ADV_PAGE && advMode == ADV_EAST) return dimStage ? 320 : 100;
   if (catchRing.active) return 50;
   if (battleOpen) return battleResolved ? 320 : 190;
   if (gameOpen || sackOpen) return 115;
@@ -933,6 +934,7 @@ void loop() {
   // estan "dirty".
   pet.maintainCare();
   if (now - lastRender >= renderIntervalMs()) {
+    if (cardOpen && cardPage == ADV_PAGE && advMode == ADV_EAST) cardDirty = true;
     lastRender = now;
     uint32_t rt0 = millis();
     render();
@@ -5574,7 +5576,8 @@ void renderCard() {
   else if (cardPage == 11) renderCardPokebox();
   else renderCardAdventure();
 
-  pages::nav(v);
+  const bool arrows = cardPage!=ADV_PAGE || advMode!=ADV_EAST || voyage.mode==east::Pick;
+  pages::nav(v,arrows,arrows);
   flushStampedFrame();
 }
 
