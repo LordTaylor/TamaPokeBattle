@@ -30,5 +30,7 @@ for part, suffix, limit in zip(parts, ["bootloader", "partitions", "boot_app0", 
     (out / path).write_bytes(image)
 shutil.copyfile(manifest, out / manifest.name)
 shutil.copyfile(root / "docs/pocket/pocket-screens.png", out / "screens.png")
+for script in ("backup.js", "backup-ui.js"):
+    shutil.copyfile(web / "pages" / script, out / script)
 html = (web / "pages/index.html").read_text()
 (out / "index.html").write_text(html.replace("{{VERSION}}", version).replace("{{NUMBER}}", version.split("-")[0]))

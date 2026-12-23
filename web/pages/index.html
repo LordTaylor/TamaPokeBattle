@@ -43,6 +43,16 @@ section.wrap{padding:42px 0}
 ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin:0}
 .num{background:var(--green);color:white;border-radius:8px;padding:6px 8px;display:inline-block;margin-right:8px}
 li{font-size:16px}li strong{font-size:19px}
+#backup{border-top:3px solid;padding:42px 0}
+.actions{display:flex;flex-wrap:wrap;gap:14px;margin:20px 0 14px}
+.action{background:white;border:3px solid;border-radius:14px;font-weight:800;padding:11px 20px}
+.action.main{background:var(--sun)}.action:hover{background:#ffdf7b}.action:disabled{opacity:.6;cursor:wait}
+#backup-status{min-height:26px;font-weight:650;max-width:760px}
+dialog{border:3px solid var(--ink);border-radius:20px;background:var(--paper);color:var(--ink);padding:26px;width:min(480px,92vw)}
+dialog::backdrop{background:#112f40b0}dialog h3{margin:0 0 12px;font-size:24px}
+dialog table{border-collapse:collapse;width:100%;margin-bottom:14px}
+dialog th,dialog td{text-align:left;padding:7px 8px;border-bottom:1px solid #112f4055}
+dialog p{font-size:15px}dialog .actions{justify-content:flex-end;margin-bottom:0}
 .links{flex-wrap:wrap;font-weight:700;font-size:15px;margin-top:24px}
 footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 @media(max-width:780px){.grid{grid-template-columns:1fr;gap:32px;padding:34px 0;text-align:center}.face{width:min(76%,310px)}ol{grid-template-columns:1fr;gap:16px}#status{margin:auto}.brand{font-size:17px}nav{gap:10px;font-size:13px}header{gap:6px}.links{gap:15px}.board{overflow-wrap:anywhere}.tabs button{padding:6px 9px}}
@@ -81,8 +91,8 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <p lang="en">Use the 1.75 model with a USB data cable. The 1.75C is different. Close any serial monitor.</p>
 <p lang="pl">Użyj modelu 1.75 i kabla USB do transmisji danych. Model 1.75C jest inny. Zamknij monitor portu szeregowego.</p></li>
 <li><span class="num">02</span><strong lang="en">Protect your save</strong><strong lang="pl">Zabezpiecz zapis</strong>
-<p lang="en">Back up your game. Keep <b>Erase device</b> unchecked. Only update a matching partition layout.</p>
-<p lang="pl">Zrób kopię gry. Pozostaw <b>Erase device</b> wyłączone. Aktualizuj tylko przy zgodnym układzie partycji.</p></li>
+<p lang="en"><a href="#backup">Back up your game</a>. Keep <b>Erase device</b> unchecked. Only update a matching partition layout.</p>
+<p lang="pl"><a href="#backup">Zrób kopię gry</a>. Pozostaw <b>Erase device</b> wyłączone. Aktualizuj tylko przy zgodnym układzie partycji.</p></li>
 <li><span class="num">03</span><strong lang="en">Choose the USB port</strong><strong lang="pl">Wybierz port USB</strong>
 <p lang="en">Click Connect &amp; install, select the board and wait for the restart. New games start in English. Basic graphics work without a card.</p>
 <p lang="pl">Kliknij Połącz i zainstaluj, wybierz płytkę i poczekaj na restart. Nowa gra startuje po angielsku. Podstawowe grafiki działają bez karty.</p></li>
@@ -93,9 +103,25 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <a href="https://github.com/LordTaylor/TamaPokeBattle#readme"><span lang="en">Player guide</span><span lang="pl">Instrukcja gry</span></a>
 </div>
 </section>
+<section class="wrap" id="backup" hidden>
+<h2 lang="en">Back up your game</h2><h2 lang="pl">Kopia zapisu gry</h2>
+<p lang="en">One file with everything: your active creature, team, Pokébox, Pokédex, progress and settings. It stays on your computer. It also holds the nicknames of players from your battle history and the board IDs behind your badges.</p>
+<p lang="pl">Jeden plik ze wszystkim: aktywny stworek, drużyna, Pokébox, Pokédex, postęp i ustawienia. Zostaje na twoim komputerze. Zawiera też imiona graczy z historii walk i numery płytek, od których masz odznaki.</p>
+<div class="actions">
+<button type="button" class="action main" id="backup-save"><span lang="en">Save backup</span><span lang="pl">Zapisz kopię</span></button>
+<button type="button" class="action" id="backup-restore"><span lang="en">Restore from file</span><span lang="pl">Przywróć z pliku</span></button>
+<button type="button" class="action" id="backup-undo"><span lang="en">Undo last restore</span><span lang="pl">Cofnij przywrócenie</span></button>
+</div>
+<p id="backup-status" role="status"></p>
+<dialog id="backup-dialog" aria-labelledby="backup-title"><form method="dialog">
+<h3 id="backup-title"></h3><table><tbody id="backup-rows"></tbody></table><div id="backup-notes"></div>
+<div class="actions"><button class="action" id="backup-no" value="no"></button><button class="action main" id="backup-yes" value="yes"></button></div>
+</form></dialog>
+</section>
 </main>
 <footer class="wrap"><div><span lang="en">Special thanks to</span><span lang="pl">Podziękowania dla</span> <a href="https://github.com/ShadowEnemyx/TamaPoke">ShadowEnemyx</a>, <a href="https://github.com/socquique/TamaPoke">socquique</a> &amp; <a href="https://github.com/PMDCollab/SpriteCollab">SpriteCollab</a>.</div><span lang="en">Unofficial fan project</span><span lang="pl">Nieoficjalny projekt fanowski</span></footer>
 <script type="module">
+import { start as startBackup, relabel as relabelBackup } from './backup-ui.js';
 const root=document.documentElement;
 const status=document.querySelector('#status');
 const installer=document.querySelector('esp-web-install-button');
@@ -113,6 +139,7 @@ function update(){
 document.querySelector('#lang').onclick=()=>{
  root.lang=root.lang==='en'?'pl':'en';
  update();
+ relabelBackup();
 };
 const tabs=document.querySelectorAll('.tabs button');
 tabs.forEach((tab,i)=>tab.onclick=()=>{
@@ -122,6 +149,7 @@ tabs.forEach((tab,i)=>tab.onclick=()=>{
 if(!window.isSecureContext || !('serial' in navigator)){
  state='browser';
 }else{
+ startBackup();
  try{
   await import('https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js');
   state='ready';
