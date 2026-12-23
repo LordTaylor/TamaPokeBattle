@@ -423,6 +423,9 @@ void startLeagueBattle(uint8_t i) {
     return;
   }
   cardOpen = false;
+  battleEnemy = league::rival(c, 0, battlePlayer);
+  battleEnemy.hp = 0;
+  battleRun = beginBattleRuntime(battlePlayer, battleEnemy);
   leagueFight = (int8_t)i;
   leagueRound = 0;
   leagueFirstWin = false;
@@ -435,7 +438,7 @@ bool nextLeagueRound() {
   if (++leagueRound >= league::teamSize(c)) return false;
   battleDex = c.team[leagueRound];
   battleLevel = league::levelFor(pet.level(), c);
-  battleEnemy = wildBattleStats(battleDex, battleLevel);
+  battleEnemy = league::rival(c, leagueRound, battleRun.player);
   battleEnemy.hp = 0;
   battleRun = league::nextRound(battleRun, battleEnemy);
   battleTurn = {};

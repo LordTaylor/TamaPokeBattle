@@ -1,7 +1,9 @@
 #include "raid.h"
+#include "rival_scale.h"
 
 namespace {
-constexpr uint8_t BOSS_HP_PCT = 190;   // jeden boss na dwoch
+constexpr uint8_t BOSS_HP_PCT = 80;    // wspolne zycie; wiecej to juz ponad 20 tur
+constexpr uint8_t BOSS_POWER_PCT = 150; // sily sredniego uczestnika
 constexpr uint8_t BOSS_LEVEL_BONUS = 2;
 constexpr uint8_t TURN_LIMIT = 60;
 }
@@ -37,7 +39,8 @@ void Raid::begin(const RaidMember &host, const RaidMember &guest, uint32_t seed)
   v.boss = bossFor(seed);
   const int level = (host.level + guest.level + 1) / 2 + BOSS_LEVEL_BONUS;
   v.bossLevel = level > 100 ? 100 : (uint8_t)level;
-  const BattleStats boss = wildBattleStats(v.boss, v.bossLevel);
+  const uint32_t power = (battlePower(statsOf(host)) + battlePower(statsOf(guest))) / 2;
+  const BattleStats boss = scaledRival(wildBattleStats(v.boss, v.bossLevel), power, BOSS_POWER_PCT);
   fight[0] = beginBattleRuntime(statsOf(host), boss);
   fight[1] = beginBattleRuntime(statsOf(guest), boss);
   v.bossMax = v.bossHp = (uint16_t)((uint32_t)fight[0].enemyMaxHp * BOSS_HP_PCT / 100);

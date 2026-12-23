@@ -146,7 +146,7 @@ void Party::receive(const PvpInPacket &p, uint32_t now) {
   }
   if (p.len != sizeof(f) || f.crc != petSlotCrc(&f, offsetof(Frame, crc))) return;
   if (f.kind != what || !f.from || f.from == local || f.state > Cancel) return;
-  if (phase == Search && ((f.state == Search && !f.to) || (f.state == Offer && f.to == local))) {
+  if (phase == Search && ((f.state == Search && !f.to) || ((f.state == Offer || f.state == Ready) && f.to == local))) {
     memcpy(mac, p.mac, sizeof(mac));
     remote = f.from;
     seen = 0;

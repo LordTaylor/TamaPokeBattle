@@ -160,7 +160,7 @@ void Trade::receive(const PvpInPacket &p,uint32_t now) {
   memcpy(&f,p.data,sizeof f);
   if(f.magic!=PVP_MAGIC || f.protocol!=(trial?0xf2:0xf1) || !f.from ||
      f.crc!=petSlotCrc(&f,offsetof(Frame,crc))) return;
-  if(phase==Search && ((f.state==Search && !f.to) || (f.state==Offer && f.to==j.local))) {
+  if(phase==Search && ((f.state==Search && !f.to) || ((f.state==Offer || f.state==Ready) && f.to==j.local))) {
     memcpy(j.mac,p.mac,6);
     j.remote=f.from;
     phase=Offer;

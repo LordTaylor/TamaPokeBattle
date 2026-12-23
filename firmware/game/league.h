@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "battle.h"
 #include "dex.h"
+#include "rival_scale.h"
 
 // Liga: autorskie wyzwania jednej krainy opisane samymi danymi. Poziom rywala zalezy od gracza,
 // wiec nikt nie utknie przez slabszego startera; kolejni liderzy sa tylko troche mocniejsi.
@@ -16,19 +17,20 @@ struct Challenge {
   uint8_t type;   // specjalizacja, TYPE_NONE = mieszana
   uint8_t useful; // typ, ktory pomaga: podpowiedz na ekranie
   int8_t level;   // wzgledem poziomu gracza
+  uint8_t power;  // najwyzsza sila kazdego stworka w procentach sily gracza
   int16_t team[TEAM_MAX];  // 0 = koniec
 };
 
 constexpr Challenge CHALLENGES_KANTO[CHALLENGES] = {
-  { "GRANIT", TYPE_ROCK, TYPE_WATER, -4, { 74, 95, 0, 0 } },
-  { "NELA", TYPE_WATER, TYPE_GRASS, -3, { 54, 120, 0, 0 } },
-  { "ISKRA", TYPE_ELECTRIC, TYPE_GROUND, -3, { 81, 125, 0, 0 } },
-  { "LISTEK", TYPE_GRASS, TYPE_FIRE, -2, { 44, 114, 0, 0 } },
-  { "OPAR", TYPE_POISON, TYPE_PSYCHIC, -2, { 88, 109, 34, 0 } },
-  { "ZARA", TYPE_FIRE, TYPE_WATER, -1, { 58, 78, 126, 0 } },
-  { "LUNA", TYPE_PSYCHIC, TYPE_BUG, -1, { 97, 80, 65, 0 } },
-  { "MROZEK", TYPE_ICE, TYPE_FIRE, 0, { 124, 87, 131, 0 } },
-  { "ORION", TYPE_NONE, TYPE_NONE, 1, { 123, 59, 94, 149 } },
+  { "GRANIT", TYPE_ROCK, TYPE_WATER, -4, 66, { 74, 95, 0, 0 } },
+  { "NELA", TYPE_WATER, TYPE_GRASS, -3, 96, { 54, 120, 0, 0 } },
+  { "ISKRA", TYPE_ELECTRIC, TYPE_GROUND, -3, 97, { 81, 125, 0, 0 } },
+  { "LISTEK", TYPE_GRASS, TYPE_FIRE, -2, 93, { 44, 114, 0, 0 } },
+  { "OPAR", TYPE_POISON, TYPE_PSYCHIC, -2, 84, { 88, 109, 34, 0 } },
+  { "ZARA", TYPE_FIRE, TYPE_WATER, -1, 94, { 58, 78, 126, 0 } },
+  { "LUNA", TYPE_PSYCHIC, TYPE_BUG, -1, 70, { 97, 80, 65, 0 } },
+  { "MROZEK", TYPE_ICE, TYPE_FIRE, 0, 88, { 124, 87, 131, 0 } },
+  { "ORION", TYPE_NONE, TYPE_NONE, 1, 86, { 123, 59, 94, 149 } },
 };
 
 inline const Challenge &challenge(uint8_t i) { return CHALLENGES_KANTO[i < CHALLENGES ? i : 0]; }
@@ -50,6 +52,10 @@ static_assert(validData(), "Every challenge needs known creatures");
 inline uint8_t levelFor(uint8_t playerLevel, const Challenge &c) {
   const int level = (int)playerLevel + c.level;
   return level < 1 ? 1 : level > 100 ? 100 : (uint8_t)level;
+}
+
+inline BattleStats rival(const Challenge &c, uint8_t i, const BattleStats &player) {
+  return scaledRival(wildBattleStats(c.team[i < TEAM_MAX ? i : 0], levelFor(player.level, c)), battlePower(player), c.power);
 }
 
 // Kolejny stworek lidera: ten sam gracz z tym, co mu zostalo, plus oddech.

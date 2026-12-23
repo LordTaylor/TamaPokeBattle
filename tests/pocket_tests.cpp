@@ -94,7 +94,7 @@ static void testWardrobe() {
     picker.begin(HAT_NONE);
     assert(picker.tap(r.cx(),r.cy())==wardrobe::Picker::Preview);
     assert(picker.preview==id && picker.active);
-    wardrobe::draw(view,id);
+    wardrobe::draw(view,picker);
     assert(picker.tap(307,366)==wardrobe::Picker::Save && !picker.active);
     assert(picker.preview==id);
     picker.begin(id);

@@ -270,7 +270,7 @@ build/pvp_ui_battle_logic.o: pvp_ui_battle_logic.cpp pvp_ui_battle_logic.h pvp_b
 test: pvp-ui-battle-test
 
 # --- Druzyna pokeboli (PetTeam): snapshot/restore, wymiana z dziennikiem, zanik zasilania ---
-PET_TEAM_TEST_OBJS = build/trade.o build/pet_team_tests.o build/pet_team.o $(filter-out build/pet_tests.o,$(PET_TEST_OBJS))
+PET_TEAM_TEST_OBJS = build/pokebox.o build/trade.o build/pet_team_tests.o build/pet_team.o $(filter-out build/pet_tests.o,$(PET_TEST_OBJS))
 
 .PHONY: pet-team-test
 
@@ -390,3 +390,33 @@ build/backup_card_tests.o: backup_card_tests.cpp backup_card.h $(BACKUP_RESTORE_
 
 build/backup_card.o: backup_card.cpp backup_card.h $(BACKUP_RESTORE_DEPS) | build
 	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+# --- Przygoda (krainy, inkubator, liga, cele) oraz wspolna gra przez radio ---
+WORLD_BASE_OBJS = build/adventure.o build/encounter.o $(filter-out build/pokebox_tests.o,$(POKEBOX_TEST_OBJS))
+WORLD_TEST_OBJS = build/world_tests.o build/i18n.o $(WORLD_BASE_OBJS)
+PARTY_TEST_OBJS = build/party_tests.o build/party.o build/raid.o $(WORLD_BASE_OBJS)
+WORLD_HEADERS = adventure.h encounter.h league.h companion_id.h party.h raid.h trade.h pokebox.h pokebox_transfer.h pet_team.h pet.h pet_slot.h battle.h pvp_link.h stubs/FakeFlash.h stubs/Preferences.h
+
+.PHONY: world-test party-test
+test: world-test party-test
+
+world-test: build/world_tests
+	./build/world_tests
+
+party-test: build/party_tests
+	./build/party_tests
+
+build/world_tests: $(WORLD_TEST_OBJS)
+	$(CXX) $(CXXFLAGS) $(WORLD_TEST_OBJS) -o $@
+
+build/party_tests: $(PARTY_TEST_OBJS)
+	$(CXX) $(CXXFLAGS) $(PARTY_TEST_OBJS) -o $@
+
+build/world_tests.o: adventure_ui.h pocket_ui.h wardrobe.h world_text.h ball_picker.h pocket_pages.h
+build/pet.o: companion_id.h
+build/pocket_tests: world_text.h companion_id.h
+build/world_tests.o build/party_tests.o: build/%.o: %.cpp $(WORLD_HEADERS) | build
+	$(CXX) $(CXXFLAGS) -O1 -c $< -o $@
+
+build/adventure.o build/encounter.o build/party.o build/raid.o: build/%.o: %.cpp $(WORLD_HEADERS) | build
+	$(CXX) $(CXXFLAGS) -O1 -c $< -o $@
