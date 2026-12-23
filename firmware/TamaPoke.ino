@@ -28,6 +28,9 @@
 #include "pokebox_transfer.h"
 #include "pokebox_view.h"
 #include "backup_usb.h"
+#include "backup_card.h"
+#include "card_copies.h"
+#include "card_files_sd.h"
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <nvs.h>
@@ -440,6 +443,69 @@ static bool backupSerialCommand(const String &line) {
   return result != BackupUsb::NOT_MINE;
 }
 
+// ---------- kopie na microSD ----------
+SdCardFiles cardFiles;
+BackupCard backupCard(cardFiles);
+static int8_t copyPage = -1;  // -1 zamkniete, 0 lista, 1.. wybrana kopia
+static StrId copyNote = STR_COUNT;
+
+struct BackupBuffer {
+  uint8_t *data = BACKUP_PLATFORM.allocate(backup_image::MAX_BYTES);
+  ~BackupBuffer() { if (data) BACKUP_PLATFORM.release(data); }
+};
+
+// Raz dziennie przy zgaszonym ekranie: zapis NVS i karta zatrzymuja petle na ulamek sekundy.
+static void backupCardTick(uint32_t now) {
+  static uint32_t offSince = 0;
+  if (!screenOff) offSince = now;
+  if (!sdReady || !screenOff || now - offSince < 20000UL || pet.awaitingStarter()) return;
+  const uint32_t clock = rtcEpoch();
+  if (!backupCard.worthChecking(clock)) return;
+  backupCard.postpone(clock, BackupCard::RETRY);
+  BackupBuffer file, check;
+  if (!file.data || !check.data) return;
+  backupCard.scan(file.data);
+  if (!backupCard.due(clock)) return;
+  const size_t n = backupUsb.buildFile(file.data);
+  if (!n) return;
+  const bool ok = backupCard.save(file.data, n, clock, check.data);
+  Serial.printf("BACKUP card %s %u\n", ok ? "saved" : "FAILED", (unsigned)n);
+  if (ok) backupCard.postpone(clock, BackupCard::DAY / 4);
+}
+
+static void openCopies() {
+  BackupBuffer buffer;
+  if (buffer.data) backupCard.scan(buffer.data);
+  copyPage = 0;
+  copyNote = STR_COUNT;
+}
+
+static void restoreCopy() {
+  BackupBuffer buffer;
+  const size_t n = buffer.data ? backupCard.load((uint8_t)(copyPage - 1), buffer.data) : 0;
+  const char *why = n ? backupUsb.restoreFile(buffer.data, n) : "damaged";
+  if (!why) {
+    delay(150);
+    ESP.restart();
+  }
+  Serial.printf("BACKUP card restore %s\n", why);
+  copyNote = !strcmp(why, "busy") ? S_SWAP_NO : !strcmp(why, "box-full") ? S_PBX_FULL : S_RESTORE_FAILED;
+  sfxPlay(SFX_DENY);
+}
+
+static void copiesTap(int16_t x, int16_t y) {
+  if (pages::back.hit(x, y) || (copyPage && balls::cancel.hit(x, y))) {
+    copyPage = copyPage ? 0 : -1;
+    copyNote = STR_COUNT;
+  } else if (!copyPage) {
+    for (int i = 0; i < BackupCard::SLOTS; i++)
+      if (backupCard.copy(i).valid && card_copies::row(i).hit(x, y)) copyPage = i + 1;
+  } else return;
+  clockDirty = true;
+  lockTouchBrief();
+  sfxPlay(SFX_TAP);
+}
+
 static void wipeEverything() {
   pokebox.begin();
   Serial.printf("POKEBOX wipe %s\n", pokebox.format() ? "ok" : "skipped");
@@ -786,6 +852,8 @@ void loop() {
   if (pet.savePending() && !pvpAppActive() && (screenOff || dimStage >= 1 || pet.sleeping)) {
     pet.flushSave();
   }
+
+  backupCardTick(now);
 
   // anota la hora real cada 30 s (se persiste en cada save del juego)
   static uint32_t lastClock = 0;
@@ -1226,6 +1294,7 @@ void trackReleaseHold(uint32_t now) {
   const pocket::Rect *yes = releaseTarget();
   if (releaseHold.poll(now, pressed, yes && yes->hit(x, y))) releaseConfirmed();
   if (wasHolding && cardOpen) cardDirty = true;
+  if (wasHolding && clockOpen) clockDirty = true;
 }
 
 // el toque se resuelve al LEVANTAR el dedo para distinguir tap de deslizar
@@ -3789,6 +3858,7 @@ void drawCardStat(int y,const char *label,uint16_t val,uint16_t maxBar,uint16_t 
 
 void openClock() {
   deviceDetails=false;
+  copyPage=-1;
   uint32_t e = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
   clockH = (e / 3600) % 24;
   clockM = (e / 60) % 60;
@@ -3963,10 +4033,18 @@ void helpTap(int16_t x, int16_t y) {
   else if(pages::right.hit(x,y) || (y<396 && x>CX)) onSwipe(-1);
 }
 
+constexpr pocket::Rect COPIES_BUTTON{66,202,334,43};
+
 void renderClock() {
   clockDirty=false;
   pocket::View v{gfx->getFramebuffer()};
   bool pl=gLang==LANG_PL;
+  if(copyPage>=0) {
+    if(copyPage) card_copies::detail(v,backupCard.copy(copyPage-1),rtcEpoch(),releaseHold.percent(millis()),copyNote);
+    else card_copies::list(v,backupCard,rtcEpoch(),copyNote);
+    flushStampedFrame();
+    return;
+  }
   v.scene(false,true);
   pages::heading(v,deviceDetails?(pl?"Urządzenie":"Info"):T(S_SET_TIME));
   if(!deviceDetails) {
@@ -3989,7 +4067,8 @@ void renderClock() {
   snprintf(fwLine, sizeof(fwLine), "v%s", FW_VERSION);
   drawStatusLine(96, "FW", fwLine, UI_INK);
   drawStatusLine(149, "SAVE", pet.saveLoadedFromNvs ? T(S_OK) : T(S_STATUS_NEW), pet.saveLoadedFromNvs ? UI_BAR_OK : UI_BAR_WARN);
-  drawStatusLine(202, "SD", sdReady ? "OK" : "NO", sdReady ? UI_BAR_OK : UI_BAR_WARN);
+  if (sdReady) v.button(COPIES_BUTTON, T(S_COPY_TITLE), pocket::gold);
+  else drawStatusLine(202, "SD", "NO", UI_BAR_WARN);
   drawStatusLine(255, "SPR", (pmd.loaded || mon.loaded) ? T(S_OK) : T(S_STATUS_FLASH_NO), (pmd.loaded || mon.loaded) ? UI_BAR_OK : UI_BAR_WARN);
   char petLine[32];
   if (pet.isEgg()) snprintf(petLine, sizeof(petLine), "%s", T(S_EGG_HDR));
@@ -4005,6 +4084,14 @@ void renderClock() {
 }
 
 void clockTap(int16_t x, int16_t y) {
+  if (copyPage >= 0) { copiesTap(x, y); return; }
+  if (deviceDetails && sdReady && COPIES_BUTTON.hit(x, y)) {
+    openCopies();
+    clockDirty = true;
+    lockTouchBrief();
+    sfxPlay(SFX_MENU);
+    return;
+  }
   if(deviceDetails || pages::details.hit(x,y)) {
     if(!deviceDetails || pages::back.hit(x,y)) {
       deviceDetails=!deviceDetails;
@@ -5228,12 +5315,18 @@ const pocket::Rect *releaseTarget() {
     const bool box = cardPage == 11 && pbMode == PBM_DETAIL && pbConfirmRelease;
     return team || box ? &balls::accept : nullptr;
   }
+  if (clockOpen && copyPage > 0) return &balls::accept;
   if (galleryOpen || gameOpen || sackOpen || battleOpen || helpOpen || clockOpen || gameMenuOpen || pet.ceremony) return nullptr;
   return deadlineActive(millis(), confirmUntil) ? &releaseYes : nullptr;
 }
 
 // wywolywane tylko po pelnym przytrzymaniu przycisku z releaseTarget()
 void releaseConfirmed() {
+  if (clockOpen) {
+    restoreCopy();
+    clockDirty = true;
+    return;
+  }
   if (!cardOpen) {
     confirmUntil = 0;
     pet.release();

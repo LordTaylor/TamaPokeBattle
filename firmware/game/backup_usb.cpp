@@ -56,6 +56,19 @@ const char *imageError(Result r) {
   }
 }
 
+const char *stageError(BackupStore::Stage result) {
+  switch (result) {
+    case BackupStore::ST_OK: return nullptr;
+    case BackupStore::ST_PENDING: return "pending";
+    case BackupStore::ST_NO_FLASH: return "no-flash";
+    case BackupStore::ST_BOX_LOCKED: return "box-locked";
+    case BackupStore::ST_RAW_IN_USE: return "raw-in-use";
+    case BackupStore::ST_NO_UNDO: return "no-undo";
+    case BackupStore::ST_WRITE_FAILED: break;
+  }
+  return "write-failed";
+}
+
 // Kolejna liczba z argumentow; false = brak albo cos innego niz liczba
 bool number(const char *&at, uint32_t &value, int base = 10) {
   while (*at == ' ') at++;
@@ -244,43 +257,67 @@ BackupUsb::Result BackupUsb::restore(const char *args, bool commit) {
   if (imageId(buffer, bytes) != wantCrc || (commit && confirmed != wantCrc)) return error("crc");
   const char *why = blocked();
   if (why) return error("busy", why);
-  if (box.state() == PBX_NOPART || box.state() == PBX_NEWER) return error("box-locked");
-  Info file;
-  const ::Result r = parse(buffer, bytes, file);
-  if (r != IMG_OK) return error(imageError(r), file.what);
-
   Scratch target(os);
   if (!target.data) return error("memory");
+  Info file;
+  PrepareReport report;
+  why = makeTarget(buffer, bytes, file, target.data, report);
+  if (why) return error(why, file.what);
+  if (commit) return finish(commitTarget(target.data, report.bytes));
+
+  Info after;
+  parse(target.data, report.bytes, after);
+  char line[240];
+  snprintf(line, sizeof(line),
+           "BK CHECK crc=%08lx created=%lu fw=%s active=%d team=%u box=%u unknown=%u damaged=%u boxkept=%d displaced=%u "
+           "now_active=%d now_team=%u now_box=%u",
+           (unsigned long)wantCrc, (unsigned long)file.header.created, file.header.fw, file.header.activeSpecies,
+           file.header.teamCount, after.header.boxCount, after.boxUnknown, file.header.damagedTeam, report.boxKept,
+           report.displaced, (int)pet.speciesId, (unsigned)team.count(), (unsigned)box.count());
+  os.send(line);
+  return HANDLED;
+}
+
+// Plik -> obraz gotowy do wpisania. nullptr = udalo sie
+const char *BackupUsb::makeTarget(const uint8_t *data, size_t n, Info &file, uint8_t *out, PrepareReport &report) {
+  if (box.state() == PBX_NOPART || box.state() == PBX_NEWER) return "box-locked";
+  const ::Result r = parse(data, n, file);
+  if (r != IMG_OK) return imageError(r);
   PetSlot active;
   if (!pet.isEgg()) active = pet.snapshot();
-  PrepareReport report;
-  switch (prepare(file, pet.isEgg() ? nullptr : &active, team, box, os.now(), target.data, MAX_BYTES, report)) {
+  switch (prepare(file, pet.isEgg() ? nullptr : &active, team, box, os.now(), out, MAX_BYTES, report)) {
     case PREP_OK: break;
-    case PREP_BOX_FULL: return error("box-full");
-    case PREP_BOX_LOCKED: return error("box-locked");
-    case PREP_FAILED: return error("prepare");
+    case PREP_BOX_FULL: return "box-full";
+    case PREP_BOX_LOCKED: return "box-locked";
+    case PREP_FAILED: return "prepare";
   }
-  if (os.freeEntries() < MIN_FREE_ENTRIES) return error("nvs-full");
-  if (!commit) {
-    Info after;
-    parse(target.data, report.bytes, after);
-    char line[240];
-    snprintf(line, sizeof(line),
-             "BK CHECK crc=%08lx created=%lu fw=%s active=%d team=%u box=%u unknown=%u damaged=%u boxkept=%d displaced=%u "
-             "now_active=%d now_team=%u now_box=%u",
-             (unsigned long)wantCrc, (unsigned long)file.header.created, file.header.fw, file.header.activeSpecies,
-             file.header.teamCount, after.header.boxCount, after.boxUnknown, file.header.damagedTeam, report.boxKept,
-             report.displaced, (int)pet.speciesId, (unsigned)team.count(), (unsigned)box.count());
-    os.send(line);
-    return HANDLED;
-  }
+  return os.freeEntries() < MIN_FREE_ENTRIES ? "nvs-full" : nullptr;
+}
+
+const char *BackupUsb::commitTarget(const uint8_t *target, size_t n) {
   Scratch current(os);
-  if (!current.data) return error("memory");
+  if (!current.data) return "memory";
   os.restoring();
   pet.persist();
   const size_t currentBytes = snapshot(nvs, box, os.firmware, os.now(), current.data, MAX_BYTES);
-  if (!currentBytes) return error("snapshot");
-  return finish(store.commit(target.data, report.bytes, current.data, currentBytes));
+  return currentBytes ? stageError(store.commit(target, n, current.data, currentBytes)) : "snapshot";
+}
+
+size_t BackupUsb::buildFile(uint8_t *out) {
+  if (blocked()) return 0;
+  pet.persist();
+  BuildReport report;
+  return build(nvs, team, box, os.firmware, os.now(), out, MAX_BYTES, report) == IMG_OK ? report.bytes : 0;
+}
+
+const char *BackupUsb::restoreFile(const uint8_t *data, size_t n) {
+  if (blocked()) return "busy";
+  Scratch target(os);
+  if (!target.data) return "memory";
+  Info file;
+  PrepareReport report;
+  const char *why = makeTarget(data, n, file, target.data, report);
+  return why ? why : commitTarget(target.data, report.bytes);
 }
 
 BackupUsb::Result BackupUsb::undo(const char *args) {
@@ -309,20 +346,11 @@ BackupUsb::Result BackupUsb::undo(const char *args) {
   pet.persist();
   const size_t currentBytes = snapshot(nvs, box, os.firmware, os.now(), image.data, MAX_BYTES);
   if (!currentBytes) return error("snapshot");
-  return finish(store.commitUndo(image.data, currentBytes));
+  return finish(stageError(store.commitUndo(image.data, currentBytes)));
 }
 
-BackupUsb::Result BackupUsb::finish(BackupStore::Stage result) {
-  switch (result) {
-    case BackupStore::ST_OK:
-      os.send("BK COMMIT ok");
-      return RESTART;
-    case BackupStore::ST_PENDING: return error("pending");
-    case BackupStore::ST_NO_FLASH: return error("no-flash");
-    case BackupStore::ST_BOX_LOCKED: return error("box-locked");
-    case BackupStore::ST_RAW_IN_USE: return error("raw-in-use");
-    case BackupStore::ST_NO_UNDO: return error("no-undo");
-    case BackupStore::ST_WRITE_FAILED: break;
-  }
-  return error("write-failed");
+BackupUsb::Result BackupUsb::finish(const char *why) {
+  if (why) return error(why);
+  os.send("BK COMMIT ok");
+  return RESTART;
 }

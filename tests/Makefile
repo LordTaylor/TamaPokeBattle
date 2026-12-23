@@ -372,3 +372,21 @@ build/backup_restore_tests.o: backup_restore_tests.cpp $(BACKUP_RESTORE_DEPS) | 
 
 build/backup_restore.o build/backup_store.o build/backup_usb.o: build/%.o: %.cpp $(BACKUP_RESTORE_DEPS) | build
 	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+# --- Automatyczne kopie na microSD ---
+BACKUP_CARD_OBJS = build/backup_card_tests.o build/backup_card.o $(filter-out build/backup_restore_tests.o,$(BACKUP_RESTORE_OBJS))
+
+.PHONY: backup-card-test
+test: backup-card-test
+
+backup-card-test: build/backup_card_tests
+	./build/backup_card_tests
+
+build/backup_card_tests: $(BACKUP_CARD_OBJS)
+	$(CXX) $(CXXFLAGS) $(BACKUP_CARD_OBJS) -o $@
+
+build/backup_card_tests.o: backup_card_tests.cpp backup_card.h $(BACKUP_RESTORE_DEPS) | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+build/backup_card.o: backup_card.cpp backup_card.h $(BACKUP_RESTORE_DEPS) | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@

@@ -108,6 +108,8 @@ enum StrId : uint16_t {
   S_FAV_LOCK, S_HOLD,
   // przywracanie kopii zapisu
   S_RESTORING, S_KEEP_POWER, S_RESTORE_FAILED, S_CONNECT_PC,
+  // kopie na microSD
+  S_COPY_TITLE, S_COPY_NONE, S_COPY_TODAY, S_COPY_DAYS_FMT, S_COPY_REPLACES, S_COPY_UNDO_HINT,
   STR_COUNT
 };
 
