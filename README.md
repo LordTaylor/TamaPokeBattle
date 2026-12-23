@@ -39,7 +39,7 @@ Open the **[East Blue USB installer](https://lordtaylor.github.io/TamaPokeBattle
 1. Download and extract **TamaPoke-East-Blue-1.43.0.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
 2. Open a terminal in the extracted folder containing `index.html`. Run `python3 -m http.server 8000 --bind 127.0.0.1` (Windows: `py -m http.server 8000 --bind 127.0.0.1`).
 3. Open [the local installer](http://127.0.0.1:8000/index.html), click **Install 1.43.0-east-blue**, and select the board. Wait for the restart, then stop the server with Ctrl+C.
-4. The built-in graphics work without a card. For more animations, extract [optional Pokémon animation pack](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.42.0-world/TamaPoke-World-1.42.0-microSD.zip) to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
+4. The built-in graphics work without a card. For more animations, extract [optional Pokémon animation pack](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.43.0-east-blue/TamaPoke-East-Blue-1.43.0-microSD.zip) to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
 
 > **Updating?** Back up your game first. Keep **Erase device** unchecked and use the same 16 MB partition layout. On versions before 1.38 the backup holds only the active companion and progress, without the reserve team or trainer name. Save again after updating to get the full file. The older Gen 3 installer in `web/index.html` serves 1.36.2. Use **index.html** for this release.
 

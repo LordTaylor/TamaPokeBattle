@@ -4,7 +4,7 @@ Stand: 2026-12-23 (Versionsangaben abgeglichen; Chronik bis 1.36.1 und lokaler 1
 
 ## World-Edition (LordTaylor/TamaPokeBattle)
 
-Aktueller öffentlicher Release: `1.42.0-world`, gebaut mit `tools/build_world.sh`, Installer unter
+Aktueller öffentlicher Release: `1.43.0-east-blue`, gebaut mit `tools/build_world.sh`, Installer unter
 <https://lordtaylor.github.io/TamaPokeBattle/> (Quelle `web/pages/`). Neu seit 1.37.2: Reisen, Inkubator, Liga,
 Album, Accessoires, Raids und Geschenke (`firmware/game/{adventure,encounter,raid,party}.*`, `league.h`), Tausch aus
 der Pokébox, automatische Kopien auf der microSD, Pokébox, Favoriten, Dex-Filter und
