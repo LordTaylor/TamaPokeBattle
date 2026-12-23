@@ -1,3 +1,7 @@
+## Local firmware 1.43.1
+
+Tap **East Blue** in the first row of the region picker to play before choosing a starter. Back returns to the picker. In an existing game use **Play → Adventure → East Blue**. The download links below refer to the public 1.43.0 release.
+
 # TamaPoke East Blue 1.43.0
 
 **[Download the East Blue installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.43.0-east-blue/TamaPoke-East-Blue-1.43.0.zip)** · [Release and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.43.0-east-blue)

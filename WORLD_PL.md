@@ -1,3 +1,7 @@
+## Lokalna poprawka 1.43.1
+
+Na pierwszej stronie wyboru krain dotknij żółtego wiersza **East Blue**. Możesz wrócić bez wyboru startera. W trwającej grze użyj **Baw się → Przygoda → East Blue**. Poniższe odnośniki dotyczą publicznej wersji 1.43.0.
+
 # 1.43.0-east-blue
 
 **Baw się → Przygoda → East Blue**. Wybierz jedną z siedmiu postaci. Chopper zmienia formę po 1., 3. i 5. wygranej. Wszystkie animacje East Blue są wbudowane w firmware.
