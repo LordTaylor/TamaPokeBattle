@@ -18,6 +18,12 @@ constexpr size_t FW_BYTES = 24;
 enum SectionId : uint16_t { SEC_KEYS = 1, SEC_TEAM = 2, SEC_BOX = 3 };
 enum : uint16_t { SEC_REQUIRED = 1 << 0 };  // czytnik, ktory nie zna tej sekcji, musi odrzucic plik
 
+// Obrazy w poczekalni flash (backup_store); pliki maja 0
+enum : uint8_t {
+  KIND_SNAPSHOT = 1 << 0,  // zrzut stanu bez ocen: moze zawierac wartosci, ktorych parse() nie przepusci
+  KIND_BOX_RAW = 1 << 1,   // Pokebox byl uszkodzony, jego bajty leza w osobnym obszarze poczekalni
+};
+
 #pragma pack(push, 1)
 struct Header {
   char magic[4];  // "TBK5"
@@ -33,7 +39,7 @@ struct Header {
   uint8_t sections;
   uint16_t boxCount;  // rekordy w sekcji Pokeboksu, razem z nieznanymi
   uint8_t damagedTeam;  // sloty druzyny, ktorych nie dalo sie odczytac przy robieniu kopii
-  uint8_t reserved;
+  uint8_t kind;         // KIND_*, 0 = zwykly plik
 };
 struct SectionHeader {
   uint16_t id;
@@ -91,10 +97,17 @@ Result build(Preferences &nvs, const PetTeam &team, const Pokebox &box, const ch
 // Pelna walidacja. Niczego nie zapisuje; wskazniki w info zyja tak dlugo jak data.
 Result parse(const uint8_t *data, size_t length, Info &info);
 
+// Sama budowa i sumy. Dla obrazow z poczekalni: drobna usterka zapisu nie moze zablokowac wycofania.
+Result parseStored(const uint8_t *data, size_t length, Info &info);
+
 // Wartosc klucza z obrazu po udanym parse(); false = klucza nie bylo w zapisie.
 bool find(const Info &info, const BackupKey &key, Value &value);
 PetSlot slotAt(const uint8_t *records, uint16_t index);
 
 uint32_t crc32(const void *data, size_t length, uint32_t previous = 0);
+
+// Odroznia obrazy. Suma calego pliku sie do tego nie nadaje: plik konczy sie wlasnym CRC,
+// wiec CRC32 kazdego poprawnego pliku razem z nim jest ta sama stala.
+uint32_t imageId(const uint8_t *data, size_t length);
 
 }  // namespace backup_image

@@ -533,7 +533,8 @@ static void testTableCoversGame() {
     { "UInt", BK_U32 }, { "String", BK_STR }, { "Bytes", BK_BLOB },
   };
   // stale zamiast napisow: tbadge i pvpbat (tabela), teamN i teamsw (wyjatki), init Pokeboksu (inna przestrzen NVS)
-  const std::set<std::string> constants = { "PVP_BADGE_KEY", "PVP_BATTLE_KEY", "SLOT_KEYS[i]", "JOURNAL_KEY", "MARKER_KEY" };
+  const std::set<std::string> constants = { "PVP_BADGE_KEY", "PVP_BATTLE_KEY", "SLOT_KEYS[i]", "JOURNAL_KEY", "MARKER_KEY",
+                                             "k.name" };  // backup_restore: klucze z samej tabeli
   const std::regex call(R"re([.>]put(Bool|Char|UChar|Short|UShort|Int|UInt|Long|ULong|Long64|ULong64|Float|Double|String|Bytes)\(\s*([^,]+),)re");
   size_t found = 0;
   for (const auto &entry : std::filesystem::recursive_directory_iterator("../firmware")) {

@@ -49,6 +49,10 @@ public:
   // przy bledzie zapisu RAM zostaje bez duplikatow, a flash je zachowuje (powtorka przy nastepnym starcie).
   uint16_t removeIf(bool (*pred)(uint32_t uid, void *ctx), void *ctx);
 
+  // Cala zawartosc jednym zapisem A/B (przywracanie kopii). records: niewyrownane PetSlot.
+  // Zastepuje takze CORRUPT/FOREIGN, wiec wywolujacy musi wczesniej zabezpieczyc surowe bajty.
+  bool replaceAll(const uint8_t *records, uint16_t n);
+
   // Jawne wyczyszczenie (komenda WIPE): formatuje takze CORRUPT/FOREIGN, nigdy NEWER.
   bool format();
 

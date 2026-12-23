@@ -334,7 +334,7 @@ build/pokebox_transfer.o: pokebox_transfer.cpp pokebox_transfer.h pokebox.h pet_
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 # --- Pelna kopia zapisu TBK5: tabela kluczy, budowa i walidacja obrazu ---
-BACKUP_TEST_OBJS = build/backup_tests.o build/backup_image.o $(filter-out build/pokebox_tests.o,$(POKEBOX_TEST_OBJS))
+BACKUP_TEST_OBJS = build/backup_tests.o build/backup_image.o build/backup_codec.o $(filter-out build/pokebox_tests.o,$(POKEBOX_TEST_OBJS))
 
 .PHONY: backup-test
 test: backup-test
@@ -348,5 +348,27 @@ build/backup_tests: $(BACKUP_TEST_OBJS)
 build/backup_tests.o: backup_tests.cpp backup_image.h backup_keys.h pokebox.h pet_team.h pet.h pet_slot.h stubs/FakeFlash.h stubs/Preferences.h | build
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-build/backup_image.o: backup_image.cpp backup_image.h backup_keys.h pokebox.h pet_team.h pet.h pet_slot.h stubs/Preferences.h | build
+build/backup_image.o: backup_image.cpp backup_codec.h backup_image.h backup_keys.h pokebox.h pet_team.h pet.h pet_slot.h stubs/Preferences.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+build/backup_codec.o: backup_codec.cpp backup_codec.h backup_image.h backup_keys.h pokebox.h pet_team.h pet.h pet_slot.h stubs/Preferences.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+# --- Przywracanie kopii: poczekalnia flash, dziennik i protokol USB ---
+BACKUP_RESTORE_OBJS = build/backup_restore_tests.o build/backup_restore.o build/backup_store.o build/backup_usb.o $(filter-out build/backup_tests.o,$(BACKUP_TEST_OBJS))
+BACKUP_RESTORE_DEPS = backup_restore.h backup_store.h backup_usb.h backup_codec.h backup_image.h backup_keys.h pokebox.h pokebox_flash.h pet_team.h pet.h pet_slot.h stubs/FakeFlash.h stubs/Preferences.h
+
+.PHONY: backup-restore-test
+test: backup-restore-test
+
+backup-restore-test: build/backup_restore_tests
+	./build/backup_restore_tests
+
+build/backup_restore_tests: $(BACKUP_RESTORE_OBJS)
+	$(CXX) $(CXXFLAGS) $(BACKUP_RESTORE_OBJS) -o $@
+
+build/backup_restore_tests.o: backup_restore_tests.cpp $(BACKUP_RESTORE_DEPS) | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+build/backup_restore.o build/backup_store.o build/backup_usb.o: build/%.o: %.cpp $(BACKUP_RESTORE_DEPS) | build
 	$(CXX) $(CXXFLAGS) -c $< -o $@

@@ -27,6 +27,10 @@
 #include "pokebox_flash_esp.h"
 #include "pokebox_transfer.h"
 #include "pokebox_view.h"
+#include "backup_usb.h"
+#include <esp_heap_caps.h>
+#include <esp_system.h>
+#include <nvs.h>
 #include "hold_confirm.h"
 #include "sdmon.h"
 #include "rtcbat.h"
@@ -81,9 +85,12 @@ TouchDrvCST92xx touch;
 #include "pvp_espnow_link.h"
 Pet pet;
 PetTeam petTeam(pet);
-EspPartitionFlash pokeboxFlash;
+EspPartitionFlash pokeboxFlash(0, PBX_FLASH_BYTES);
+EspPartitionFlash backupFlash(BackupStore::AREA_BYTES, BackupStore::STAGE_BYTES);  // za Pokeboksem
 Preferences pokeboxMarker;
 Pokebox pokebox(pokeboxFlash,pokeboxMarker);
+Preferences backupNvs, backupJournal;  // ta sama przestrzen co Pet; dziennik osobno, zeby reset gry go nie mylil
+BackupStore backupStore(backupFlash,pokeboxFlash,backupJournal,backupNvs,pokeboxMarker,pokebox);
 PvpEspNowLink exchangeRadio;
 Trade exchangeGame(petTeam,exchangeRadio);
 constexpr pocket::Rect chooseMember{72,341,106,46}, tradeMember{181,341,104,46}, freeMember{288,341,106,46};
@@ -380,6 +387,100 @@ bool staticScreenClean() {
   return false;
 }
 
+// ---------- kopia zapisu (backup_usb, backup_store) ----------
+
+static void showRestoreScreen(StrId title, StrId hint) {
+  screenOff = false;
+  panel->setBrightness(180);
+  pocket::View v{gfx->getFramebuffer()};
+  v.scene(false, false);
+  v.label(CX, 335, 370, 26, T(title), pocket::gold);
+  v.label(CX, 378, 330, 19, T(hint), pocket::ice);
+  gfx->flush();
+}
+
+static uint32_t freeNvsEntries() {
+  nvs_stats_t s;
+  return nvs_get_stats(nullptr, &s) == ESP_OK ? s.available_entries : 0;
+}
+
+static const char *backupBusy() {
+  if (pvpAppActive() || pvpAppRadioOn()) return "pvp";
+  if (exchangeGame.active() || exchangeGame.pending()) return "trade";
+  if (battleOpen || catchRing.active) return "battle";
+  if (pet.ceremony != CER_NONE) return "farewell";
+  if (pet.evolving()) return "evolution";
+  return nullptr;
+}
+
+static const BackupUsb::Platform BACKUP_PLATFORM = {
+  FW_VERSION,
+  [](const char *line) { Serial.println(line); },
+  rtcEpoch,
+  backupBusy,
+  freeNvsEntries,
+  [](size_t n) { return (uint8_t *)heap_caps_malloc(n, MALLOC_CAP_SPIRAM); },
+  [](uint8_t *p) { heap_caps_free(p); },
+  [] { showRestoreScreen(S_RESTORING, S_KEEP_POWER); },
+};
+BackupUsb backupUsb(BACKUP_PLATFORM, backupNvs, pet, petTeam, pokebox, backupStore);
+
+// true = polecenie kopii. Domyslny limit wysylania 0 ucialby dlugie linie, gdy komputer nie nadaza.
+static bool backupSerialCommand(const String &line) {
+  if (!line.startsWith("BK")) return false;
+  Serial.setTxTimeoutMs(1500);
+  const auto result = backupUsb.handle(line.c_str(), millis());
+  Serial.flush();
+  Serial.setTxTimeoutMs(0);
+  if (result == BackupUsb::RESTART) {
+    delay(150);
+    ESP.restart();
+  }
+  markUiDirty();
+  return result != BackupUsb::NOT_MINE;
+}
+
+static void wipeEverything() {
+  pokebox.begin();
+  Serial.printf("POKEBOX wipe %s\n", pokebox.format() ? "ok" : "skipped");
+  backupNvs.clear();
+  // dziennik na koncu: zanik zasilania w trakcie WIPE dokonczy przywracanie, zamiast uruchomic mieszanke
+  Serial.printf("BACKUP wipe %s\n", backupStore.clear() ? "ok" : "failed");
+  Serial.println("DONE");
+  delay(100);
+  ESP.restart();
+}
+
+// Konczy przywracanie zaczete przed restartem. Gdy nie da sie ani wpisac kopii, ani wrocic do starego
+// stanu, gra nie startuje: zapis bylby mieszanka dwoch zapisow.
+static void runPendingRestore() {
+  backupStore.begin();
+  if (backupStore.phase() == BackupStore::IDLE) return;
+  showRestoreScreen(S_RESTORING, S_KEEP_POWER);
+  const esp_reset_reason_t reason = esp_reset_reason();
+  const bool crashed = reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT;
+  uint8_t *buffer = BACKUP_PLATFORM.allocate(backup_image::MAX_BYTES);
+  const auto result = buffer ? backupStore.runPending(buffer, crashed) : BackupStore::BOOT_FAILED;
+  if (buffer) BACKUP_PLATFORM.release(buffer);
+  Serial.printf("BACKUP restore %s last=%u\n", result == BackupStore::BOOT_RESTART ? "done" : "FAILED", (unsigned)backupStore.last());
+  if (result != BackupStore::BOOT_FAILED) {
+    delay(50);
+    ESP.restart();
+  }
+  showRestoreScreen(S_RESTORE_FAILED, S_CONNECT_PC);
+  backupUsb.setFailed();
+  for (;;) {
+    if (Serial.available()) {
+      String line = Serial.readStringUntil('\n');
+      line.trim();
+      if (line == "WIPE") wipeEverything();
+      backupSerialCommand(line);
+    }
+    backupUsb.tick(millis());
+    delay(10);
+  }
+}
+
 void setup() {
   Serial.setRxBufferSize(8192);  // la transferencia a SD llega en bloques de 2 KB
   Serial.begin(115200);
@@ -423,9 +524,12 @@ void setup() {
   pinMode(TP_INT, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(TP_INT), touchIsr, FALLING);
 
+  backupNvs.begin("tamapoke", false);
+  backupJournal.begin("tpbackup", false);
+  pokeboxMarker.begin("pokebox", false);
+  runPendingRestore();  // przed wczytaniem gry
   pet.begin();
   petTeam.begin();  // zaraz po pet.begin(): konczy ewentualnie przerwana wymiane druzyny
-  pokeboxMarker.begin("pokebox", false);
   pokebox.begin();  // po petTeam.begin(): druzyna i aktywny sa zrodlem prawdy przy duplikatach
   unsigned pbxDup = pokebox_transfer::reconcile(petTeam, pokebox);
   Serial.printf("POKEBOX state=%u count=%u dup=%u\n", (unsigned)pokebox.state(), (unsigned)pokebox.count(), pbxDup);
@@ -593,6 +697,7 @@ void loop() {
   if (catchRing.active) updateCatchRing(millis(),false);
   pet.maintainCare();
   handleSerial();
+  backupUsb.tick(millis());
   pvpAppUpdate(now);
   if (pvpAppActive()) {
     cardDirty = true;
@@ -788,6 +893,7 @@ void handleSerial() {
   }
 #endif
   if(exchangeGame.active()) return;
+  if (backupSerialCommand(line)) return;
   if (sdSerialCommand(line)) return;
 #ifdef TAMAPOKE_SCREEN_CAPTURE
   // Render the actual starter pages on USB without choosing a starter or writing a save.
@@ -944,11 +1050,7 @@ void handleSerial() {
     pet.dbgRunawayReady();  // fuerza el estado "lista para escaparse" (test del boton)
     Serial.println("DONE");
   } else if (line == "WIPE") {
-    Serial.printf("POKEBOX wipe %s\n", pokebox.format() ? "ok" : "skipped");  // przed factoryReset: zanik zasilania nie zostawi starego Pokeboksu przy nowej grze
-    pet.factoryReset();     // borra NVS y reinicia -> partida nueva (eleccion de inicial)
-    Serial.println("DONE");
-    delay(100);
-    ESP.restart();
+    wipeEverything();  // zapis gry na koncu: zanik zasilania nie zostawi starego Pokeboksu przy nowej grze
   } else if (line == "REG") {
     Serial.printf("pokedex %u/%u:", pet.registeredCount(), DEX_COUNT);
     for (int i = 1; i <= DEX_COUNT; i++)

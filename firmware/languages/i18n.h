@@ -106,6 +106,8 @@ enum StrId : uint16_t {
   S_PBX_FULL, S_PBX_LOCKED, S_PBX_FAILED, S_PBX_PICK,
   // ochrona ulubionych i wypuszczanie przez przytrzymanie
   S_FAV_LOCK, S_HOLD,
+  // przywracanie kopii zapisu
+  S_RESTORING, S_KEEP_POWER, S_RESTORE_FAILED, S_CONNECT_PC,
   STR_COUNT
 };
 
