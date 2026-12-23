@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 
@@ -41,4 +42,10 @@ scripts["backup-ui.js"] = scripts["backup-ui.js"].replace("'./backup.js'", f"'./
 for name, text in scripts.items():
     (out / name).write_text(text)
 html = (web / "pages/index.html").read_text()
-(out / "index.html").write_text(html.replace("{{HASH}}", stamp).replace("{{VERSION}}", version).replace("{{NUMBER}}", version.split("-")[0]))
+html = html.replace("{{HASH}}", stamp).replace("{{VERSION}}", version).replace("{{NUMBER}}", version.split("-")[0])
+# Reject stale links even when the displayed version and firmware agree.
+for page in (html, (web / "world.html").read_text(), (root / "README.md").read_text()):
+    tags = re.findall(r"/releases/(?:tag|download)/v([\w.-]+)", page)
+    if not tags or set(tags) != {version}:
+        raise SystemExit(f"Release links {tags} do not match {version}")
+(out / "index.html").write_text(html)
