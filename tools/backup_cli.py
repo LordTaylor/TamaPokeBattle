@@ -13,6 +13,7 @@ import datetime
 import glob
 import pathlib
 import sys
+import termios
 import time
 import zlib
 
@@ -46,11 +47,11 @@ class Board:
                 answer = self.ask(f"BKINFO {self.nonce}", 1.0)
                 if answer.startswith(f"INFO n={self.nonce} "):
                     return fields(answer)
-            except (OSError, serial.SerialException):
+            except (OSError, termios.error):  # serial.SerialException is an OSError
                 self.close()
                 time.sleep(0.2)
             except BackupError:
-                pass
+                self.close()  # a link opened between two restarts stays silent forever
         raise BackupError("no answer: finish a trade on the board, or update the game to 1.38 or newer")
 
     def close(self):
@@ -123,6 +124,20 @@ class Board:
             self.retried(f"BKWRITE {at} {zlib.crc32(chunk):08x} {text}", "WRITE ")
         return crc
 
+    def decide(self, line, last_before):
+        """Sends the final command and returns BKINFO from after the restart."""
+        answered = True
+        try:
+            answer = self.ask(line, 20)
+        except (OSError, termios.error, BackupError):
+            answered = False  # the answer got lost, but the board may have decided already
+        if answered and answer.startswith("ERR "):
+            raise BackupError(f"the board refused: {answer[4:]}")
+        info = self.restart_and_wait()
+        if not answered and last_before == "applied" and info.get("last") == "applied":
+            raise BackupError("the answer was lost; check the game to see whether it changed")
+        return info
+
     def restart_and_wait(self):
         """After the decision the board restarts twice; the result is in BKINFO."""
         self.close()
@@ -166,7 +181,7 @@ def report(info, wanted):
     print(f"done: active={info['active']} team={info['team']} box={info['box']}")
 
 
-def restore(board, args):
+def restore(board, args, info):
     data = args.file.read_bytes()
     crc = board.upload(data)
     check = fields(board.command("BKCHECK", 10))
@@ -176,22 +191,22 @@ def restore(board, args):
     print(f"  after: active={check['active']} team={check['team']} box={check['box']}")
     if check["boxkept"] == "1":
         print(f"  this backup has no Pokebox: yours stays, {check['displaced']} current creature(s) move into it")
+    if check["damaged"] != "0":
+        print(f"  note: {check['damaged']} team slot(s) were already unreadable when this backup was made")
     confirm(args, "Replace the current game?")
     if not args.no_safety_copy:
         stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         save(board, args.file.with_name(f"before-restore-{stamp}.tbk"))
         board.upload(data)
-    board.command(f"BKCOMMIT {crc}", 20)
-    report(board.restart_and_wait(), "applied")
+    report(board.decide(f"BKCOMMIT {crc}", info.get("last")), "applied")
 
 
-def undo(board, args):
+def undo(board, args, info):
     before = fields(board.command("BKUNDO", 10))
     print(f"  now:   active={before['now_active']} team={before['now_team']} box={before['now_box']}")
     print(f"  after: active={before['active']} team={before['team']} box={before['box']}")
     confirm(args, "Undo the last restore?")
-    board.command(f"BKUNDO {before['crc']}", 20)
-    report(board.restart_and_wait(), "applied")
+    report(board.decide(f"BKUNDO {before['crc']}", info.get("last")), "applied")
 
 
 def main():
@@ -219,10 +234,10 @@ def main():
         elif args.command == "save":
             save(board, args.file)
         elif args.command == "restore":
-            restore(board, args)
+            restore(board, args, info)
         else:
-            undo(board, args)
-    except (BackupError, OSError) as problem:
+            undo(board, args, info)
+    except (BackupError, OSError, termios.error) as problem:
         sys.exit(f"error: {problem}")
     finally:
         board.close()

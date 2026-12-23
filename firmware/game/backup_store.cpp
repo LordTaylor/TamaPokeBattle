@@ -23,10 +23,21 @@ bool flashCrc(PokeboxFlash &flash, uint32_t at, size_t bytes, uint32_t &crc) {
 }  // namespace
 
 void BackupStore::begin() {
-  Journal read = {};
   j = Journal{};
-  if (journal.getBytesLength(JOURNAL_KEY) != sizeof(read) || journal.getBytes(JOURNAL_KEY, &read, sizeof(read)) != sizeof(read)) return;
-  if (read.version == VERSION && read.phase <= ROLLBACK && read.target <= 1 && read.check == crc32(&read, offsetof(Journal, check))) j = read;
+  if (!journal.isKey(JOURNAL_KEY)) return;
+  uint8_t raw[64] = {};
+  const size_t n = journal.getBytesLength(JOURNAL_KEY);
+  const bool read = n >= 2 && n <= sizeof(raw) && journal.getBytes(JOURNAL_KEY, raw, n) == n;
+  Journal got;
+  memcpy(&got, raw, sizeof(got));
+  if (read && n == sizeof(got) && got.version == VERSION && got.phase <= ROLLBACK && got.target <= 1 &&
+      got.check == crc32(&got, offsetof(Journal, check))) {
+    j = got;
+    return;
+  }
+  // Dziennik z innej wersji gry: bez pracy w toku nie przeszkadza (tracimy tylko cofniecie), ale rozpoczetej
+  // pracy nie wolno zignorowac, bo zapis moze byc mieszanka. Wersja i faza sa zawsze dwoma pierwszymi bajtami.
+  if (!read || raw[0] == VERSION || raw[1] != IDLE) j.phase = UNREADABLE;
 }
 
 // Rozstrzyga odczyt: zapis zgloszony jako nieudany mogl sie jednak utrwalic.
@@ -134,6 +145,7 @@ bool BackupStore::applyRetrying(Which which, uint8_t *buffer) {
 
 BackupStore::Boot BackupStore::runPending(uint8_t *buffer, bool crashed) {
   if (j.phase == IDLE) return BOOT_NOTHING;
+  if (j.phase == UNREADABLE) return BOOT_FAILED;
   Journal next = j;
   next.phase = IDLE;
   if (j.phase == APPLY) {

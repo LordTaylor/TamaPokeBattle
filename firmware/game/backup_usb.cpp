@@ -90,7 +90,8 @@ void BackupUsb::close() {
 }
 
 void BackupUsb::tick(uint32_t ms) {
-  if (buffer && ms - lastUse > IDLE_MS) close();
+  // ze znakiem: petla gry czyta zegar przed poleceniem, wiec ms bywa minimalnie starszy niz lastUse
+  if (buffer && (int32_t)(ms - lastUse) > (int32_t)IDLE_MS) close();
 }
 
 BackupUsb::Result BackupUsb::error(const char *why, const char *what) {

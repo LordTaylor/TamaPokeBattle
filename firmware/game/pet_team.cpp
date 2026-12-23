@@ -26,6 +26,8 @@ bool slotValid(const PetSlot &s) {
 uint32_t journalCrc(const Journal &j) { return petSlotCrc(&j, offsetof(Journal, crc)); }
 }  // namespace
 
+const char *PetTeam::storedKey(uint8_t i) { return SLOT_KEYS[i]; }
+
 PetTeam::Stored PetTeam::readStored(Preferences &prefs, uint8_t i, PetSlot &s) {
   memset(&s, 0, sizeof(s));
   if (!prefs.isKey(SLOT_KEYS[i])) return SLOT_ABSENT;

@@ -10,7 +10,7 @@ public:
   static constexpr uint32_t STAGE_BYTES = 3 * AREA_BYTES;
   static_assert(PBX_FLASH_BYTES <= AREA_BYTES && backup_image::MAX_BYTES <= AREA_BYTES, "an area holds one image");
 
-  enum Phase : uint8_t { IDLE, APPLY, ROLLBACK };
+  enum Phase : uint8_t { IDLE, APPLY, ROLLBACK, UNREADABLE };  // UNREADABLE: praca w toku, ale nie wiadomo jaka
   enum Last : uint8_t { LAST_NONE, LAST_APPLIED, LAST_ROLLED_BACK };
   enum Which : uint8_t { TARGET, PREVIOUS };
   enum Stage : uint8_t {

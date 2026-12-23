@@ -384,6 +384,23 @@ static void testFailures() {
     Storage s = b;
     EXPECT_EQ(start(s, true), BackupStore::BOOT_RESTART);
     EXPECT_TRUE(digest(s) == before);
+    s = b;
+    s.flash.failErase = true;
+    EXPECT_EQ(Console(s).resume(true), BackupStore::BOOT_FAILED);  // dziennik jest juz w fazie wycofania
+    s.flash.failErase = false;
+    EXPECT_EQ(Console(s).resume(true), BackupStore::BOOT_FAILED);
+    EXPECT_EQ(start(s), BackupStore::BOOT_RESTART);
+    EXPECT_TRUE(digest(s) == before);
+  }
+  {  // dziennik innej wersji gry: praca w toku zatrzymuje start, zakonczona nie przeszkadza
+    Storage s = b;
+    const uint8_t working[] = { 9, BackupStore::APPLY, 0, 0 }, finished[] = { 9, BackupStore::IDLE, 0, 0 };
+    s.journal.putBytes("job", working, sizeof(working));
+    EXPECT_EQ(Console(s).resume(), BackupStore::BOOT_FAILED);
+    EXPECT_EQ(commit(s, target), BackupStore::ST_PENDING);
+    s.journal.putBytes("job", finished, sizeof(finished));
+    EXPECT_EQ(Console(s).resume(), BackupStore::BOOT_NOTHING);
+    EXPECT_EQ(commit(s, target), BackupStore::ST_OK);
   }
   {  // dziennika nie da sie zamknac: bez restartu, nastepny start konczy prace
     Storage s = b;
@@ -420,6 +437,22 @@ static void testDamagedBoxUndo() {
   corruptBox(again);  // uszkodzony drugi raz: surowe bajty sa juz zajete
   EXPECT_EQ(undo(again), BackupStore::ST_RAW_IN_USE);
   EXPECT_EQ(start(again), BackupStore::BOOT_NOTHING);
+}
+
+// Slotu z nowszej gry ta wersja nie rozumie, ale cofniecie oddaje go bajt w bajt
+static void testUnknownTeamSlot() {
+  Storage a = game("ALFA", 1000, 4, 12), b = game("BETA", 5000, 2, 7);
+  const Bytes strange(60, 0x5C);
+  b.nvs.putBytes("team4", strange.data(), strange.size());
+  EXPECT_EQ(commit(b, targetFor(b, fileOf(a))), BackupStore::ST_OK);
+  EXPECT_EQ(start(b), BackupStore::BOOT_RESTART);
+  EXPECT_TRUE(!b.nvs.isKey("team4"));
+  EXPECT_EQ(undo(b), BackupStore::ST_OK);
+  EXPECT_EQ(start(b), BackupStore::BOOT_RESTART);
+  Bytes back(strange.size());
+  EXPECT_EQ(b.nvs.getBytesLength("team4"), strange.size());
+  b.nvs.getBytes("team4", back.data(), back.size());
+  EXPECT_TRUE(back == strange);
 }
 
 static int64_t keyOf(const Bytes &image, const char *name) {
@@ -593,6 +626,7 @@ static void testUsb() {
     char put[40];
     snprintf(put, sizeof(put), "BKPUT %u %08x", (unsigned)file.size(), (unsigned)crc32(file.data(), file.size()));
     u.ask(put);
+    u.usb.tick(gMockMillis - 1);  // zegar petli sprzed polecenia nie zwalnia bufora
     EXPECT_TRUE(u.ask(Usb::chunkLine(file, 1024, 100)) == "BK ERR gap");
     std::string bad = Usb::chunkLine(file, 0, 1024);
     bad[bad.size() - 9] ^= 1;
@@ -681,6 +715,7 @@ int main() {
   testRollback(true);
   testFailures();
   testDamagedBoxUndo();
+  testUnknownTeamSlot();
   testPrepare();
   testUsb();
   testBase64();
