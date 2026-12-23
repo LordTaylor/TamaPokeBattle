@@ -2,43 +2,13 @@
 #include "pin_config.h"
 #include "dex.h"
 #include "thumb_format.h"
+#include "asset_pack.h"
 #include <FS.h>
-#include <miniz.h>
-#if __has_include("region_assets.h")
-#include "region_assets.h"
-#endif
 #include <SD_MMC.h>
 
 bool sdReady = false;
 bool sdDirty = false;
 SdThumbs thumbs;
-
-// Keep the inflater off the ESP32 loop stack.
-static uint8_t *inflateAsset(const uint8_t *packed,size_t bytes,size_t length) {
-  if(!packed || !length || length>3*1024*1024) return nullptr;
-  auto *state=(tinfl_decompressor *)ps_malloc(sizeof(tinfl_decompressor));
-  uint8_t *out=(uint8_t *)ps_malloc(length);
-  if(!state || !out) { free(state); free(out); return nullptr; }
-  tinfl_init(state);
-  size_t used=bytes,written=length;
-  auto status=tinfl_decompress(state,packed,&used,out,out,&written,
-      TINFL_FLAG_PARSE_ZLIB_HEADER|TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
-  free(state);
-  if(status!=TINFL_STATUS_DONE || written!=length || used!=bytes) { free(out); return nullptr; }
-  return out;
-}
-
-static uint8_t *builtIn(unsigned index,uint32_t &size) {
-#if __has_include("region_assets.h")
-  static_assert(sizeof(regionParts)/sizeof(regionParts[0])==DEX_COUNT*2+1,"repack region assets");
-  const auto &p=regionParts[index];
-  size=p[2];
-  return inflateAsset(regionData+p[0],p[1],size);
-#else
-  (void)index; (void)size;
-  return nullptr;
-#endif
-}
 
 static uint8_t *readBlob(const char *path,uint32_t &size) {
   File f=SD_MMC.open(path,FILE_READ);
@@ -79,7 +49,7 @@ bool PmdMon::load(uint16_t dexNum, bool shiny) {
       blob=readBlob(path,size);
     }
   } else if(sdReady) blob=regionSprite(dexNum,shiny,size);
-  if(!blob) blob=builtIn(dexNum*2-1+shiny,size);
+  if(!blob) blob=asset_pack::load(dexNum*2-1+shiny,size);
   if(!blob || size<7 || memcmp(blob,"TPK2",4)!=0) { unload(); return false; }
 
   uint8_t nActs = blob[4];
@@ -140,7 +110,7 @@ bool SdThumbs::load() {
   unload();
   uint32_t size=0;
   uint16_t parsedCount=0;
-  data=builtIn(0,size);
+  data=asset_pack::load(0,size);
   if(!data && sdReady) data=readBlob("/mons/t984.bin",size);
   if(!data && sdReady) data=readBlob("/mons/thumbs.bin",size);
   if(!data || !validateThumbBlob(data,size,DEX_COUNT,&parsedCount)) {

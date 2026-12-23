@@ -24,25 +24,25 @@ for i,(part,offset,size,length) in enumerate(struct.iter_unpack("<IIII",index)):
 PY
 python3 tools/pack_regions.py "$stage/sdcard" "$stage/assets"
 bash tools/stage_sketch.sh "$stage/TamaPoke"
-cp "$stage/assets/region_assets.h" "$stage/TamaPoke/"
 maps="-ffile-prefix-map=$HOME=/builder -ffile-prefix-map=/$HOME=/builder -ffile-prefix-map=$stage=/build"
 arduino-cli compile --clean --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB \
   --build-property "compiler.cpp.extra_flags=$maps -DTAMAPOKE_GEN3_RELEASE" \
   --build-property "compiler.c.extra_flags=$maps" \
   --build-path "$stage/build" "$stage/TamaPoke"
 python3 tools/size_report.py "$stage/build/TamaPoke.ino.bin"
+cp "$stage/assets/graphics.bin" "$stage/build/"
 python3 - "$stage/build" <<'PY'
 import sys,json
 from pathlib import Path
 root=Path(sys.argv[1])
-files=['TamaPoke.ino.bootloader.bin','TamaPoke.ino.partitions.bin','boot_app0.bin','TamaPoke.ino.bin']
+files=['TamaPoke.ino.bootloader.bin','TamaPoke.ino.partitions.bin','boot_app0.bin','TamaPoke.ino.bin','graphics.bin']
 manifest=json.loads(Path('web/manifest-world.json').read_text())
-app=(root/files[-1]).read_bytes()
+app=(root/files[3]).read_bytes()
 assert str(Path.home()).encode() not in app
 assert manifest['version'].encode() in app and len(app)<=0x300000
 assert not any(x in app for x in [b'TRADETEST',b'TRADECHECK',b'TESTMON',b'TESTEVO',b'FRAME REGION'])
 parts=manifest['builds'][0]['parts']
-assert [p['offset'] for p in parts]==[0,32768,57344,65536]
+assert [p['offset'] for p in parts]==[0,32768,57344,65536,0x710000]
 for name,part in zip(files,parts):
     dest=Path('web')/part['path']
     dest.parent.mkdir(parents=True,exist_ok=True)

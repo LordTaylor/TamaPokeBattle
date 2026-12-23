@@ -1,4 +1,4 @@
-"""Stage only the public World installer and its four firmware parts."""
+"""Stage only the public World installer and its five firmware parts."""
 import argparse
 import json
 from pathlib import Path
@@ -14,13 +14,13 @@ data = json.loads(manifest.read_text())
 version = data["version"]
 build, = data["builds"]
 parts = build["parts"]
-if build["chipFamily"] != "ESP32-S3" or [p["offset"] for p in parts] != [0, 32768, 57344, 65536]:
+if build["chipFamily"] != "ESP32-S3" or [p["offset"] for p in parts] != [0, 32768, 57344, 65536, 7405568]:
     raise SystemExit("Unexpected board or flash layout")
 if out.exists() and any(out.iterdir()):
     raise SystemExit("Choose an empty output directory")
 (out / "firmware").mkdir(parents=True, exist_ok=True)
-for part, suffix, limit in zip(parts, ["bootloader", "partitions", "boot_app0", "app"],
-                               [32768, 4096, 8192, 3145728]):
+for part, suffix, limit in zip(parts, ["bootloader", "partitions", "boot_app0", "app", "graphics"],
+                               [32768, 4096, 8192, 3145728, 4194304]):
     path = part["path"]
     if path != f"firmware/tamapoke-{version}-{suffix}.bin" or Path(path).parent != Path("firmware"):
         raise SystemExit("Invalid image path")
