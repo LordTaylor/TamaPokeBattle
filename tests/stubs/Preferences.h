@@ -31,6 +31,13 @@ public:
     return values.erase(k) + blobs.erase(k) > 0;
   }
 
+  std::vector<std::string> keys() const {
+    std::vector<std::string> out;
+    for (const auto &v : values) out.push_back(v.first);
+    for (const auto &b : blobs) out.push_back(b.first);
+    return out;
+  }
+
   bool isKey(const char *key) const {
     std::string k(key);
     return values.count(k) || blobs.count(k);

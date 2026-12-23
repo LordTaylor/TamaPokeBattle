@@ -332,3 +332,21 @@ build/pokebox.o: pokebox.cpp pokebox.h pokebox_flash.h pet_slot.h | build
 
 build/pokebox_transfer.o: pokebox_transfer.cpp pokebox_transfer.h pokebox.h pet_team.h pet.h pet_slot.h | build
 	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+# --- Pelna kopia zapisu TBK5: tabela kluczy, budowa i walidacja obrazu ---
+BACKUP_TEST_OBJS = build/backup_tests.o build/backup_image.o $(filter-out build/pokebox_tests.o,$(POKEBOX_TEST_OBJS))
+
+.PHONY: backup-test
+test: backup-test
+
+backup-test: build/backup_tests
+	./build/backup_tests
+
+build/backup_tests: $(BACKUP_TEST_OBJS)
+	$(CXX) $(CXXFLAGS) $(BACKUP_TEST_OBJS) -o $@
+
+build/backup_tests.o: backup_tests.cpp backup_image.h backup_keys.h pokebox.h pet_team.h pet.h pet_slot.h stubs/FakeFlash.h stubs/Preferences.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+build/backup_image.o: backup_image.cpp backup_image.h backup_keys.h pokebox.h pet_team.h pet.h pet_slot.h stubs/Preferences.h | build
+	$(CXX) $(CXXFLAGS) -c $< -o $@
