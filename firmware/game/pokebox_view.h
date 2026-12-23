@@ -5,7 +5,7 @@
 // Widok Pokeboksu: posortowane indeksy rekordow w RAM. Nigdy nie zmienia zapisu.
 namespace pokebox_view {
 
-enum Sort : uint8_t { SORT_NUMBER, SORT_LEVEL, SORT_NAME, SORT_COUNT };
+enum Sort : uint8_t { SORT_NUMBER, SORT_LEVEL, SORT_NAME, SORT_RECENT, SORT_COUNT };
 
 // 0 = wszystkie, 1 = ulubione, 2 = shiny, dalej kolejne krainy
 constexpr uint8_t FILTER_ALL = 0, FILTER_FAVORITE = 1, FILTER_SHINY = 2, FILTER_REGION = 3;

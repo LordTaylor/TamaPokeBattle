@@ -36,6 +36,7 @@
 #include <nvs.h>
 #include "hold_confirm.h"
 #include "sdmon.h"
+#include "asset_pack.h"
 #include "rtcbat.h"
 #include "pvp_ui.h"
 #include "power_status.h"
@@ -95,7 +96,7 @@ Pokebox pokebox(pokeboxFlash,pokeboxMarker);
 Preferences backupNvs, backupJournal;  // ta sama przestrzen co Pet; dziennik osobno, zeby reset gry go nie mylil
 BackupStore backupStore(backupFlash,pokeboxFlash,backupJournal,backupNvs,pokeboxMarker,pokebox);
 PvpEspNowLink exchangeRadio;
-Trade exchangeGame(petTeam,exchangeRadio);
+Trade exchangeGame(petTeam,exchangeRadio,&pokebox);
 constexpr pocket::Rect chooseMember{72,341,106,46}, tradeMember{181,341,104,46}, freeMember{288,341,106,46};
 constexpr pocket::Rect resumeTrade{119,341,228,46};  // 5 pokeboli obok aktywnego stworka (NVS)
 
@@ -135,9 +136,9 @@ bool kbOpen = false;          // teclado para renombrar al bicho
 char nameBuf[12] = "";
 uint8_t nameLen = 0;
 uint8_t kbTarget = 0;  // 0 = imie stworka, 1 = nick trenera (PvP)
-#define CARD_COUNT 12
+#define CARD_COUNT 13
 wardrobe::Picker hats;
-uint8_t cardPage = 0;         // 0 perfil ... 7 expedicion, 8 pasos/trail, 9 walka PvP, 10 druzyna, 11 Pokebox
+uint8_t cardPage = 0;         // 0 perfil ... 7 expedicion, 8 pasos/trail, 9 walka PvP, 10 druzyna, 11 Pokebox, 12 przygoda
 uint8_t boxPage = 0;
 uint8_t boxSort = 0;          // 0 dex, 1 tipo, 2 criados primero
 bool expeditionTrainChoiceOpen = false;
@@ -215,7 +216,7 @@ BattleRuntime battleRun = {};
 BattleTurnResult battleTurn = {};
 BattleAction battleLastAction = BATTLE_ATTACK;
 BattleReward battleReward = {};
-char battleMsg[28] = "";
+char battleMsg[48] = "";
 bool battleCatchOffered = false;
 bool battleCatchTried = false;
 bool battleCatchDone = false;
@@ -254,7 +255,7 @@ uint32_t nextPetEventEligible = 0;
 uint32_t lastPetEventCheck = 0;
 uint8_t petEventType = PET_EVENT_BERRY;
 uint32_t petEventFeedbackUntil = 0;
-char petEventMsg[18] = "";
+char petEventMsg[48] = "";
 uint32_t morningUntil = 0;
 uint32_t eggWiggleUntil = 0;
 
@@ -268,6 +269,16 @@ bool overlayNeedsRedraw();
 void flushStampedFrame();
 void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny = -1);
 void startBattle();
+int16_t rollWild();
+bool rollShiny();
+void lockTouchBrief(uint16_t ms = 160);
+void handleTouch();
+void typeText(char *buf, size_t len, const DexEntry &d);
+const char *battleTypeName(uint8_t type);
+void drawPocketMon(PmdMon &m, int dex, int x, int y, int w, int h, uint8_t hat);
+#define CX 233  // centro de la pantalla redonda
+uint32_t lastInteract = 0;
+#include "adventure_app.h"
 
 // las 9 especies con sprite propio en flash (respaldo sin SD): dex -> indice
 int flashIdxForDex(int16_t dex) {
@@ -275,7 +286,6 @@ int flashIdxForDex(int16_t dex) {
   return (dex >= 1 && dex <= 9) ? IDX[dex] : -1;
 }
 
-#define CX 233  // centro de la pantalla redonda
 #define CY 233
 #define PET_CY 202  // centro vertical del sprite
 
@@ -327,7 +337,6 @@ uint32_t perfRenderLastMs = 0, perfRenderMaxMs = 0;
 uint32_t perfLoopLastMs = 0, perfLoopMaxMs = 0;
 uint32_t perfRenderCount = 0, perfRenderSkipCount = 0;
 // proteccion del AMOLED: atenuado por inactividad
-uint32_t lastInteract = 0;
 uint8_t dimStage = 0;        // 0 despierto, 1 atenuado (90s), 2 casi apagado (5min)
 bool swallowGesture = false; // el toque que despierta no acciona nada
 uint32_t ignoreTouchUntil = 0;
@@ -354,7 +363,7 @@ void markUiDirty() {
   galleryDirty = true;
 }
 
-void lockTouchBrief(uint16_t ms = 160) {
+void lockTouchBrief(uint16_t ms) {
   uint32_t until = millis() + ms;
   if (until > ignoreTouchUntil) ignoreTouchUntil = until;
   wasPressed = false;
@@ -597,6 +606,7 @@ void setup() {
   pet.begin();
   petTeam.begin();  // zaraz po pet.begin(): konczy ewentualnie przerwana wymiane druzyny
   pokebox.begin();  // po petTeam.begin(): druzyna i aktywny sa zrodlem prawdy przy duplikatach
+  adventure.begin();
   unsigned pbxDup = pokebox_transfer::reconcile(petTeam, pokebox);
   Serial.printf("POKEBOX state=%u count=%u dup=%u\n", (unsigned)pokebox.state(), (unsigned)pokebox.count(), pbxDup);
   Serial.printf("SAVE %s spec=%d lv=%u wins=%u losses=%u streak=%u\n",
@@ -604,6 +614,10 @@ void setup() {
                 pet.speciesId, pet.level(), pet.battleWins, pet.battleLosses, pet.battleStreak);
   sdBegin();
   thumbs.load();
+  if (!thumbs.loaded && !asset_pack::ready()) {  // wgrano sama aplikacje, bez piatego pliku
+    snprintf(petEventMsg, sizeof(petEventMsg), "%s", W(W_NO_GRAPHICS));
+    petEventFeedbackUntil = millis() + 15000;
+  }
 
   // reloj real: aplica el tiempo que estuvo apagado
   rtcBegin();
@@ -728,6 +742,8 @@ void loop() {
     exchangeGame.tick(now);
     if(exchangeGame.testing()) handleSerial();
     else {
+      if(before!=exchangeGame.state() && exchangeGame.state()==Trade::Success)
+        adventure.note(ALBUM_TRADE,exchangeGame.take().speciesId);
       if(before!=exchangeGame.state() || uid!=exchangeGame.take().uid) {
         cardDirty=true;
         lockTouchBrief(350);
@@ -739,6 +755,11 @@ void loop() {
       }
       handleTouch();
     }
+    if(!exchangeGame.active()) cardDirty=true;  // zapomniany ekran wymiany sam wylaczyl radio
+    delay(3);
+    return;
+  }
+  if (partyLoop(now)) {
     delay(3);
     return;
   }
@@ -789,7 +810,12 @@ void loop() {
   if (walked) {
     pet.applyWalk(walked, rtcEpoch());
     trackStepEncounter(walked);
-    if (cardOpen && (cardPage == 7 || cardPage == 9)) cardDirty = true;
+    if (adventure.walk(walked)) {
+      sfxPlay(SFX_EXPEDITION_FOUND);
+      snprintf(petEventMsg, sizeof(petEventMsg), "%s", W(W_EGG_READY));
+      petEventFeedbackUntil = now + 4000;
+    }
+    if (cardOpen && (cardPage == 7 || cardPage == 9 || cardPage == ADV_PAGE)) cardDirty = true;
   }
   if ((pet.stepsToday != stepsBefore || pet.stepDay != stepDayBefore) &&
       cardOpen && cardPage == 8) cardDirty = true;
@@ -851,9 +877,24 @@ void loop() {
   // activo persiste igual por los guardados de cada accion (comer/jugar/...).
   if (pet.savePending() && !pvpAppActive() && (screenOff || dimStage >= 1 || pet.sleeping)) {
     pet.flushSave();
+    adventure.flush();
   }
 
   backupCardTick(now);
+
+  static bool wasEvolving = false;
+  if (pet.evolving() && !wasEvolving) adventure.note(ALBUM_EVOLVE, pet.speciesId);
+  wasEvolving = pet.evolving();
+  static uint32_t lastGoals = 0;
+  if (now - lastGoals > 5000 && !petEventFeedbackUntil && mainScreenReadyForWild()) {
+    lastGoals = now;
+    const Goal g = adventure.checkGoals();
+    if (g != GOAL_COUNT) {
+      snprintf(petEventMsg, sizeof(petEventMsg), "%s: %s", W(W_A_GOAL), W(advui::goalText(g)));
+      petEventFeedbackUntil = now + 3500;
+      sfxPlay(SFX_MEDAL);
+    }
+  }
 
   // anota la hora real cada 30 s (se persiste en cada save del juego)
   static uint32_t lastClock = 0;
@@ -960,7 +1001,7 @@ void handleSerial() {
     return;
   }
 #endif
-  if(exchangeGame.active()) return;
+  if(exchangeGame.active() || party.active()) return;
   if (backupSerialCommand(line)) return;
   if (sdSerialCommand(line)) return;
 #ifdef TAMAPOKE_SCREEN_CAPTURE
@@ -1441,7 +1482,7 @@ void openStepsCard();
 void drawStepsHud();
 
 void onSwipeV(int dir) {
-  if(exchangeGame.active()) return;
+  if(exchangeGame.active() || party.active()) return;
   if (cardOpen && hats.active) {
     hats.active=false;
     cardDirty=true;
@@ -1486,7 +1527,7 @@ void closeGalleryDetail() {
 }
 
 void onSwipe(int dir) {
-  if(exchangeGame.active()) return;
+  if(exchangeGame.active() || party.active()) return;
   if (cardOpen && hats.active) {
     hats.step(-dir);
     cardDirty=true;
@@ -1506,10 +1547,11 @@ void onSwipe(int dir) {
   if (gameOpen || kbOpen || clockOpen || battleOpen) return;
   if (cardOpen) {  // dentro de la ficha: cambiar paginas
     if (pvpAppActive()) { pvpAppSwipe(dir); return; }
+    if (cardPage == ADV_PAGE && adventureStep(-dir)) { lockTouchBrief(); return; }
     int p = (int)cardPage + (dir > 0 ? -1 : 1);  // izquierda avanza
     uint8_t old = cardPage;
     cardPage = (uint8_t)((p + CARD_COUNT) % CARD_COUNT);  // wraps in both directions
-    if (cardPage != old) { pvpCardResetSub(); teamCardReset(); bagOpen=false; expeditionTrainChoiceOpen = false; cardDirty = true; sfxPlay(SFX_MENU); }
+    if (cardPage != old) { pvpCardResetSub(); teamCardReset(); advReset(); bagOpen=false; expeditionTrainChoiceOpen = false; cardDirty = true; sfxPlay(SFX_MENU); }
     return;
   }
   if (!galleryOpen) {
@@ -1543,11 +1585,11 @@ void onSwipe(int dir) {
 }
 
 static constexpr pocket::Rect GAME_MENU_TILES[] = {
-  {68,115,157,72},{241,115,157,72},{68,206,157,72},{241,206,157,72},{91,301,284,62}
+  {68,115,157,72},{241,115,157,72},{68,206,157,72},{241,206,157,72},{68,297,157,66},{241,297,157,66}
 };
 
 int8_t gameMenuHit(int16_t x, int16_t y) {
-  for(int i=0;i<5;i++) if(GAME_MENU_TILES[i].hit(x,y)) return i;
+  for(int i=0;i<6;i++) if(GAME_MENU_TILES[i].hit(x,y)) return i;
   return -1;
 }
 
@@ -1558,10 +1600,12 @@ void startGameMenuChoice(uint8_t idx) {
     case 2: startMemoGame(); break;
     case 3: startCleanGame(); break;
     case 4: startTypeGame(); break;
+    case 5: gameMenuOpen = false; openAdventure(); sfxPlay(SFX_MENU); break;
   }
 }
 
 void onTap(int16_t x, int16_t y) {
+  if (party.active()) { partyTap(x, y); return; }
   if(exchangeGame.active()) {
     if(balls::accept.hit(x,y)) exchangeGame.confirm();
     else if(balls::cancel.hit(x,y)) {
@@ -1633,7 +1677,7 @@ void onTap(int16_t x, int16_t y) {
     if (hats.active) {
       auto result = hats.tap(x,y);
       if (result == wardrobe::Picker::Ignore) return;
-      if (result == wardrobe::Picker::Save) pet.setHat(hats.preview);
+      if (result == wardrobe::Picker::Save) { pet.setHat(hats.preview); pet.setCompanion(hats.extra); }
       cardDirty=true;
       sfxPlay(result == wardrobe::Picker::Save ? SFX_ITEM_USE : SFX_TAP);
       lockTouchBrief(140);
@@ -1648,6 +1692,7 @@ void onTap(int16_t x, int16_t y) {
     if (pages::back.hit(x,y)) {
       if(cardPage==9 && pvpCardTap(x,400)) return;
       if(cardPage==7 && bagOpen) { bagOpen=false; cardDirty=true; }
+      else if(cardPage==ADV_PAGE && adventureBack()) cardDirty=true;
       else { cardOpen=false; teamCardReset(); pvpCardResetSub(); markUiDirty(); }
       lockTouchBrief();
       sfxPlay(SFX_TAP);
@@ -1655,7 +1700,9 @@ void onTap(int16_t x, int16_t y) {
     }
     if (cardPage == 0 && wardrobe::open.hit(x,y)) {
       if (!pet.isEgg()) {
-        hats.begin(pet.hat);
+        uint16_t open = 0;
+        for (uint8_t i = 1; i < COMP_COUNT; i++) open |= (uint16_t)(adventure.companionUnlocked(i) << i);
+        hats.begin(pet.hat, pet.companion(), open);
         cardDirty = true;
         sfxPlay(SFX_MENU);
         lockTouchBrief();
@@ -1744,6 +1791,8 @@ void onTap(int16_t x, int16_t y) {
       // handled by the team card page
     } else if (cardPage == 11 && pokeboxCardTap(x, y)) {
       // handled by the Pokebox card page
+    } else if (cardPage == ADV_PAGE && y < 396) {
+      adventureTap(x, y);
     } else if (y >= 400) {
       cardOpen = false;
       markUiDirty();
@@ -2352,7 +2401,7 @@ void render() {
       pocket::View v{gfx->getFramebuffer()};
       v.panel({63,149,340,178},23,pocket::ink);
       char q[56];
-      snprintf(q,sizeof q,gLang==LANG_PL?"Wypuścić %s?":T(S_RELEASE_FMT),dexName(pet.speciesId));
+      snprintf(q,sizeof q,gLang==LANG_PL?"Wypuścić %s?":T(S_RELEASE_FMT),pet.nick[0]?pet.nick:dexName(pet.speciesId));
       v.label(CX,184,307,21,q);
       if(gLang==LANG_PL) v.label(CX,218,292,17,"Nie wróci do drużyny.",pocket::gold);
       balls::holdButton(v,releaseYes,T(S_HOLD),releaseHold.percent(millis()));
@@ -2374,7 +2423,7 @@ void render() {
 void drawGameMenu() {
   gameMenuDirty=false;
   pocket::View v{gfx->getFramebuffer()};
-  const char *names[]={T(S_GAME_BALL),T(S_GAME_CATCH),T(S_GAME_MEMO),T(S_GAME_CLEAN),T(S_GAME_TYPE)};
+  const char *names[]={T(S_GAME_BALL),T(S_GAME_CATCH),T(S_GAME_MEMO),T(S_GAME_CLEAN),T(S_GAME_TYPE),W(W_ADVENTURE)};
   pages::games(v,names,GAME_MENU_TILES);
 }
 
@@ -3278,7 +3327,7 @@ void maybeAskTrainerName() {
 void offerWildPrompt(uint32_t now, int16_t cand) {
   wildPromptDex = cand;
   wildPromptLevel = wildLevelFor(pet.level(), (uint8_t)random(100));
-  wildPromptShiny = (random(4096) < pet.stepShinyChancePer4096());
+  wildPromptShiny = rollShiny();
   wildPromptUntil = now + WILD_PROMPT_MS;
   scheduleNextWild(now);
   sfxPlay(SFX_MENU);
@@ -3298,7 +3347,7 @@ bool maybeOfferStepEncounter(uint32_t now) {
   if (!mainScreenReadyForWild()) return false;
   stepEncounterPending = false;
   stepsToEncounter = stepEncounterGoal((uint8_t)random(100));
-  offerWildPrompt(now, pickWildSpecies(random(10000000), currentDayPhase()));
+  offerWildPrompt(now, rollWild());
   return true;
 }
 
@@ -3312,7 +3361,7 @@ void maybeOfferWildEncounter(uint32_t now) {
   lastWildCheck = now;
   if (deadlineActive(now, nextWildEligible)) return;
   if (!mainScreenReadyForWild()) return;
-  int16_t cand = pickWildSpecies(random(10000000), currentDayPhase());
+  int16_t cand = rollWild();
   uint8_t phase = currentDayPhase();
   uint8_t chance = (phase == 3) ? 4 : (phase == 0 ? 7 : 8);
   if (phase == 3 && cand >= 1 && cand <= DEX_COUNT) {
@@ -3418,6 +3467,8 @@ void closeBattle() {
   battleRespectCatch = false;
   catchRing = {};
   wildPmd.unload();
+  if (leagueFight >= 0) openAdventure(ADV_LEAGUE);
+  leagueFight = -1;
   markUiDirty();
   lockTouchBrief();
 }
@@ -3430,12 +3481,11 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
     battleDex = forcedDex;
     battleLevel = forcedLevel ? forcedLevel : wildLevelFor(pet.level(), (uint8_t)random(100));
   } else {
-    uint32_t speciesRoll = random(10000000);
     uint8_t levelRoll = random(100);
-    battleDex = pickWildSpecies(speciesRoll, currentDayPhase());
+    battleDex = rollWild();
     battleLevel = wildLevelFor(pet.level(), levelRoll);
   }
-  battleShiny = forcedShiny < 0 ? (random(4096) < pet.stepShinyChancePer4096()) : forcedShiny != 0;
+  battleShiny = forcedShiny < 0 ? rollShiny() : forcedShiny != 0;
   battlePlayer = petBattleStats();
   battleEnemy = wildBattleStats(battleDex, battleLevel);
   battleEnemy.hp = 0;
@@ -3456,6 +3506,9 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
   battleStoreFailed = false;
   battleRespectCatch = false;
   catchRing = {};
+  leagueFight = -1;
+  battleLoot = BAG_COUNT;
+  battleBall = BAG_COUNT;
   battleResolved = false;
   battleOpen = true;
   battleDirty = true;
@@ -3471,11 +3524,20 @@ void startBattle() {
 
 void finishBattle() {
   if (battleResolved) return;
+  if (leagueFight >= 0 && battleTurn.playerWon && nextLeagueRound()) return;
   battleResolved = true;
   battleDirty = true;
+  if (leagueFight >= 0) {  // osobny wynik: bez nagrod i licznikow dzikich walk
+    battleReward = {};
+    adventure.leagueResult((uint8_t)leagueFight, battleTurn.playerWon, leagueFirstWin);
+    sfxPlay(battleTurn.playerWon ? SFX_BATTLE_WIN : SFX_BATTLE_LOSS);
+    return;
+  }
   if (battleTurn.playerWon) {
     bool closeWin = battleRun.playerHp <= battleRun.playerMaxHp / 3;
     battleReward = pet.applyBattleWin(battleDex, closeWin);
+    adventure.met(battleDex);
+    battleLoot = adventure.battleLoot((uint8_t)random(100));
     battleCatchOffered = wildCatchEligible(battleDex);
     battleRespectCatch = false;
     sfxPlay(SFX_BATTLE_WIN);
@@ -3535,7 +3597,12 @@ void updateCatchRing(uint32_t now,bool pressed) {
   CatchRing::Result result=catchRing.poll(now,pressed);
   if (result==CatchRing::Waiting) return;
   battleCatchDone=true;
+  const bool isNew=!dexKnown(battleDex);
   battleCatchSuccess=pet.resolveWildCatch(battleDex,result==CatchRing::Hit,battleRespectCatch,battleShiny);
+  if(battleCatchSuccess) {
+    adventure.caught(battleDex,isNew,battleShiny);
+    if(battleRespectCatch) adventure.met(battleDex);  // po wygranej seria jest juz policzona
+  }
   battleKeepPending=battleCatchSuccess;
   battleStoreFailed=false;
   battleFresh={};
@@ -3572,11 +3639,23 @@ void battleTap(int16_t x, int16_t y) {
     }
     if (battleCatchOffered && !battleCatchDone) {
       if (pages::catchNow.hit(x,y)) {
-        if (catchRing.begin(battleDex,pet.stepCatchBonus(),millis())) {
+        // kula znika w chwili rzutu; pierwsza bezplatna proba zostaje bez zmian
+        const uint8_t width = battleBall == BAG_GREAT_BALL ? 10 : battleBall == BAG_GOOD_BALL ? 5 : 0;
+        if (width && !adventure.take((BagItem)battleBall)) { battleBall = BAG_COUNT; battleDirty = true; return; }
+        if (catchRing.begin(battleDex,pet.stepCatchBonus(),millis(),width)) {
           battleCatchTried=true;
           battleDirty=true;
           sfxPlay(SFX_TAP);
         }
+        return;
+      }
+      if (ballChoice.hit(x,y)) {
+        const uint8_t order[] = { BAG_COUNT, BAG_GOOD_BALL, BAG_GREAT_BALL };
+        int at = battleBall == BAG_COUNT ? 0 : battleBall == BAG_GOOD_BALL ? 1 : 2;
+        do at = (at + 1) % 3; while (at && !adventure.items((BagItem)order[at]));
+        battleBall = order[at];
+        battleDirty = true;
+        sfxPlay(SFX_TAP);
         return;
       }
       if (pages::leave.hit(x,y)) {
@@ -3737,6 +3816,12 @@ void drawWildPrompt() {
   snprintf(name,sizeof name,"%s%s  %s %u",wildPromptShiny?"*":"",dexName(wildPromptDex),
            gLang==LANG_PL?"Poz.":"Lv.",wildPromptLevel);
   v.label(CX,207,306,19,name);
+  const Chain &row = adventure.chain();
+  if (row.count > 1 && row.species == wildPromptDex) {
+    char s[24];
+    snprintf(s, sizeof s, "x%u", row.count + 1U);
+    v.label(334,155,60,24,s,pocket::mint);
+  }
   v.button({93,226,280,44},T(S_FIGHT),pocket::gold);
   v.button({93,278,280,44},T(S_LATER),pocket::ice);
 }
@@ -3767,8 +3852,9 @@ void drawPetEvent() {
     pen.setTextColor(UI_BAR_WARN);
     pen.setTextSize(2);
     pocket::View feedback{gfx->getFramebuffer()};
-    feedback.panel({122,224,222,32},14,pocket::ink);
-    feedback.label(CX,240,210,16,petEventMsg,pocket::gold);
+    const bool longText=strlen(petEventMsg)>17;  // cele i komunikaty z przygody
+    feedback.panel(longText?pocket::Rect{63,222,340,36}:pocket::Rect{122,224,222,32},14,pocket::ink);
+    feedback.label(CX,240,longText?326:210,longText?18:16,petEventMsg,pocket::gold);
   }
 }
 
@@ -3816,7 +3902,7 @@ void renderBattle() {
     typeText(types,sizeof types,DEX_TBL[battleDex]);
     snprintf(foe,sizeof foe,"%s%s",battleShiny?"*":"",dexName(battleDex));
     view.fighter(333,foe,battleLevel,battleRun.enemyHp,battleRun.enemyMaxHp,types,pet.isCaught(battleDex));
-    drawPocketMon(pmd,pet.speciesId,127,249,110,pet.hat?85:98,pet.hat);
+    drawPocketMon(pmd,pet.speciesId,127,249,110,pet.hat?85:98,pet.look());
     drawPocketMon(wildPmd,battleDex,339,249,110,98,false);
     if(!battleResolved) {
       view.battleControls(battleRun,battlePlainMoves,
@@ -3824,17 +3910,27 @@ void renderBattle() {
         battleMsg,battleTurn.enemyDamage);
     } else {
       view.label(CX,43,243,25,battleTurn.playerWon?T(S_WIN):T(S_LOSS),pocket::ink);
-      char rounds[36],damage[48],reward[28]={};
+      char rounds[36],damage[48],reward[72]={};
       snprintf(rounds,sizeof rounds,T(S_ROUNDS_FMT),battleRun.round);
       snprintf(damage,sizeof damage,T(S_DAMAGE_FMT),battleRun.playerDamageTotal,battleRun.enemyDamageTotal);
-      view.label(CX,306,330,19,rounds,pocket::ice);
+      view.label(CX,302,330,19,rounds,pocket::ice);
       const char *line=damage,*message=reward;
       if(battleCatchDone && battleCatchTried) {
         message=battleCatchSuccess?T(S_CAUGHT_OK):T(S_ESCAPED);
         if(battleCatchSuccess) line=battleKept?T(S_KEPT):battleBoxed?T(S_PBX_STOWED):pocket::caption(pocket::Record);
       } else if(battleTurn.playerWon) battleRewardText(reward,sizeof reward);
       else if(battleRespectCatch && battleCatchOffered && !battleCatchDone) message=T(S_CLOSE_CHANCE);
-      view.label(CX,335,342,18,line);
+      if(leagueFight>=0) message=!battleTurn.playerWon?"":!leagueFirstWin?W(W_HAVE_BADGE):leagueFight==league::FINAL?W(W_CHAMPION):W(W_BADGE_WON);
+      if(battleLoot!=BAG_COUNT && !battleCatchDone) {
+        const size_t used=strlen(reward);
+        if(message==reward) snprintf(reward+used,sizeof reward-used,"%s+ %s",used?"  ":"",advui::itemName(battleLoot));
+      }
+      if(battleCatchOffered && !battleCatchDone && (adventure.items(BAG_GOOD_BALL) || adventure.items(BAG_GREAT_BALL))) {
+        char ball[40];
+        if(battleBall==BAG_COUNT) snprintf(ball,sizeof ball,"%s  >",W(W_BASIC_BALL));
+        else snprintf(ball,sizeof ball,"%s x%u  >",advui::itemName((BagItem)battleBall),adventure.items((BagItem)battleBall));
+        view.button(ballChoice,ball,battleBall==BAG_COUNT?pocket::cream:pocket::mint,18);
+      } else view.label(CX,335,342,18,line);
       view.label(CX,365,301,19,message,pocket::gold);
       if(battleCatchOffered && !battleCatchDone) {
         view.button(pages::catchNow,gLang==LANG_PL?"ZŁAP":T(S_CATCH_WILD),pocket::gold);
@@ -4265,7 +4361,7 @@ void renderCardProfile() {
   if(pet.nick[0]) header.label(CX,84,252,16,dexName(pet.speciesId),pocket::ink);
 
   drawCollectionFrame(pet.collectionFrame);
-  drawPocketMon(pmd,pet.speciesId,CX,206,125,pet.hat?89:114,pet.hat);
+  drawPocketMon(pmd,pet.speciesId,CX,206,125,pet.hat?89:114,pet.look());
   pocket::View view{gfx->getFramebuffer()};
   wardrobe::profileButton(view,pet.hat);
 
@@ -4863,6 +4959,11 @@ void renderCardExpedition() {
   v.scene(false,true);
   uint32_t now=expeditionNowEpoch();
   char text[64];
+  if(bagOpen && bagExtra) {
+    advui::drawBag(v,adventure,bagHint);
+    v.button(pages::bag,pl?"Plecak":T(S_INVENTORY),pocket::gold);
+    return;
+  }
   if(bagOpen) {
     pages::heading(v,pl?"Plecak":T(S_INVENTORY));
     v.label(CX,101,330,17,pl?"Dotknij, żeby użyć":T(S_INVENTORY));
@@ -4877,6 +4978,7 @@ void renderCardExpedition() {
       v.label(r.cx(),r.y+62,146,18,T(expeditionItemText(item)),pocket::ink);
     }
     if(expeditionTrainChoiceOpen) renderExpeditionTrainChoice();
+    else v.button(pages::bag,W(W_MORE),pocket::gold);
     return;
   }
   pages::heading(v,pl?"Wyprawa":T(S_EXPEDITION));
@@ -4932,8 +5034,28 @@ void expeditionCardTap(int16_t x, int16_t y) {
     sfxPlay(SFX_TAP);
     return;
   }
+  if(bagOpen && pages::bag.hit(x,y)) {
+    bagExtra=!bagExtra;
+    bagHint=W_AUTO_BALL;
+    cardDirty=true;
+    lockTouchBrief();
+    sfxPlay(SFX_MENU);
+    return;
+  }
+  if(bagOpen && bagExtra) {
+    const int at=pages::hit(x,y,BAG_COUNT,pages::item);
+    if(at<0) return;
+    const bool ball=at==BAG_GOOD_BALL || at==BAG_GREAT_BALL;
+    const bool used=!ball && adventure.use((BagItem)at);
+    bagHint=ball?W_AUTO_BALL:used?advui::itemText((BagItem)at):W_NOT_NOW;
+    sfxPlay(used?SFX_ITEM_USE:ball?SFX_TAP:SFX_DENY);
+    cardDirty=true;
+    lockTouchBrief();
+    return;
+  }
   if(!bagOpen && pages::bag.hit(x,y)) {
     bagOpen=true;
+    bagExtra=false;
     cardDirty=true;
     lockTouchBrief();
     sfxPlay(SFX_MENU);
@@ -5182,7 +5304,7 @@ bool pbConfirmRelease = false;
 StrId pbMsg = STR_COUNT;
 uint8_t pbFilter = pokebox_view::FILTER_ALL;
 uint8_t pbSort = pokebox_view::SORT_NUMBER;
-constexpr pocket::Rect pbStow{176,344,114,46};
+constexpr pocket::Rect pbStow{176,344,114,46}, pbTrade{66,90,84,54};
 constexpr int PB_ROWS = 5;
 
 void pokeboxCardReset() {
@@ -5239,6 +5361,7 @@ void renderCardPokebox() {
     if (pbConfirmRelease) balls::holdButton(v, balls::accept, T(S_HOLD), releaseHold.percent(millis()));
     else {
       balls::favoriteButton(v, s.flags & SLOT_FLAG_FAVORITE);
+      v.button(pbTrade, W(W_DO_TRADE), pocket::gold, 17);
       v.button(balls::accept, T(S_PBX_TAKE), pocket::mint);
     }
     v.button(balls::cancel, pbConfirmRelease ? T(S_NO) : T(S_RELEASE_BTN), pocket::ice);
@@ -5275,7 +5398,7 @@ void renderCardPokebox() {
       pbFilter == pokebox_view::FILTER_SHINY ? "Shiny" : regions[pbFilter - pokebox_view::FILTER_REGION].name;
     v.button(balls::filterBox, filter, pocket::mint, 16);
     if (hearts) balls::heart(v, balls::filterBox.cx(), balls::filterBox.cy() - 2, 24, balls::heartRed);
-    v.button(balls::sortBox, pbSort == pokebox_view::SORT_NAME ? "A-Z" : pbSort == pokebox_view::SORT_LEVEL ? (pl ? "Poziom" : "Lv") : "Nr", pocket::ice, 16);
+    v.button(balls::sortBox, pbSort == pokebox_view::SORT_NAME ? "A-Z" : pbSort == pokebox_view::SORT_LEVEL ? (pl ? "Poziom" : "Lv") : pbSort == pokebox_view::SORT_RECENT ? W(W_RECENT) : "Nr", pocket::ice, 16);
   }
   if (!n && pokebox.writable()) {
     balls::ball(v, CX, 190, 49, 0xf228, true);
@@ -5309,7 +5432,7 @@ static void releaseFromPokebox() {
 }
 
 const pocket::Rect *releaseTarget() {
-  if (screenOff || kbOpen || exchangeGame.active()) return nullptr;
+  if (screenOff || kbOpen || exchangeGame.active() || party.active()) return nullptr;
   if (cardOpen) {
     const bool team = cardPage == 10 && teamConfirmRelease && petTeam.occupied(teamSel);
     const bool box = cardPage == 11 && pbMode == PBM_DETAIL && pbConfirmRelease;
@@ -5345,6 +5468,17 @@ bool pokeboxCardTap(int16_t x, int16_t y) {
     bool left = balls::accept.hit(x, y), right = balls::cancel.hit(x, y);
     if (pbConfirmRelease) {
       if (right) { pbConfirmRelease = false; sfxPlay(SFX_TAP); }
+    } else if (pbTrade.hit(x, y)) {
+      lockTouchBrief(350);
+      pokebox_transfer::reconcile(petTeam, pokebox);
+      const int16_t at = pokebox.find(pbSelUid);
+      const bool loved = at >= 0 && (pokebox.at((uint16_t)at).flags & SLOT_FLAG_FAVORITE);
+      const bool ok = at >= 0 && !loved && !pokeboxBusy() && exchangeGame.beginBox(pbSelUid, esp_random(), millis());
+      pbMsg = ok ? STR_COUNT : loved ? S_FAV_LOCK : S_SWAP_NO;
+      sfxPlay(ok ? SFX_MENU : SFX_DENY);
+    } else if (balls::favorite.hit(x, y) && exchangeGame.pending()) {
+      pbMsg = S_SWAP_NO;  // dziennik wymiany trzyma kopie rekordu
+      sfxPlay(SFX_DENY);
     } else if (balls::favorite.hit(x, y)) {
       lockTouchBrief(1800);
       pokebox_transfer::reconcile(petTeam, pokebox);  // serce na kopii-duplikacie zniknelaby razem z nia
@@ -5411,14 +5545,17 @@ void renderCard() {
   cardDirty = false;
   if (hats.active && cardPage == 0 && !pet.isEgg()) {
     pocket::View view{gfx->getFramebuffer()};
-    wardrobe::draw(view,hats.preview);
-    drawPocketMon(pmd,pet.speciesId,CX,204,136,86,hats.preview);
+    const char *goal = nullptr;
+    for (uint8_t g = 0; g < GOAL_COUNT; g++)
+      if (hats.refused && Adventure::goalCompanion((Goal)g) == hats.refused) goal = W(advui::goalText((Goal)g));
+    wardrobe::draw(view,hats,goal);
+    drawPocketMon(pmd,pet.speciesId,CX,204,136,86,(uint8_t)(hats.preview | hats.extra << 3));
     flushStampedFrame();
     return;
   }
   hats.active=false;
   pocket::View v{gfx->getFramebuffer()};
-  if(cardPage!=3 && cardPage!=10 && cardPage!=11 && cardPage!=7) pages::paper(v);
+  if(cardPage!=3 && cardPage!=10 && cardPage!=11 && cardPage!=7 && cardPage!=ADV_PAGE) pages::paper(v);
   if (cardPage == 0) renderCardProfile();
   else if (cardPage == 1) renderCardPersonality();
   else if (cardPage == 2) renderCardDaily();
@@ -5430,7 +5567,8 @@ void renderCard() {
   else if (cardPage == 8) renderCardSteps();
   else if (cardPage == 9) renderCardPvp();
   else if (cardPage == 10) renderCardTeam();
-  else renderCardPokebox();
+  else if (cardPage == 11) renderCardPokebox();
+  else renderCardAdventure();
 
   pages::nav(v);
   flushStampedFrame();
@@ -5987,7 +6125,12 @@ void drawPmdActM(PmdMon &m, uint8_t actId, int cx, int groundY, uint32_t t, bool
   }
   if (hat && !sil) {
     HeadAnchor ha = findHeadAnchor(fr, a.w, a.h);
-    if (ha.valid) {
+    const uint8_t extra = hat >> 3;
+    hat &= 7;
+    if (ha.valid && extra)
+      pocket::View{gfx->getFramebuffer()}.companion(extra, x0 + ha.centerX2 * s / 2, y0 + ha.topRow * s, ha.width * s,
+                                                    {x0, y0 + ha.topRow * s, a.w * s, groundY - y0 - ha.topRow * s}, 78);
+    if (ha.valid && hat) {
       const auto &art=hatArt(hat);
       int px=min(4,hatPixelSize(ha.width,s));
       pocket::View{gfx->getFramebuffer()}.drawAccessory(hat,x0+ha.centerX2*s/2,
@@ -5996,7 +6139,7 @@ void drawPmdActM(PmdMon &m, uint8_t actId, int cx, int groundY, uint32_t t, bool
   }
 }
 void drawPmdAct(uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool sil, uint8_t maxS) {
-  drawPmdActM(pmd, actId, cx, groundY, t, loop, sil, maxS, pet.hat);
+  drawPmdActM(pmd, actId, cx, groundY, t, loop, sil, maxS, pet.look());
 }
 
 // elige el siguiente capricho del bicho cuando esta contento
@@ -6073,7 +6216,7 @@ void drawPetPMD() {
   if (!a.frames) return;
   const uint8_t *frame=a.data+pmdFrameAt(a,now-beh.t0,loop || act==PMD_IDLE)*a.w*a.h;
   int x=CX+((int)beh.x-CX)/6;
-  pocket::View{gfx->getFramebuffer()}.sprite(frame,pmd.pal,a.w,a.h,x,246,132,120,pet.hat);
+  pocket::View{gfx->getFramebuffer()}.sprite(frame,pmd.pal,a.w,a.h,x,246,132,120,pet.look());
 
   if (pet.showHeart()) drawMap(SPR_HEART, 32, x+25, 99, 1, false);
 }

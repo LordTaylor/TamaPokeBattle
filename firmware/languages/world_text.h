@@ -1,0 +1,120 @@
+#pragma once
+#include "i18n.h"
+
+// Teksty przygody i wspolnej gry. Kolejnosc jezykow jak w Lang: ES EN FR DE IT PT PL.
+// Angielski jest wzorem; te same znaczniki %u %s musza byc w kazdym jezyku (pilnuje tego world_text_tests).
+#define WORLD_TEXTS(X) \
+  X(W_ADVENTURE, "Aventura", "Adventure", "Aventure", "Abenteuer", "Avventura", "Aventura", "Przygoda") \
+  X(W_TRAVEL, "Viaje", "Travel", "Voyage", "Reise", "Viaggio", "Viagem", "Podróż") \
+  X(W_INCUBATOR, "Incubadora", "Incubator", "Couveuse", "Brutkasten", "Incubatrice", "Incubadora", "Inkubator") \
+  X(W_LEAGUE, "Liga", "League", "Ligue", "Liga", "Lega", "Liga", "Liga") \
+  X(W_ALBUM, "Album", "Album", "Album", "Album", "Album", "Album", "Album") \
+  X(W_TOGETHER, "Juntos", "Together", "Ensemble", "Zusammen", "Insieme", "Juntos", "Razem") \
+  X(W_EVERYWHERE, "Todas las regiones", "All regions", "Toutes les regions", "Alle Regionen", "Tutte le regioni", "Todas as regioes", "Wszystkie krainy") \
+  X(W_FOUND_FMT, "Vistos: %u de %u", "Found: %u of %u", "Trouves : %u sur %u", "Entdeckt: %u von %u", "Trovati: %u di %u", "Achados: %u de %u", "Odkryte: %u z %u") \
+  X(W_NEXT_FMT, "Encuentro en %u pasos", "Next meeting: %u steps", "Rencontre : %u pas", "Treffen in %u Schritten", "Incontro tra %u passi", "Encontro em %u passos", "Do spotkania: %u kroków") \
+  X(W_NEARBY, "Hay alguien cerca", "Someone is nearby", "Quelqu'un est proche", "Jemand ist in der Naehe", "C'e qualcuno vicino", "Ha alguem perto", "Ktoś jest w pobliżu") \
+  X(W_GO, "Viajar aqui", "Travel here", "Partir ici", "Hierhin reisen", "Vai qui", "Viajar aqui", "Wyrusz tutaj") \
+  X(W_HERE, "Estas aqui", "You are here", "Tu es ici", "Du bist hier", "Sei qui", "Estas aqui", "Jesteś tutaj") \
+  X(W_CLEAR, "Tiempo tranquilo", "Calm weather", "Temps calme", "Ruhiges Wetter", "Tempo calmo", "Tempo calmo", "Spokojna pogoda") \
+  X(W_SUN, "Sol: fuego y planta", "Sun: fire and grass", "Soleil : feu et plante", "Sonne: Feuer, Pflanze", "Sole: fuoco ed erba", "Sol: fogo e planta", "Słońce: ogień i trawa") \
+  X(W_RAIN, "Lluvia: agua y rayo", "Rain: water, electric", "Pluie : eau, electrik", "Regen: Wasser, Elektro", "Pioggia: acqua, elettro", "Chuva: agua, eletrico", "Deszcz: woda i prąd") \
+  X(W_WIND, "Viento: volador, dragon", "Wind: flying, dragon", "Vent : vol et dragon", "Wind: Flug und Drache", "Vento: volante, drago", "Vento: voador, dragao", "Wiatr: lot i smok") \
+  X(W_CHAIN_FMT, "Serie: %s x%u", "Streak: %s x%u", "Serie : %s x%u", "Serie: %s x%u", "Serie: %s x%u", "Serie: %s x%u", "Seria: %s x%u") \
+  X(W_EGG_PICK, "Elige un paseo", "Pick a walk", "Choisis une marche", "Waehle einen Spaziergang", "Scegli una camminata", "Escolhe um passeio", "Wybierz długość spaceru") \
+  X(W_EGG_HINT, "Mas pasos, mas raro", "More steps, rarer egg", "Plus de pas, plus rare", "Mehr Schritte, seltener", "Piu passi, piu raro", "Mais passos, mais raro", "Więcej kroków, rzadsze jajko") \
+  X(W_STEPS_FMT, "%u pasos", "%u steps", "%u pas", "%u Schritte", "%u passi", "%u passos", "%u kroków") \
+  X(W_LEFT_FMT, "Faltan %u pasos", "%u steps to go", "Encore %u pas", "Noch %u Schritte", "Ancora %u passi", "Faltam %u passos", "Jeszcze %u kroków") \
+  X(W_EGG_READY, "El huevo esta listo", "The egg is ready", "L'oeuf est pret", "Das Ei ist bereit", "L'uovo e pronto", "O ovo esta pronto", "Jajko jest gotowe") \
+  X(W_HATCH, "Abrir", "Hatch", "Eclore", "Schluepfen", "Schiudi", "Chocar", "Wykluj") \
+  X(W_IN_TEAM, "Esta en el equipo", "Joined your team", "Dans ton equipe", "Ist jetzt im Team", "E nella squadra", "Esta na equipa", "Jest już w drużynie") \
+  X(W_IN_BOX, "Esta en la Pokebox", "Waits in the Pokebox", "Attend dans la Pokebox", "Wartet in der Pokebox", "Aspetta nella Pokebox", "Espera na Pokebox", "Czeka w Pokéboxie") \
+  X(W_NO_ROOM, "Sin sitio: libera un hueco", "No room: free a slot", "Pas de place : libere-la", "Kein Platz: raeume auf", "Niente posto: liberane uno", "Sem lugar: liberta um", "Brak miejsca, zwolnij kulkę") \
+  X(W_HELPS_FMT, "Ayuda: %s", "Good choice: %s", "Bon choix : %s", "Gute Wahl: %s", "Aiuta: %s", "Ajuda: %s", "Pomoże żywioł: %s") \
+  X(W_MIXED, "Equipo variado", "Mixed team", "Equipe variee", "Gemischtes Team", "Squadra mista", "Equipa variada", "Różne żywioły") \
+  X(W_HAVE_BADGE, "Ya tienes la medalla", "You have this badge", "Badge deja gagne", "Orden schon gewonnen", "Hai gia la medaglia", "Ja tens a insignia", "Masz już tę odznakę") \
+  X(W_FINAL, "Final", "Final", "Finale", "Finale", "Finale", "Final", "Finał") \
+  X(W_FINAL_LOCK, "Gana las 8 medallas", "Win all 8 badges first", "Gagne les 8 badges", "Gewinne erst 8 Orden", "Vinci le 8 medaglie", "Ganha as 8 insignias", "Najpierw zdobądź 8 odznak") \
+  X(W_BADGE_WON, "Nueva medalla!", "New badge!", "Nouveau badge !", "Neuer Orden!", "Nuova medaglia!", "Nova insignia!", "Nowa odznaka!") \
+  X(W_CHAMPION, "Campeon de la liga!", "League champion!", "Champion de la ligue !", "Liga-Champion!", "Campione della lega!", "Campeao da liga!", "Mistrzostwo ligi!") \
+  X(W_ROUND_FMT, "Rival %u de %u", "Rival %u of %u", "Rival %u sur %u", "Gegner %u von %u", "Rivale %u di %u", "Rival %u de %u", "Rywal %u z %u") \
+  X(W_A_NEW, "Especie nueva", "New species", "Nouvelle espece", "Neue Art", "Nuova specie", "Nova especie", "Nowy gatunek") \
+  X(W_A_SHINY, "Shiny!", "Shiny!", "Shiny !", "Shiny!", "Shiny!", "Shiny!", "Shiny!") \
+  X(W_A_HATCH, "Nacido", "Hatched", "Eclos", "Geschluepft", "Nato", "Nascido", "Wykluty") \
+  X(W_A_EVOLVE, "Evolucion", "Evolved", "Evolution", "Entwicklung", "Evoluzione", "Evolucao", "Ewolucja") \
+  X(W_A_BADGE, "Medalla", "Badge", "Badge", "Orden", "Medaglia", "Insignia", "Odznaka") \
+  X(W_A_CHAMPION, "Liga ganada", "League won", "Ligue gagnee", "Liga gewonnen", "Lega vinta", "Liga ganha", "Wygrana liga") \
+  X(W_A_TRADE, "Intercambio", "Trade", "Echange", "Tausch", "Scambio", "Troca", "Wymiana") \
+  X(W_A_RAID, "Incursion", "Raid", "Raid", "Raid", "Raid", "Raide", "Rajd") \
+  X(W_A_GIFT, "Regalo", "Gift", "Cadeau", "Geschenk", "Regalo", "Presente", "Prezent") \
+  X(W_A_GOAL, "Meta lograda", "Goal reached", "But atteint", "Ziel erreicht", "Obiettivo raggiunto", "Meta alcancada", "Cel zdobyty") \
+  X(W_ALBUM_EMPTY, "Aqui iran tus aventuras", "Your adventures go here", "Tes aventures seront ici", "Hier landen Abenteuer", "Qui le tue avventure", "Aqui ficam as aventuras", "Tu trafią twoje przygody") \
+  X(W_GOALS, "Metas", "Goals", "Buts", "Ziele", "Obiettivi", "Metas", "Cele") \
+  X(W_G_DEX10, "10 especies", "10 species", "10 especes", "10 Arten", "10 specie", "10 especies", "10 gatunków") \
+  X(W_G_DEX50, "50 especies", "50 species", "50 especes", "50 Arten", "50 specie", "50 especies", "50 gatunków") \
+  X(W_G_DEX150, "150 especies", "150 species", "150 especes", "150 Arten", "150 specie", "150 especies", "150 gatunków") \
+  X(W_G_STEPS10, "10 000 pasos", "10,000 steps", "10 000 pas", "10.000 Schritte", "10.000 passi", "10 000 passos", "10 000 kroków") \
+  X(W_G_STEPS50, "50 000 pasos", "50,000 steps", "50 000 pas", "50.000 Schritte", "50.000 passi", "50 000 passos", "50 000 kroków") \
+  X(W_G_REGIONS, "Captura en 5 regiones", "Catch in 5 regions", "Capture en 5 regions", "Fang in 5 Regionen", "Cattura in 5 regioni", "Captura em 5 regioes", "Złap w 5 krainach") \
+  X(W_G_STREAK, "7 dias de cuidados", "7 days of care", "7 jours de soins", "7 Tage Pflege", "7 giorni di cure", "7 dias de cuidados", "7 dni opieki z rzędu") \
+  X(W_G_BOND, "Vinculo completo", "Full bond", "Lien complet", "Volle Bindung", "Legame completo", "Laco completo", "Pełna więź") \
+  X(W_G_HATCH, "Abre 5 huevos", "Hatch 5 eggs", "5 oeufs eclos", "5 Eier ausbrueten", "Schiudi 5 uova", "Choca 5 ovos", "Wykluj 5 jajek") \
+  X(W_G_SHINY, "Encuentra un Shiny", "Find a Shiny", "Trouve un Shiny", "Finde ein Shiny", "Trova uno Shiny", "Encontra um Shiny", "Znajdź Shiny") \
+  X(W_G_BADGES, "4 medallas", "4 badges", "4 badges", "4 Orden", "4 medaglie", "4 insignias", "4 odznaki") \
+  X(W_G_CHAMPION, "Gana la liga", "Win the league", "Gagne la ligue", "Gewinne die Liga", "Vinci la lega", "Ganha a liga", "Wygraj ligę") \
+  X(W_NEXT_GOAL, "La meta mas cercana", "Closest goal", "But le plus proche", "Naechstes Ziel", "Obiettivo vicino", "Meta mais proxima", "Najbliższy cel") \
+  X(W_GOOD_BALL, "Buena ball", "Good ball", "Bonne ball", "Guter Ball", "Buona ball", "Boa ball", "Dobra kula") \
+  X(W_GREAT_BALL, "Super ball", "Great ball", "Super ball", "Superball", "Super ball", "Super ball", "Super kula") \
+  X(W_TREAT, "Golosina", "Treat", "Friandise", "Leckerli", "Dolcetto", "Petisco", "Przysmak") \
+  X(W_STONE, "Piedra evolutiva", "Evolution stone", "Pierre evolution", "Evolutionsstein", "Pietra evolutiva", "Pedra evolutiva", "Kamień ewolucji") \
+  X(W_BASIC_BALL, "Ball normal", "Basic ball", "Ball normale", "Normaler Ball", "Ball normale", "Ball normal", "Zwykła kula") \
+  X(W_MORE, "Mas objetos", "More items", "Autres objets", "Mehr Sachen", "Altri oggetti", "Mais itens", "Więcej rzeczy") \
+  X(W_AUTO_BALL, "Se usa al capturar", "Used when catching", "Sert a la capture", "Beim Fangen benutzen", "Si usa per catturare", "Usa-se ao capturar", "Wybierzesz ją przy łapaniu") \
+  X(W_NOT_NOW, "Ahora no hace falta", "Not needed right now", "Inutile maintenant", "Gerade nicht noetig", "Ora non serve", "Agora nao e preciso", "Teraz nie jest potrzebne") \
+  X(W_BOTH_PICK, "Elegid lo mismo los dos", "Pick the same on both", "Choisissez pareil", "Waehlt beide dasselbe", "Scegliete lo stesso", "Escolham o mesmo", "Wybierzcie to samo na obu") \
+  X(W_TRUST, "Juega con quien conoces", "Play with people you know", "Joue avec des proches", "Spiele mit Bekannten", "Gioca con chi conosci", "Joga com quem conheces", "Graj z kimś, kogo znasz") \
+  X(W_SEARCHING, "Buscando...", "Searching...", "Recherche...", "Suche...", "Ricerca...", "A procurar...", "Szukam...") \
+  X(W_CODE_FMT, "Codigo %04u", "Code %04u", "Code %04u", "Code %04u", "Codice %04u", "Codigo %04u", "Kod %04u") \
+  X(W_COMPARE, "Comparad los codigos", "Compare both codes", "Comparez les codes", "Vergleicht die Codes", "Confrontate i codici", "Comparem os codigos", "Porównajcie kody") \
+  X(W_READY, "Listo", "Ready", "Pret", "Bereit", "Pronto", "Pronto", "Gotowe") \
+  X(W_WAITING, "Esperando al otro", "Waiting for the other", "En attente de l'autre", "Warte auf die andere Seite", "In attesa dell'altro", "A espera do outro", "Czekam na drugą osobę") \
+  X(W_CANCELLED, "Cancelado", "Cancelled", "Annule", "Abgebrochen", "Annullato", "Cancelado", "Anulowano") \
+  X(W_LOST, "Conexion perdida", "Connection lost", "Connexion perdue", "Verbindung verloren", "Connessione persa", "Ligacao perdida", "Utracono połączenie") \
+  X(W_UPDATE, "Actualizad los dos juegos", "Update both games", "Mettez les jeux a jour", "Beide Spiele updaten", "Aggiornate i giochi", "Atualizem os jogos", "Zaktualizujcie obie gry") \
+  X(W_GIVE, "Das", "You give", "Tu donnes", "Du gibst", "Dai", "Das", "Dajesz") \
+  X(W_GET, "Recibes", "You get", "Tu recois", "Du bekommst", "Ricevi", "Recebes", "Dostajesz") \
+  X(W_GIFT_USED, "Otro regalo manana", "Next gift tomorrow", "Prochain cadeau demain", "Morgen wieder", "Prossimo regalo domani", "Novo presente amanha", "Następny prezent jutro") \
+  X(W_BAG_FULL, "La mochila esta llena", "Your bag is full", "Le sac est plein", "Der Beutel ist voll", "Lo zaino e pieno", "A mochila esta cheia", "W plecaku nie ma miejsca") \
+  X(W_RAID_WON, "Jefe vencido!", "Boss defeated!", "Boss vaincu !", "Boss besiegt!", "Boss sconfitto!", "Chefe vencido!", "Boss pokonany!") \
+  X(W_RAID_LOST, "Gano el jefe. Otra vez!", "The boss won. Try again!", "Le boss gagne. Encore !", "Boss gewinnt. Nochmal!", "Vince il boss. Riprova!", "O chefe ganhou. De novo!", "Boss wygrał. Jeszcze raz!") \
+  X(W_YOUR_MOVE, "Tu turno", "Your move", "A toi", "Du bist dran", "Tocca a te", "A tua vez", "Twój ruch") \
+  X(W_KO, "Descansa", "Resting", "Se repose", "Ruht sich aus", "Riposa", "Descansa", "Odpoczywa") \
+  X(W_EXTRAS, "Accesorios", "Extras", "Accessoires", "Extras", "Accessori", "Acessorios", "Dodatki") \
+  X(W_C_NONE, "Sin accesorio", "No extra", "Sans accessoire", "Kein Extra", "Senza accessorio", "Sem acessorio", "Bez dodatku") \
+  X(W_C_FLOWER, "Flor", "Flower", "Fleur", "Blume", "Fiore", "Flor", "Kwiatek") \
+  X(W_C_FLAG, "Bandera", "Flag", "Drapeau", "Fahne", "Bandiera", "Bandeira", "Chorągiewka") \
+  X(W_C_BALLOON, "Globo", "Balloon", "Ballon", "Ballon", "Palloncino", "Balao", "Balonik") \
+  X(W_C_STAR, "Estrella", "Star", "Etoile", "Stern", "Stella", "Estrela", "Gwiazdka") \
+  X(W_C_BOW, "Lazo", "Bow", "Noeud", "Schleife", "Fiocco", "Laco", "Kokarda") \
+  X(W_C_GLASSES, "Gafas", "Glasses", "Lunettes", "Brille", "Occhiali", "Oculos", "Okulary") \
+  X(W_UNLOCK_FMT, "Meta: %s", "Goal: %s", "But : %s", "Ziel: %s", "Obiettivo: %s", "Meta: %s", "Cel: %s") \
+  X(W_NO_GRAPHICS, "Faltan graficos: reinstala", "Graphics missing: reinstall", "Images absentes : reinstalle", "Grafik fehlt: neu installieren", "Grafica assente: reinstalla", "Faltam graficos: reinstala", "Brak grafik: zainstaluj ponownie") \
+  X(W_RECENT, "Nuevos", "Newest", "Recents", "Neueste", "Recenti", "Novos", "Nowe") \
+  X(W_DO_TRADE, "Cambiar", "Trade", "Echanger", "Tauschen", "Scambia", "Trocar", "Wymień")
+
+enum WorldText : uint8_t {
+#define X(id, ...) id,
+  WORLD_TEXTS(X)
+#undef X
+  W_COUNT
+};
+
+inline const char *worldText(WorldText id, uint8_t lang) {
+  static const char *const rows[W_COUNT][LANG_COUNT] = {
+#define X(id, ...) { __VA_ARGS__ },
+    WORLD_TEXTS(X)
+#undef X
+  };
+  return rows[id < W_COUNT ? id : 0][lang < LANG_COUNT ? lang : (uint8_t)LANG_EN];
+}
+inline const char *W(WorldText id) { return worldText(id, gLang); }

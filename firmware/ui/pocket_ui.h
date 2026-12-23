@@ -4,7 +4,9 @@
 #include "pocket_layout.h"
 #include "pocket_font.h"
 #include "accessory.h"
+#include "companion_id.h"
 #include "i18n.h"
+#include "world_text.h"
 #include "dex.h"
 
 namespace pocket {
@@ -127,6 +129,7 @@ struct View {
     }
     panel({0,286,466,180},0,ink);
   }
+  // hat is a "look": HatId in bits 0-2, CompanionId above them.
   // Fit the opaque pixels, including transparent padding on large PMD frames.
   void sprite(const uint8_t *frame,const uint16_t *pal,int w,int h,int cx,int ground,
               int maxW,int maxH,uint8_t hat,int ceiling=78) {
@@ -142,8 +145,13 @@ struct View {
       uint8_t index=frame[(y0+y*sh/dh)*w+x0+x*sw/dw];
       if(index!=255) span(left+x,top+y,1,pal[index]);
     }
-    if (!validHat(hat)) return;
+    const uint8_t extra=hat>>3;
+    hat&=7;
+    if (!validHat(hat) && !extra) return;
     HeadAnchor a=findHeadAnchor(frame,w,h);
+    if (extra) companion(extra,left+(a.centerX2-2*x0)*dw/(2*sw),top+(a.topRow-y0)*dh/sh,a.width*dw/sw,
+                         {left,top,dw,dh},ceiling);
+    if (!validHat(hat)) return;
     int px=larger(2,smaller(4,a.width*dw*12/(10*sw*HAT_W)));
     int headY=top+(a.topRow-y0)*dh/sh;
     const HatArt &art=hatArt(hat);
@@ -152,6 +160,46 @@ struct View {
     px=smaller(px,larger(1,room/(art.height-art.sink)));
     int headX=left+(a.centerX2-2*x0)*dw/(2*sw);
     drawAccessory(hat,headX,headY-(art.height-art.sink)*px,px);
+  }
+  // Simple shapes instead of a sprite: they need no anchor that the PMD frames do not have.
+  void companion(uint8_t id,int headX,int headY,int headW,Rect body,int ceiling) {
+    const uint16_t red=rgb(238,69,69);
+    const int u=larger(2,smaller(4,headW/12));
+    const int right=body.x+body.w+2*u,foot=body.y+body.h;
+    if(id==COMP_FLOWER || id==COMP_BOW) {
+      const int x=headX+headW/2-u,y=headY+3*u;
+      if(id==COMP_FLOWER) {
+        for(int i=0;i<4;i++) oval(x+(i==0)*2*u-(i==1)*2*u,y+(i==2)*2*u-(i==3)*2*u,u+1,u+1,rgb(255,140,190));
+        oval(x,y,u,u,gold);
+      } else {
+        for(int s=-1;s<=1;s+=2) for(int i=0;i<=3*u;i++) panel({x+s*i,y-i*2/3,1,i*4/3+1},0,red);
+        oval(x,y,u,u,ink);
+      }
+    } else if(id==COMP_GLASSES) {
+      const int r=larger(3,headW/7),y=headY+larger(3*u,headW*2/5);
+      for(int s=-1;s<=1;s+=2) {
+        oval(headX+s*(r+2),y,r+1,r,ink);
+        oval(headX+s*(r+2)-r/3,y-r/3,larger(1,r/3),larger(1,r/4),ice);
+      }
+      panel({headX-3,y-1,7,2},0,ink);
+    } else if(id==COMP_BALLOON) {
+      const int y=larger(ceiling+5*u,body.y+2*u);
+      panel({right+2*u,y+4*u,1,larger(4,foot-6*u-y)},0,ink);
+      oval(right+2*u,y,4*u,5*u,ink);
+      oval(right+2*u,y,4*u-1,5*u-1,red);
+      oval(right+u,y-2*u,u,u,cream);
+    } else if(id==COMP_FLAG) {
+      const int y=larger(ceiling,foot-larger(12*u,body.h*3/4));
+      panel({right,y,u,foot-y},0,ink);
+      panel({right+u,y,7*u,5*u},0,gold);
+      panel({right+u,y+2*u,7*u,u},0,red);
+    } else if(id==COMP_STAR) {
+      const int x=right+u,y=larger(ceiling+4*u,body.y+3*u);
+      for(int i=-4*u;i<=4*u;i++) {
+        const int w=(4*u-abs(i))/(abs(i)>u?3:1);
+        panel({x-w,y+i,2*w+1,1},0,gold);
+      }
+    }
   }
   void drawAccessory(uint8_t hat,int cx,int top,int px) {
     const HatArt &art=hatArt(hat);
@@ -247,7 +295,7 @@ struct View {
       }
     }
     oval(233,246,82,12,0x552c);
-    label(233,267,318,20,failed?T(S_PBX_FAILED):caption(Destination),ink);
+    label(233,267,318,20,failed?T(S_PBX_FAILED):!freeSlots && !boxRoom?W(W_NO_ROOM):caption(Destination),ink);
     button(keep,freeSlots?(pl?"Do drużyny":T(S_TEAM)):boxRoom?T(S_PBX_TITLE):T(S_TEAM_FULL),freeSlots||boxRoom?gold:0x94f3,22);
     button(collect,caption(Record),mint,21);  // nie "pudelko": stworek nie zostaje, zostaje wpis
     snprintf(text,sizeof text,"%s: %d",caption(Slots),freeSlots);

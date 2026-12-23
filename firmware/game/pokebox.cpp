@@ -188,18 +188,40 @@ bool Pokebox::commit() {
   return true;
 }
 
+// Miejsce za ostatnim rekordem. Dziury po wyjetych zamykamy dopiero, gdy koniec jest zajety; tylko RAM.
+int16_t Pokebox::append(const PetSlot &s) {
+  if (!empties) return -1;
+  uint16_t end = PBX_CAPACITY;
+  while (end && petSlotEmpty(slots[end - 1])) end--;
+  if (end == PBX_CAPACITY) {
+    end = 0;
+    for (uint16_t i = 0; i < PBX_CAPACITY; i++)
+      if (!petSlotEmpty(slots[i])) slots[end++] = slots[i];
+    memset(&slots[end], 0, (PBX_CAPACITY - end) * sizeof(PetSlot));
+  }
+  slots[end] = s;
+  recount();
+  return (int16_t)end;
+}
+
 int16_t Pokebox::add(const PetSlot &s) {
   if (!writable() || full() || !petSlotValid(s, DEX_COUNT) || find(s.uid) >= 0) return -1;
-  for (uint16_t i = 0; i < PBX_CAPACITY; i++) {
-    if (!petSlotEmpty(slots[i])) continue;  // rekordy niepoprawne zostaja na swoich miejscach
-    slots[i] = s;
-    recount();
-    if (commit()) return (int16_t)i;
-    memset(&slots[i], 0, sizeof(PetSlot));
-    recount();
-    return -1;
-  }
+  const int16_t at = append(s);
+  if (at < 0 || commit()) return at;
+  memset(&slots[at], 0, sizeof(PetSlot));
+  recount();
   return -1;
+}
+
+bool Pokebox::exchange(uint32_t uid, const PetSlot &incoming) {
+  const int16_t at = find(uid);
+  if (!writable() || at < 0 || !petSlotValid(incoming, DEX_COUNT) || find(incoming.uid) >= 0) return false;
+  memset(&slots[at], 0, sizeof(PetSlot));
+  recount();
+  append(incoming);
+  if (commit()) return true;
+  begin();  // RAM znowu zgodny z flash
+  return false;
 }
 
 bool Pokebox::removeUid(uint32_t uid) {

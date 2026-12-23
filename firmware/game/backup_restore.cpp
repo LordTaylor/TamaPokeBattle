@@ -47,7 +47,7 @@ struct BoxWriter {
 bool sameValue(Preferences &nvs, const BackupKey &k, const KeyRecord &r) {
   if (!nvs.isKey(k.name)) return false;
   if (k.type == BK_BLOB) {
-    uint8_t now[256];
+    uint8_t now[BACKUP_BLOB_MAX];
     return r.length <= sizeof(now) && nvs.getBytesLength(k.name) == r.length &&
            nvs.getBytes(k.name, now, r.length) == r.length && memcmp(now, r.data, r.length) == 0;
   }

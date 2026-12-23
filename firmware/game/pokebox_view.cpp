@@ -19,6 +19,7 @@ uint16_t build(const Pokebox &box, uint8_t filter, Sort sort, NameOf nameOf, uin
     if (box.occupied(i) && matches(box.at(i), filter)) out[n++] = i;
   std::sort(out, out + n, [&](uint16_t left, uint16_t right) {
     const PetSlot &a = box.at(left), &b = box.at(right);
+    if (sort == SORT_RECENT) return left > right;
     if (sort == SORT_LEVEL && a.ageMinutes != b.ageMinutes) return a.ageMinutes > b.ageMinutes;
     if (sort == SORT_NAME) {
       const int order = strcmp(nameOf(a), nameOf(b));

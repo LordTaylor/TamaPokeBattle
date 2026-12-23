@@ -46,6 +46,7 @@ Result take(PetTeam &team, Pokebox &box, uint32_t uid, bool busy) {
 Result release(const PetTeam &team, Pokebox &box, uint32_t uid) {
   if (box.find(uid) < 0) return TR_BAD_INDEX;
   if (!box.writable()) return TR_UNAVAILABLE;
+  if (team.journalPending()) return TR_JOURNAL;  // ten stworek moze byc wlasnie wymieniany
   reconcile(team, box);
   int16_t at = box.find(uid);
   if (at < 0) return TR_BAD_INDEX;  // byl duplikatem druzyny: posprzatane

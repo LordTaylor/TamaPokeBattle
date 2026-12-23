@@ -98,7 +98,7 @@ void putNumber(Writer &w, const BackupKey &k, int64_t value) {
 
 bool exportKey(Writer &w, Preferences &nvs, const BackupKey &k) {
   if (k.type == BK_BLOB) {
-    uint8_t blob[256];
+    uint8_t blob[BACKUP_BLOB_MAX];
     const size_t n = nvs.getBytesLength(k.name);
     if (n < (size_t)k.min || n > (size_t)k.max || n > sizeof(blob)) return false;
     if (nvs.getBytes(k.name, blob, n) != n) return false;
