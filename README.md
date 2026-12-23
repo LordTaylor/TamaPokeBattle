@@ -72,7 +72,9 @@ Check the effectiveness percentage before choosing an attack. When you get a cha
 
 ### Collect and trade
 
-**Box** records species. **Team** holds one active companion and up to five playable reserves. The **Pokébox** stores up to 400 more. You can trade from the team or straight from the Pokébox.
+**Local Box preview** — Open **Box → From team**, select a reserve ball and tap **To box**. To bring a companion back, tap its portrait and **To team**. If the team is full, **Make room** lets you store a reserve first. Tap **Species** for the catch register.
+
+In the public 1.44.0 build, **Box** records species. Open **Team** and swipe left to reach the Pokébox. **Team** holds one active companion and up to five playable reserves. The **Pokébox** stores up to 400 more. You can trade from the team or straight from the Pokébox.
 
 - Mark a favourite with the heart. It cannot be released, traded away or run off.
 - To release a creature, hold the button for two seconds.

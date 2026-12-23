@@ -11,6 +11,7 @@ struct Rect {
   int cy() const { return y+h/2; }
 };
 enum Home { Food, Play, Sleep, Wash, Fight, Team, Box, Profile, HomeCount };
+constexpr int homeCard(int action) { return action == Box ? 11 : action == Team ? 10 : 0; }
 constexpr Rect home[HomeCount] = {
   {40,262,88,45}, {139,262,89,45}, {238,262,88,45}, {336,262,88,45},
   {58,324,108,52}, {174,324,118,52}, {300,324,108,52}, {158,387,150,46}

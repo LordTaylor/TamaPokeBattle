@@ -30,10 +30,17 @@ Otwórz profil i strzałkami przejdź do strony „Przygoda”.
 Dobra i Super kula poszerzają pole trafienia przy łapaniu. Seria spotkań z tym
 samym gatunkiem zwiększa szansę na Shiny.
 
+## Pudełko w lokalnej wersji testowej
+
+- W domu wybierz **Pudełko → Z drużyny**, dotknij zajętej kulki rezerwowej i wybierz **Do pudełka**.
+- Aby zabrać stworka, dotknij jego portretu i wybierz **Do drużyny**. Jeśli drużyna jest pełna, wybierz **Zrób miejsce**, odłóż rezerwowego i potwierdź **Do drużyny**.
+- Aby odłożyć aktywnego stworka, najpierw wybierz innego w Drużynie. Przycisk **Gatunki** pokazuje rejestr zdobyczy.
+- W publicznej wersji 1.44.0 otwórz **Drużynę** i przesuń ekran w lewo, żeby przejść do Pokéboxa.
+
 ## Wymiana
 
 Każda osoba wybiera stworka z zapasowej kulki albo z Pokéboxa, który mieści do
-400 stworków. Pudełko rejestruje tylko gatunki. Aktywny towarzysz zostaje u trenera.
+400 stworków. Aktywny towarzysz zostaje u trenera.
 
 Na obu urządzeniach dotknij zajętej zapasowej kulki w Drużynie albo stworka
 w Pokéboxie i wybierz „Wymień”. Sprawdź partnera, czterocyfrowy kod i obie oferty. Jeśli wszystko

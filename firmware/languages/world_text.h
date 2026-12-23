@@ -4,6 +4,15 @@
 // Teksty przygody i wspolnej gry. Kolejnosc jezykow jak w Lang: ES EN FR DE IT PT PL.
 // Angielski jest wzorem; te same znaczniki %u %s musza byc w kazdym jezyku (pilnuje tego world_text_tests).
 #define WORLD_TEXTS(X) \
+  X(W_NO_SPACE, "Equipo y caja llenos", "Team and box full", "Equipe et boite pleines", "Team und Box voll", "Squadra e box pieni", "Equipa e caixa cheias", "Drużyna i pudełko pełne") \
+  X(W_BOX_SPACE, "Caja llena. Saca uno", "Box full. Take one out", "Boite pleine. Retire un ami", "Box voll. Nimm eins heraus", "Box pieno. Ritirane uno", "Caixa cheia. Retira um", "Pełne pudełko. Wyjmij stworka") \
+  X(W_EMPTY_RESERVE, "No hay reservas", "No reserves yet", "Pas de reserves", "Keine Reserve", "Nessuna riserva", "Sem reservas", "Nie masz jeszcze rezerwy") \
+  X(W_PICK_RESERVE, "Elige una reserva", "Pick a reserve", "Choisis une reserve", "Waehle eine Reserve", "Scegli una riserva", "Escolhe uma reserva", "Wybierz kulkę z rezerwy") \
+  X(W_ACTIVE_FIRST, "Cambia al activo en Equipo", "Switch your active pet in Team", "Change le meneur dans Equipe", "Aktives Tier im Team wechseln", "Cambia il primo in Squadra", "Troca o ativo na equipa", "Zmień aktywnego w Drużynie") \
+  X(W_FREE_SLOT, "Haz sitio", "Make room", "Faire place", "Platz machen", "Fai spazio", "Abrir lugar", "Zrób miejsce") \
+  X(W_TO_TEAM, "Al equipo", "To team", "En equipe", "Ins Team", "In squadra", "Na equipa", "Do drużyny") \
+  X(W_TO_BOX, "A la caja", "To box", "En boite", "Zur Box", "Nel box", "Na caixa", "Do pudełka") \
+  X(W_FROM_TEAM, "Del equipo", "From team", "De l'equipe", "Vom Team", "Da squadra", "Da equipa", "Z drużyny") \
   X(W_ADVENTURE, "Aventura", "Adventure", "Aventure", "Abenteuer", "Avventura", "Aventura", "Przygoda") \
   X(W_TRAVEL, "Viaje", "Travel", "Voyage", "Reise", "Viaggio", "Viagem", "Podróż") \
   X(W_INCUBATOR, "Incubadora", "Incubator", "Couveuse", "Brutkasten", "Incubatrice", "Incubadora", "Inkubator") \
@@ -100,6 +109,7 @@
   X(W_UNLOCK_FMT, "Meta: %s", "Goal: %s", "But : %s", "Ziel: %s", "Obiettivo: %s", "Meta: %s", "Cel: %s") \
   X(W_NO_GRAPHICS, "Faltan graficos: reinstala", "Graphics missing: reinstall", "Images absentes : reinstalle", "Grafik fehlt: neu installieren", "Grafica assente: reinstalla", "Faltam graficos: reinstala", "Brak grafik: zainstaluj ponownie") \
   X(W_RECENT, "Nuevos", "Newest", "Recents", "Neueste", "Recenti", "Novos", "Nowe") \
+  X(W_SPECIES, "Especies", "Species", "Especes", "Arten", "Specie", "Especies", "Gatunki") \
   X(W_DO_TRADE, "Cambiar", "Trade", "Echanger", "Tauschen", "Scambia", "Trocar", "Wymień")
 
 enum WorldText : uint8_t {

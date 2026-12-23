@@ -21,6 +21,8 @@ static void testTouch() {
   BattleStats water = {};
   water.type1=TYPE_WATER;
   for (Rect r: home) bounds(r);
+  assert(home[Box].hit(354,350) && homeCard(Box)==11);
+  assert(homeCard(Team)==10 && homeCard(Profile)==0);
   for (Rect r: {keep,collect,menu,escape,dodge,rest}) bounds(r);
   for (bool plain : {false,true}) {
     Move row[3];
