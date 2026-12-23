@@ -19,6 +19,7 @@
 #include "species.h"
 #include "dex.h"
 #include "regions.h"
+#include "dex_index.h"
 #include "pet.h"
 #include "accessory.h"
 #include "pet_team.h"
@@ -105,7 +106,8 @@ bool galleryFromBox = false;
 bool galleryDirty = false;
 int galleryPage = 0;        // 10 paginas de 16
 int16_t galleryDetail = 0;  // dex en vista detalle, 0 = rejilla
-uint8_t galleryFilter = 0;  // 0 todos, 1 criados, 2 capturados
+uint8_t galleryFilter = DEXF_ALL;  // DexFilter
+DexIndex galleryIndex;             // widoczne gatunki, przebudowa w renderGallery()
 uint8_t galleryRegion = 0;  // 0 = all, otherwise one-based region
 constexpr int GALLERY_REGION_COUNT=REGION_COUNT+1;
 
@@ -1302,7 +1304,7 @@ void onSwipe(int dir) {
   }
   if (galleryDetail) { closeGalleryDetail(); return; }
   int np = galleryPage - dir;  // deslizar a la izquierda avanza pagina
-  int maxPage = galleryPageCount() - 1;
+  int maxPage = galleryIndex.pages() - 1;
   if (np < 0) {                // retroceder desde la primera = salir
     galleryOpen = false;
     galleryPmd.unload();
@@ -4976,36 +4978,9 @@ void keyboardTap(int16_t x, int16_t y) {
 
 #define GAL_CELL 74
 
-bool galleryDexVisible(int16_t dex) {
-  if (dex < 1 || dex > DEX_COUNT) return false;
-  if (!inRegion(dex,galleryRegion)) return false;
-  if (galleryFilter == 1) return pet.isRegistered(dex);
-  if (galleryFilter == 2) return pet.isCaught(dex);
-  if (galleryFilter == 3) return pet.isShinyRegistered(dex);
-  return true;
-}
-
-uint16_t galleryFilteredCount() {
-  if (galleryFilter == 0 && galleryRegion == 0) return DEX_COUNT;
-  uint16_t count = 0;
-  for (int16_t dex = 1; dex <= DEX_COUNT; dex++)
-    if (galleryDexVisible(dex)) count++;
-  return count;
-}
-
-int galleryPageCount() {
-  uint16_t count = galleryFilteredCount();
-  int pages = (count + 15) / 16;
-  return pages > 0 ? pages : 1;
-}
-
-int16_t galleryDexAt(uint16_t index) {
-  for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
-    if (!galleryDexVisible(dex)) continue;
-    if (index == 0) return dex;
-    index--;
-  }
-  return 0;
+// przebudowa tylko przy odswiezeniu siatki: dotyk czyta liste, ktora jest na ekranie
+void rebuildGalleryIndex() {
+  galleryIndex.build(pet, galleryRegion, (DexFilter)galleryFilter);
 }
 
 // dibuja una miniatura centrada en su celda; sil=true la pinta en tinta
@@ -5082,19 +5057,21 @@ void renderGallery() {
   pocket::View v{gfx->getFramebuffer()};
   v.scene(false,true);
   char title[48];
-  int count=galleryFilteredCount(), np=galleryPageCount();
+  rebuildGalleryIndex();
+  int count=galleryIndex.count(), np=galleryIndex.pages();
   if(galleryPage>=np) galleryPage=np-1;
   snprintf(title,sizeof title,"Pokédex   %d/%d",galleryPage+1,np);
   v.label(CX,35,206,21,title,pocket::gold);
-  snprintf(title,sizeof title,T(S_RAISED_CAUGHT_FMT),pet.registeredCount(),pet.caughtCount());
+  if(galleryRegion) snprintf(title,sizeof title,"%s   %u/%u",regions[galleryRegion-1].name,(unsigned)galleryIndex.known(),(unsigned)galleryIndex.total());
+  else snprintf(title,sizeof title,T(S_RAISED_CAUGHT_FMT),pet.registeredCount(),pet.caughtCount());
   v.label(CX,61,265,15,title);
-  const char *filters[]={T(S_FILTER_ALL),T(S_RAISED_MARK),T(S_CAUGHT_MARK),"Shiny"};
+  const char *filters[DEXF_COUNT]={T(S_FILTER_ALL),T(S_RAISED_MARK),T(S_CAUGHT_MARK),"Shiny",gLang==LANG_PL?"Brakujące":T(S_FILTER_MISSING)};
   snprintf(title,sizeof title,"%s >",galleryRegion?regions[galleryRegion-1].name:gLang==LANG_PL?"Krainy":gLang==LANG_EN?"Regions":T(S_FILTER_ALL));
   v.button(pages::region,title,pocket::ice,17);
   snprintf(title,sizeof title,"%s >",galleryFilter?filters[galleryFilter]:gLang==LANG_PL?"Wszystkie":filters[0]);
   v.button(pages::filter,title,pocket::mint,17);
   for(int i=0;i<16;i++) {
-    int id=galleryDexAt(galleryPage*16+i);
+    int id=galleryIndex.at(galleryPage*DexIndex::PAGE_SIZE+i);
     if(id<=0) break;
     auto r=pages::cell(i);
     bool known=pet.isRegistered(id)||pet.isCaught(id);
@@ -5105,7 +5082,7 @@ void renderGallery() {
   }
   if(!count) {
     v.panel({65,180,336,88},19,pocket::cream);
-    v.label(CX,224,310,19,gLang==LANG_PL?"Spróbuj zmienić filtr":T(S_NO_CATCHES),pocket::ink);
+    v.label(CX,224,310,19,galleryFilter==DEXF_MISSING?(gLang==LANG_PL?"Masz już wszystkie!":T(S_DONE)):gLang==LANG_PL?"Spróbuj zmienić filtr":T(S_NO_CATCHES),pocket::ink);
   }
   pages::nav(v,galleryPage>0,galleryPage+1<np);
   flushStampedFrame();
@@ -5122,10 +5099,10 @@ void galleryTap(int16_t x, int16_t y) {
     return;
   }
   if(pages::left.hit(x,y) && galleryPage>0) { onSwipe(1); return; }
-  if(pages::right.hit(x,y) && galleryPage+1<galleryPageCount()) { onSwipe(-1); return; }
+  if(pages::right.hit(x,y) && galleryPage+1<galleryIndex.pages()) { onSwipe(-1); return; }
   if(pages::region.hit(x,y) || pages::filter.hit(x,y)) {
     if(pages::region.hit(x,y)) galleryRegion=(galleryRegion+1)%GALLERY_REGION_COUNT;
-    else galleryFilter=(galleryFilter+1)%4;
+    else galleryFilter=(galleryFilter+1)%DEXF_COUNT;
     galleryPage=0;
     galleryDirty=true;
     sfxPlay(SFX_TAP);
@@ -5133,7 +5110,7 @@ void galleryTap(int16_t x, int16_t y) {
   }
   int index=pages::hit(x,y,16,pages::cell);
   if(index<0) return;
-  int dex=galleryDexAt(galleryPage*16+index);
+  int dex=galleryIndex.at(galleryPage*DexIndex::PAGE_SIZE+index);
   if(dex<=0) return;
   galleryDetail = dex;
   galleryPmd.load(dex, pet.isShinyRegistered(dex));

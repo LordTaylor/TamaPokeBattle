@@ -30,6 +30,7 @@ arduino-cli compile --clean --fqbn esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=1
   --build-property "compiler.cpp.extra_flags=$maps -DTAMAPOKE_GEN3_RELEASE" \
   --build-property "compiler.c.extra_flags=$maps" \
   --build-path "$stage/build" "$stage/TamaPoke"
+python3 tools/size_report.py "$stage/build/TamaPoke.ino.bin"
 python3 - "$stage/build" <<'PY'
 import sys,json
 from pathlib import Path
