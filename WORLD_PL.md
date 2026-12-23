@@ -1,4 +1,4 @@
-# TamaPoke East Blue 1.44.0
+# TamaPoke East Blue 1.44.1
 
 Na ostatniej stronie wyboru krain, za Paldeą, dotknij żółtego wiersza **East Blue**. Dotknij portretu i potwierdź przyciskiem **Wybieram**, żeby rozpocząć opiekę. W trwającej grze użyj **Baw się → Przygoda → East Blue → Do drużyny**, potem przełącz postać w drużynie. Przy dobrej opiece Chopper może ewoluować na poziomach 5, 12 i 20. Bohaterów East Blue nie można wymieniać.
 
@@ -30,12 +30,13 @@ Otwórz profil i strzałkami przejdź do strony „Przygoda”.
 Dobra i Super kula poszerzają pole trafienia przy łapaniu. Seria spotkań z tym
 samym gatunkiem zwiększa szansę na Shiny.
 
-## Pudełko w lokalnej wersji testowej
+## Pudełko i drużyna
 
 - W domu wybierz **Pudełko → Z drużyny**, dotknij zajętej kulki rezerwowej i wybierz **Do pudełka**.
 - Aby zabrać stworka, dotknij jego portretu i wybierz **Do drużyny**. Jeśli drużyna jest pełna, wybierz **Zrób miejsce**, odłóż rezerwowego i potwierdź **Do drużyny**.
 - Aby odłożyć aktywnego stworka, najpierw wybierz innego w Drużynie. Przycisk **Gatunki** pokazuje rejestr zdobyczy.
-- W publicznej wersji 1.44.0 otwórz **Drużynę** i przesuń ekran w lewo, żeby przejść do Pokéboxa.
+
+![Przenoszenie stworków, pełna drużyna i rejestr gatunków na płytce z przykładowym zapisem](docs/pocket/Pokebox.png)
 
 ## Wymiana
 
@@ -86,7 +87,7 @@ Wybierz port, pozostaw „Erase device” wyłączone i poczekaj na restart.
 
 ### Instalacja z pobranego archiwum
 
-Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.44.0-east-blue/TamaPoke-East-Blue-1.44.0.zip).
+Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.44.1-east-blue/TamaPoke-East-Blue-1.44.1.zip).
 Rozpakuj ZIP. W folderze z plikiem `index.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).
 Otwórz [instalator](http://127.0.0.1:8000/index.html) w Chrome lub Edge.
