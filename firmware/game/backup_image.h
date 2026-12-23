@@ -41,14 +41,14 @@ struct SectionHeader {
 static_assert(sizeof(Header) == 46 && sizeof(SectionHeader) == 12, "TBK5 layout is stored in files");
 
 enum Result : uint8_t {
-  R_OK,
-  R_NOT_BACKUP,  // to nie jest plik TBK5
-  R_NEWER,       // plik z nowszej gry
-  R_DAMAGED,     // uciety albo uszkodzony (dlugosc, CRC, budowa)
-  R_BAD_VALUE,   // poprawny technicznie, ale wartosc popsulaby gre; Info::what mowi ktora
-  R_MISSING,     // brak wymaganej czesci; Info::what mowi ktorej
-  R_DUPLICATE,   // ten sam stworek w dwoch miejscach
-  R_TOO_BIG,     // za maly bufor
+  IMG_OK,
+  IMG_NOT_BACKUP,  // to nie jest plik TBK5
+  IMG_NEWER,       // plik z nowszej gry
+  IMG_DAMAGED,     // uciety albo uszkodzony (dlugosc, CRC, budowa)
+  IMG_BAD_VALUE,   // poprawny technicznie, ale wartosc popsulaby gre; Info::what mowi ktora
+  IMG_MISSING,     // brak wymaganej czesci; Info::what mowi ktorej
+  IMG_DUPLICATE,   // ten sam stworek w dwoch miejscach
+  IMG_TOO_BIG,     // za maly bufor
 };
 
 struct Info {

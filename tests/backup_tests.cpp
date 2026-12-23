@@ -7,6 +7,8 @@
 #include <regex>
 #include <set>
 #include <sstream>
+#include <sys/mman.h>
+#include <unistd.h>
 
 #include "FakeFlash.h"
 #include "backup_image.h"
@@ -85,7 +87,7 @@ struct World {
   Bytes image() {
     Bytes b;
     BuildReport rep;
-    EXPECT_EQ(make(b, rep), R_OK);
+    EXPECT_EQ(make(b, rep), IMG_OK);
     return b;
   }
 };
@@ -97,10 +99,24 @@ static const BackupKey &spec(const char *name) {
   std::abort();
 }
 
+// Kopia danych konczaca sie tuz przed zablokowana strona pamieci: odczyt za koncem pliku przerywa test
+static const uint8_t *guarded(const Bytes &b) {
+  static const size_t page = (size_t)sysconf(_SC_PAGESIZE);
+  static const size_t room = (MAX_BYTES / page + 2) * page;
+  static uint8_t *area = [] {
+    void *m = mmap(nullptr, room + page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (m == MAP_FAILED || mprotect(static_cast<uint8_t *>(m) + room, page, PROT_NONE)) std::abort();
+    return static_cast<uint8_t *>(m);
+  }();
+  uint8_t *at = area + room - b.size();
+  if (!b.empty()) memcpy(at, b.data(), b.size());
+  return at;
+}
+
 static Result check(const Bytes &b, Info *out = nullptr) {
   Info info;
-  const Result r = parse(b.data(), b.size(), info);
-  if (out) *out = info;
+  const Result r = parse(guarded(b), b.size(), info);
+  if (out) parse(b.data(), b.size(), *out);  // wskazniki w wyniku maja przezyc nastepne wywolanie
   return r;
 }
 
@@ -181,7 +197,7 @@ static void testRoundTrip() {
     World w(n % 6, n);
     const Bytes b = w.image();
     Info info;
-    EXPECT_EQ(check(b, &info), R_OK);
+    EXPECT_EQ(check(b, &info), IMG_OK);
     EXPECT_TRUE(info.hasBox);
     EXPECT_EQ(info.header.activeSpecies, 389);
     EXPECT_EQ(info.header.created, 1767225600u);
@@ -198,18 +214,18 @@ static void testFullGameFits() {
   std::cout << "  pelna kolekcja: " << n << " B\n";
   Bytes small(n - 1);
   BuildReport rep;
-  EXPECT_EQ(build(w.nvs(), w.team, w.box, "x", 0, small.data(), small.size(), rep), R_TOO_BIG);
+  EXPECT_EQ(build(w.nvs(), w.team, w.box, "x", 0, small.data(), small.size(), rep), IMG_TOO_BIG);
   EXPECT_EQ(rep.bytes, 0u);
   // dokladnie wymagany rozmiar wystarcza i nic nie jest pisane za buforem
   Bytes exact(n + 16, 0x77);
-  EXPECT_EQ(build(w.nvs(), w.team, w.box, "x", 0, exact.data(), n, rep), R_OK);
+  EXPECT_EQ(build(w.nvs(), w.team, w.box, "x", 0, exact.data(), n, rep), IMG_OK);
   for (size_t i = n; i < exact.size(); i++) EXPECT_EQ(exact[i], 0x77);
 }
 
 static void testEgg() {
   World w(1, 1, true);
   Info info;
-  EXPECT_EQ(check(w.image(), &info), R_OK);
+  EXPECT_EQ(check(w.image(), &info), IMG_OK);
   EXPECT_EQ(info.header.activeSpecies, -1);
 }
 
@@ -219,14 +235,14 @@ static void testMissingKeyIsAbsent() {
   Value v;
   Info info;
   const Bytes b = w.image();
-  EXPECT_EQ(check(b, &info), R_OK);
+  EXPECT_EQ(check(b, &info), IMG_OK);
   EXPECT_TRUE(!find(info, spec("sndm"), v));
   EXPECT_TRUE(find(info, spec("hat"), v));
   EXPECT_EQ(v.num, HAT_CROWN);
   w.nvs().remove("uid");
   Bytes none;
   BuildReport rep;
-  EXPECT_EQ(w.make(none, rep), R_MISSING);
+  EXPECT_EQ(w.make(none, rep), IMG_MISSING);
   EXPECT_TRUE(std::string(rep.what) == "uid");
 }
 
@@ -237,18 +253,18 @@ static void testEveryBrokenByteAndCut() {
   for (size_t i = 0; i < good.size(); i++) {
     Bytes b = good;
     b[i] ^= 0x20;
-    EXPECT_TRUE(check(b) != R_OK);
+    EXPECT_TRUE(check(b) != IMG_OK);
   }
-  for (size_t n = 0; n < good.size(); n++) EXPECT_TRUE(check(Bytes(good.begin(), good.begin() + n)) != R_OK);
+  for (size_t n = 0; n < good.size(); n++) EXPECT_TRUE(check(Bytes(good.begin(), good.begin() + n)) != IMG_OK);
   Bytes longer = good;
   longer.push_back(0);
-  EXPECT_EQ(check(longer), R_DAMAGED);
-  EXPECT_EQ(check(Bytes(MAX_BYTES + 1, 0)), R_NOT_BACKUP);
+  EXPECT_EQ(check(longer), IMG_DAMAGED);
+  EXPECT_EQ(check(Bytes(MAX_BYTES + 1, 0)), IMG_NOT_BACKUP);
   Info info;
-  EXPECT_EQ(parse(nullptr, 100, info), R_NOT_BACKUP);
+  EXPECT_EQ(parse(nullptr, 100, info), IMG_NOT_BACKUP);
 }
 
-// Poprawne sumy, ale popsuta budowa: parser nie moze wyjsc poza bufor (test pod ASan) ani przyjac pliku z bledna dlugoscia
+// Poprawne sumy, ale popsuta budowa: parser nie moze wyjsc poza bufor (patrz guarded()) ani przyjac pliku z bledna dlugoscia
 static void testResealedStructure() {
   const Bytes good = World(3, 2).image();
   const size_t keysAt = sizeof(Header);
@@ -268,7 +284,7 @@ static void testResealedStructure() {
       b[i] = value;
       const uint32_t crc = crc32(b.data(), b.size() - 4);  // tylko suma calosci
       memcpy(b.data() + b.size() - 4, &crc, 4);
-      if (b != good) EXPECT_TRUE(check(b) != R_OK);  // lapie to suma sekcji albo budowa
+      if (b != good) EXPECT_TRUE(check(b) != IMG_OK);  // lapie to suma sekcji albo budowa
     }
   }
   SectionHeader s;
@@ -287,15 +303,15 @@ static void testVersions() {
   const Bytes good = World().image();
   Bytes b = good;
   editHeader(b, [](Header &h) { h.minReader = FORMAT + 1; });
-  EXPECT_EQ(check(b), R_NEWER);
+  EXPECT_EQ(check(b), IMG_NEWER);
   b = good;
   editHeader(b, [](Header &h) { h.format = FORMAT + 1; });  // nowszy, ale zgodny wstecz
-  EXPECT_EQ(check(b), R_OK);
+  EXPECT_EQ(check(b), IMG_OK);
   Pet old;
   old.begin();
   Bytes v4(Pet::BACKUP_MAX_BYTES);
   v4.resize(old.exportBackup(v4.data(), v4.size()));
-  EXPECT_EQ(check(v4), R_NOT_BACKUP);
+  EXPECT_EQ(check(v4), IMG_NOT_BACKUP);
 
   for (bool required : { false, true }) {  // nieznana sekcja
     b = good;
@@ -305,7 +321,7 @@ static void testVersions() {
     add.insert(add.end(), { 1, 2, 3 });
     b.insert(b.end() - 4, add.begin(), add.end());
     editHeader(b, [](Header &h) { h.sections++; });
-    EXPECT_EQ(check(b), required ? R_NEWER : R_OK);
+    EXPECT_EQ(check(b), required ? IMG_NEWER : IMG_OK);
   }
 }
 
@@ -322,7 +338,7 @@ static void testValues() {
     Bytes b = good;
     setKey(b, c.key, c.value, c.bytes);
     Info info;
-    EXPECT_EQ(check(b, &info), R_BAD_VALUE);
+    EXPECT_EQ(check(b, &info), IMG_BAD_VALUE);
     EXPECT_TRUE(std::string(info.what) == c.key);
   }
   struct Fix { const char *key; uint32_t value; size_t bytes; int64_t want; };
@@ -335,7 +351,7 @@ static void testValues() {
     setKey(b, f.key, f.value, f.bytes);
     Info info;
     Value v;
-    EXPECT_EQ(check(b, &info), R_OK);
+    EXPECT_EQ(check(b, &info), IMG_OK);
     EXPECT_TRUE(find(info, spec(f.key), v));
     EXPECT_EQ(v.num, f.want);
   }
@@ -343,65 +359,65 @@ static void testValues() {
   Bytes b = good;
   b[keyOffset(b, "nick") + 4 + 3 + 1] = 0;
   reseal(b);
-  EXPECT_EQ(check(b), R_BAD_VALUE);
+  EXPECT_EQ(check(b), IMG_BAD_VALUE);
   // klucz nieznany tej wersji gry jest pomijany, a brak wymaganego odrzuca plik
   b = good;
   b[keyOffset(b, "hat")] = 'X';
   reseal(b);
   Info info;
-  EXPECT_EQ(check(b, &info), R_OK);
+  EXPECT_EQ(check(b, &info), IMG_OK);
   EXPECT_EQ(info.unknownKeys, 1);
   b = good;
   b[keyOffset(b, "dexreg")] = 'X';
   reseal(b);
-  EXPECT_EQ(check(b), R_MISSING);
+  EXPECT_EQ(check(b), IMG_MISSING);
   // zly typ
   b = good;
   b[keyOffset(b, "bwin") + 4] = BK_U32;
   reseal(b);
-  EXPECT_EQ(check(b), R_BAD_VALUE);
+  EXPECT_EQ(check(b), IMG_BAD_VALUE);
 }
 
 static void testCreatures() {
   World w(2, 3);
   const Bytes good = w.image();
   Info info;
-  EXPECT_EQ(check(good, &info), R_OK);
+  EXPECT_EQ(check(good, &info), IMG_OK);
   const size_t team = (size_t)(info.team - info.keys) + sizeof(Header) + sizeof(SectionHeader);
   const size_t box = (size_t)(info.box - info.keys) + sizeof(Header) + sizeof(SectionHeader);
   auto put = [](Bytes &b, size_t at, const PetSlot &s) { memcpy(b.data() + at, &s, sizeof(s)); reseal(b); };
 
   Bytes b = good;
   put(b, team + sizeof(PetSlot), mon(1000));  // dwa razy w druzynie
-  EXPECT_EQ(check(b), R_DUPLICATE);
+  EXPECT_EQ(check(b), IMG_DUPLICATE);
   b = good;
   put(b, box, mon(1001));  // druzyna i Pokebox
-  EXPECT_EQ(check(b), R_DUPLICATE);
+  EXPECT_EQ(check(b), IMG_DUPLICATE);
   b = good;
   put(b, box, mon(0xABCDEF01));  // aktywny i Pokebox
-  EXPECT_EQ(check(b), R_DUPLICATE);
+  EXPECT_EQ(check(b), IMG_DUPLICATE);
   b = good;
   put(b, box, mon(2));  // dwa razy w Pokeboksie
-  EXPECT_EQ(check(b), R_DUPLICATE);
+  EXPECT_EQ(check(b), IMG_DUPLICATE);
   b = good;
   put(b, team, mon(5, DEX_COUNT + 1));  // gatunek spoza tej wersji nie moze trafic do druzyny
-  EXPECT_EQ(check(b), R_BAD_VALUE);
+  EXPECT_EQ(check(b), IMG_BAD_VALUE);
   b = good;
   put(b, box, mon(2, DEX_COUNT + 1));  // w Pokeboksie zostaje nietkniety, nawet z powtorzonym uid
-  EXPECT_EQ(check(b, &info), R_OK);
+  EXPECT_EQ(check(b, &info), IMG_OK);
   EXPECT_EQ(info.boxUnknown, 1);
   b = good;
   put(b, box, PetSlot{});
-  EXPECT_EQ(check(b), R_BAD_VALUE);
+  EXPECT_EQ(check(b), IMG_BAD_VALUE);
   b = good;
   editHeader(b, [](Header &h) { h.teamCount = 5; });
-  EXPECT_EQ(check(b), R_BAD_VALUE);
+  EXPECT_EQ(check(b), IMG_BAD_VALUE);
   b = good;
   editHeader(b, [](Header &h) { h.activeSpecies = 1; });
-  EXPECT_EQ(check(b), R_BAD_VALUE);
+  EXPECT_EQ(check(b), IMG_BAD_VALUE);
   b = good;
   editHeader(b, [](Header &h) { h.boxCount = 2; });
-  EXPECT_EQ(check(b), R_DAMAGED);
+  EXPECT_EQ(check(b), IMG_DAMAGED);
 }
 
 // ---- eksport z uszkodzonej gry ----
@@ -412,10 +428,10 @@ static void testExportDropsDuplicates() {
   EXPECT_TRUE(w.box.add(mon(0xABCDEF01)) >= 0);  // kopia aktywnego
   Bytes b;
   BuildReport rep;
-  EXPECT_EQ(w.make(b, rep), R_OK);
+  EXPECT_EQ(w.make(b, rep), IMG_OK);
   EXPECT_EQ(rep.duplicates, 2);
   Info info;
-  EXPECT_EQ(check(b, &info), R_OK);
+  EXPECT_EQ(check(b, &info), IMG_OK);
   EXPECT_EQ(info.header.boxCount, 3);
   EXPECT_EQ(info.header.teamCount, 2);
 }
@@ -428,7 +444,7 @@ static void testExportReportsDamagedTeam() {
   reloaded.begin();
   Bytes b(MAX_BYTES);
   BuildReport rep;
-  EXPECT_EQ(build(w.nvs(), reloaded, w.box, "x", 0, b.data(), b.size(), rep), R_OK);
+  EXPECT_EQ(build(w.nvs(), reloaded, w.box, "x", 0, b.data(), b.size(), rep), IMG_OK);
   EXPECT_EQ(rep.damagedTeam, 1);
 }
 
@@ -439,11 +455,11 @@ static void testExportWithoutBox() {
   w.box.begin();
   EXPECT_EQ(w.box.state(), PBX_CORRUPT);
   Info info;
-  EXPECT_EQ(check(w.image(), &info), R_OK);
+  EXPECT_EQ(check(w.image(), &info), IMG_OK);
   EXPECT_TRUE(!info.hasBox);
   EXPECT_EQ(info.header.boxCount, 0);
   Info empty;  // pusty, ale sprawny Pokebox to co innego niz brak Pokeboksu
-  EXPECT_EQ(check(World(0, 0).image(), &empty), R_OK);
+  EXPECT_EQ(check(World(0, 0).image(), &empty), IMG_OK);
   EXPECT_TRUE(empty.hasBox);
 }
 
@@ -457,7 +473,7 @@ static void testExportKeepsUnknownBoxRecords() {
   EXPECT_EQ(w.box.count(), 1);
   Info info;
   const Bytes b = w.image();
-  EXPECT_EQ(check(b, &info), R_OK);
+  EXPECT_EQ(check(b, &info), IMG_OK);
   EXPECT_EQ(info.header.boxCount, 2);
   EXPECT_EQ(info.boxUnknown, 1);
   const PetSlot kept = slotAt(info.box, 0);

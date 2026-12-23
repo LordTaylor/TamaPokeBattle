@@ -160,7 +160,7 @@ Result parseKeys(Info &info) {
   size_t at = 0;
   while (at < info.keysBytes) {
     KeyRecord r;
-    if (!nextKey(info.keys, info.keysBytes, at, r)) return R_DAMAGED;
+    if (!nextKey(info.keys, info.keysBytes, at, r)) return IMG_DAMAGED;
     const int i = findSpec(r);
     if (i < 0) {
       info.unknownKeys++;
@@ -168,15 +168,15 @@ Result parseKeys(Info &info) {
     }
     setWhat(info.what, BACKUP_KEYS[i].name);
     Value v;
-    if (seen[i] || !decode(BACKUP_KEYS[i], r, v)) return R_BAD_VALUE;
+    if (seen[i] || !decode(BACKUP_KEYS[i], r, v)) return IMG_BAD_VALUE;
     seen[i] = true;
   }
   for (size_t i = 0; i < BACKUP_KEY_COUNT; i++) {
     if (!BACKUP_KEYS[i].required || seen[i]) continue;
     setWhat(info.what, BACKUP_KEYS[i].name);
-    return R_MISSING;
+    return IMG_MISSING;
   }
-  return R_OK;
+  return IMG_OK;
 }
 
 int64_t numberOf(const Info &info, const char *name) {
@@ -208,60 +208,60 @@ Result parseCreatures(Info &info) {
   const int64_t species = numberOf(info, "dexn");
   const uint32_t activeUid = species >= 1 ? (uint32_t)numberOf(info, "uid") : 0;
   setWhat(info.what, "dexn");
-  if (species == 0 || species != info.header.activeSpecies) return R_BAD_VALUE;
+  if (species == 0 || species != info.header.activeSpecies) return IMG_BAD_VALUE;
   setWhat(info.what, "uid");
-  if (species >= 1 && activeUid == 0) return R_BAD_VALUE;
+  if (species >= 1 && activeUid == 0) return IMG_BAD_VALUE;
 
   setWhat(info.what, "team");
   uint8_t members = 0;
   for (uint8_t i = 0; i < TEAM_SIZE; i++) {
     const PetSlot s = slotAt(info.team, i);
     if (allZero(s)) continue;
-    if (!petSlotValid(s, DEX_COUNT) || s.nick[sizeof(s.nick) - 1]) return R_BAD_VALUE;
-    if (uidTaken(info, activeUid, s.uid, i, 0)) return R_DUPLICATE;
+    if (!petSlotValid(s, DEX_COUNT) || s.nick[sizeof(s.nick) - 1]) return IMG_BAD_VALUE;
+    if (uidTaken(info, activeUid, s.uid, i, 0)) return IMG_DUPLICATE;
     members++;
   }
-  if (members != info.header.teamCount) return R_BAD_VALUE;
+  if (members != info.header.teamCount) return IMG_BAD_VALUE;
 
   setWhat(info.what, "box");
   for (uint16_t i = 0; i < info.header.boxCount; i++) {
     const PetSlot s = slotAt(info.box, i);
-    if (petSlotEmpty(s)) return R_BAD_VALUE;
+    if (petSlotEmpty(s)) return IMG_BAD_VALUE;
     if (!petSlotValid(s, DEX_COUNT)) info.boxUnknown++;
-    else if (uidTaken(info, activeUid, s.uid, TEAM_SIZE, i)) return R_DUPLICATE;
+    else if (uidTaken(info, activeUid, s.uid, TEAM_SIZE, i)) return IMG_DUPLICATE;
   }
-  return R_OK;
+  return IMG_OK;
 }
 
 Result parseSections(const uint8_t *data, size_t end, Info &info) {
   size_t at = sizeof(Header);
   for (uint8_t n = 0; n < info.header.sections; n++) {
     SectionHeader s;
-    if (end - at < sizeof(s)) return R_DAMAGED;
+    if (end - at < sizeof(s)) return IMG_DAMAGED;
     memcpy(&s, data + at, sizeof(s));
     at += sizeof(s);
-    if (s.length > end - at) return R_DAMAGED;
+    if (s.length > end - at) return IMG_DAMAGED;
     const uint8_t *body = data + at;
-    if (crc32(body, s.length) != s.crc) return R_DAMAGED;
+    if (crc32(body, s.length) != s.crc) return IMG_DAMAGED;
     at += s.length;
     const uint8_t **slot = s.id == SEC_KEYS ? &info.keys : s.id == SEC_TEAM ? &info.team : s.id == SEC_BOX ? &info.box : nullptr;
     if (!slot) {
-      if (s.flags & SEC_REQUIRED) return R_NEWER;
+      if (s.flags & SEC_REQUIRED) return IMG_NEWER;
       continue;
     }
-    if (*slot) return R_DAMAGED;  // ta sama sekcja drugi raz
+    if (*slot) return IMG_DAMAGED;  // ta sama sekcja drugi raz
     *slot = body;
     if (s.id == SEC_KEYS) info.keysBytes = s.length;
-    else if (s.id == SEC_TEAM && s.length != TEAM_SIZE * sizeof(PetSlot)) return R_DAMAGED;
-    else if (s.id == SEC_BOX && s.length != info.header.boxCount * sizeof(PetSlot)) return R_DAMAGED;
+    else if (s.id == SEC_TEAM && s.length != TEAM_SIZE * sizeof(PetSlot)) return IMG_DAMAGED;
+    else if (s.id == SEC_BOX && s.length != info.header.boxCount * sizeof(PetSlot)) return IMG_DAMAGED;
   }
-  if (at != end) return R_DAMAGED;
+  if (at != end) return IMG_DAMAGED;
   info.hasBox = info.box != nullptr;
-  if (!info.hasBox && info.header.boxCount) return R_DAMAGED;
-  if (info.header.boxCount > PBX_CAPACITY) return R_DAMAGED;
-  if (info.keys && info.team) return R_OK;
+  if (!info.hasBox && info.header.boxCount) return IMG_DAMAGED;
+  if (info.header.boxCount > PBX_CAPACITY) return IMG_DAMAGED;
+  if (info.keys && info.team) return IMG_OK;
   setWhat(info.what, info.keys ? "team" : "keys");
-  return R_MISSING;
+  return IMG_MISSING;
 }
 }  // namespace
 
@@ -296,27 +296,27 @@ bool find(const Info &info, const BackupKey &key, Value &value) {
 
 Result parse(const uint8_t *data, size_t length, Info &info) {
   info = Info{};
-  if (!data || length < sizeof(MAGIC) || memcmp(data, MAGIC, sizeof(MAGIC))) return R_NOT_BACKUP;
-  if (length < sizeof(Header) + CRC_BYTES) return R_DAMAGED;
+  if (!data || length < sizeof(MAGIC) || memcmp(data, MAGIC, sizeof(MAGIC))) return IMG_NOT_BACKUP;
+  if (length < sizeof(Header) + CRC_BYTES) return IMG_DAMAGED;
   memcpy(&info.header, data, sizeof(Header));
   info.header.fw[FW_BYTES - 1] = 0;
-  if (length > MAX_BYTES || info.header.total != length) return R_DAMAGED;
+  if (length > MAX_BYTES || info.header.total != length) return IMG_DAMAGED;
   const size_t end = length - CRC_BYTES;
   uint32_t stored;
   memcpy(&stored, data + end, sizeof(stored));
-  if (stored != crc32(data, end)) return R_DAMAGED;  // przed wersja: uszkodzony plik nie udaje nowszego
-  if (info.header.minReader > FORMAT) return R_NEWER;
+  if (stored != crc32(data, end)) return IMG_DAMAGED;  // przed wersja: uszkodzony plik nie udaje nowszego
+  if (info.header.minReader > FORMAT) return IMG_NEWER;
   Result r = parseSections(data, end, info);
-  if (r == R_OK) r = parseKeys(info);
-  if (r == R_OK) r = parseCreatures(info);
-  if (r == R_OK) info.what[0] = 0;
+  if (r == IMG_OK) r = parseKeys(info);
+  if (r == IMG_OK) r = parseCreatures(info);
+  if (r == IMG_OK) info.what[0] = 0;
   return r;
 }
 
 Result build(Preferences &nvs, const PetTeam &team, const Pokebox &box, const char *fw, uint32_t created,
              uint8_t *out, size_t capacity, BuildReport &report) {
   report = BuildReport{};
-  if (!out || capacity < sizeof(Header) + CRC_BYTES) return R_TOO_BIG;
+  if (!out || capacity < sizeof(Header) + CRC_BYTES) return IMG_TOO_BIG;
   Writer w{ out, (capacity < MAX_BYTES ? capacity : MAX_BYTES) - CRC_BYTES };
   Header h = {};
   w.put(&h, sizeof(h));  // uzupelniany na koncu
@@ -325,7 +325,7 @@ Result build(Preferences &nvs, const PetTeam &team, const Pokebox &box, const ch
   for (const BackupKey &k : BACKUP_KEYS) {
     if (nvs.isKey(k.name) && !exportKey(w, nvs, k)) {
       setWhat(report.what, k.name);
-      return R_BAD_VALUE;
+      return IMG_BAD_VALUE;
     }
   }
   w.closeSection(section, SEC_KEYS);
@@ -362,7 +362,7 @@ Result build(Preferences &nvs, const PetTeam &team, const Pokebox &box, const ch
     w.closeSection(section, SEC_BOX);
     h.sections++;
   }
-  if (w.overflow) return R_TOO_BIG;
+  if (w.overflow) return IMG_TOO_BIG;
 
   memcpy(h.magic, MAGIC, sizeof(MAGIC));
   h.format = h.minReader = FORMAT;
@@ -376,7 +376,7 @@ Result build(Preferences &nvs, const PetTeam &team, const Pokebox &box, const ch
 
   Info check;
   const Result r = parse(out, h.total, check);
-  if (r == R_OK) report.bytes = h.total;
+  if (r == IMG_OK) report.bytes = h.total;
   else setWhat(report.what, check.what);
   return r;
 }
