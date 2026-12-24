@@ -5117,7 +5117,7 @@ void renderCardExpedition() {
     v.panel({53,96,360,122},21,pocket::cream);
     v.label(CX,119,300,18,T(expeditionSiteText((ExpeditionSite)pet.expeditionSite)),pocket::track);
     bool ready=pet.expeditionReady(now);
-    if(ready) snprintf(text,sizeof text,T(S_FOUND_ITEM_FMT),T(expeditionItemText((ExpeditionItem)pet.expeditionRewardItem)));
+    if(ready) snprintf(text,sizeof text,T(S_FOUND_ITEM_FMT),T(expeditionItemText(pet.expeditionReward())));
     else snprintf(text,sizeof text,T(S_EXP_IN_FMT),(unsigned)((pet.expeditionEndEpoch-now+59UL)/60UL));
     v.label(CX,155,338,23,text,pocket::ink);
     snprintf(text,sizeof text,T(S_EXP_WALK_PROGRESS),pet.expeditionSteps,Pet::expeditionStepGoal(pet.expeditionMinutes));

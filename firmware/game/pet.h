@@ -261,6 +261,7 @@ public:
   uint8_t expeditionTrainingChance(uint8_t minutes) const;
   bool startExpedition(uint8_t minutes, uint32_t nowEpoch, uint8_t luckRoll, uint8_t itemRoll = 0,
                        ExpeditionSite site = EXP_SITE_COAST, uint8_t bonusRoll = 99);
+  ExpeditionItem expeditionReward() const;  // what claiming gives right now
   ExpeditionItem claimExpedition(uint32_t nowEpoch);
   bool useExpeditionItem(ExpeditionItem item, int8_t trainingStat = -1);
   uint8_t hoennSealCount() const;
