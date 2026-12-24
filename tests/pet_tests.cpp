@@ -1021,6 +1021,32 @@ static void testShakePlayHasCooldownAndDailyCap() {
   gMockMillis = 0;
 }
 
+static void testWalkingDoesNotSaveEveryStep() {
+  Pet pet = hatchedPet(252);
+  pet.energy = 100;
+  PetTestAccess::prefs(pet).putBool("init", true);
+  PetTestAccess::save(pet);
+  auto walk = [&pet](int steps, uint32_t now) {
+    int saves = 0;
+    while (steps--) {
+      pet.applyWalk(1, now);
+      if (pet.savePending()) saves++;
+      pet.flushSave();
+    }
+    return saves;
+  };
+  EXPECT_TRUE(walk(1000, 1000) < 40);  // every 100 steps, joy, bond and the daily goal
+  EXPECT_TRUE(pet.startExpedition(60, 1000, 99, 3, EXP_SITE_COAST, 99));
+  const int goal = Pet::expeditionStepGoal(60);
+  EXPECT_TRUE(walk(goal, 1100) < goal / 10);
+  EXPECT_TRUE(pet.expeditionWalkBonusEarned());
+  Pet loaded;
+  PetTestAccess::prefs(loaded) = PetTestAccess::prefs(pet);
+  loaded.begin();
+  EXPECT_TRUE(loaded.expeditionWalkBonusEarned());  // reaching the goal asks for a save
+  EXPECT_TRUE(walk(1000, 1200) < 40);
+}
+
 static void testWalkGivesCappedJoyAndBond() {
   Pet pet = hatchedPet(4);
   pet.joy = 40;
@@ -1819,6 +1845,7 @@ int main() {
   testNightHungerDropsSlowerWhenAwake();
   testOfflineNightHungerUsesHourOfEachMinute();
   testShakePlayHasCooldownAndDailyCap();
+  testWalkingDoesNotSaveEveryStep();
   testWalkGivesCappedJoyAndBond();
   testStepCounterRewardsAndDailyReset();
   testStepCounterWorksForEggAndShinyCatchRegistration();
