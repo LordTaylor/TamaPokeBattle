@@ -165,6 +165,7 @@ void Trade::receive(const PvpInPacket &p,uint32_t now) {
     memcpy(j.mac,p.mac,6);
     j.remote=f.from;
     phase=Offer;
+    started=now;  // comparing codes gets its full time, however long the search took
   }
   if(f.to!=j.local || f.from!=j.remote || memcmp(j.mac,p.mac,6)) {
     // After reboot, no journal for that session means either no durable

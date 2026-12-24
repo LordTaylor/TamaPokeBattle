@@ -588,6 +588,32 @@ static void tradeTests() {
   }
 }
 
+static void tradeTimeStartsWithPartner() {
+  Pet a,b; makeActive(a); makeActive(b);
+  PetTeam ta(a),tb(b);
+  auto s=pickedSlot();
+  EXPECT_TRUE(ta.put(1,s));
+  s.uid++;
+  EXPECT_TRUE(tb.put(1,s));
+  Wire x,y; x.other=&y; y.other=&x;
+  Trade left(ta,x),right(tb,y);
+  uint32_t t=0;
+  EXPECT_TRUE(left.begin(1,123,t));
+  for(;t<40000;t+=210) left.tick(t);
+  EXPECT_TRUE(right.begin(1,456,t));  // the partner opens the screen 40 s later
+  for(const uint32_t end=t+30000;t<end;t+=210) { left.tick(t); right.tick(t); }
+  EXPECT_EQ(left.state(),Trade::Offer);
+  EXPECT_EQ(right.state(),Trade::Offer);
+  for(const uint32_t end=t+20000;t<end;t+=210) { left.tick(t); right.tick(t); }
+  EXPECT_EQ(left.state(),Trade::Cancel);  // nobody confirmed
+
+  left.close();
+  Trade alone(ta,x);
+  EXPECT_TRUE(alone.begin(1,789,t));
+  for(const uint32_t end=t+46000;t<end;t+=210) alone.tick(t);
+  EXPECT_EQ(alone.state(),Trade::Cancel);
+}
+
 static void eastCare() {
   for (int id=EAST_FIRST;id<EAST_FIRST+7;++id) {
     Pet p;
@@ -635,6 +661,7 @@ static void eastCare() {
 int main() {
   eastCare();
   tradeTests();
+  tradeTimeStartsWithPartner();
   testWardrobePersistence();
   testSnapshotRestoreRoundTrip();
   testHatTravelsWithSlot();
