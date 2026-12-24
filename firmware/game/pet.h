@@ -283,6 +283,8 @@ public:
   void newEgg();   // empezar de cero con un inicial aleatorio
   void release();  // soltar (pulsacion larga + confirmar)
   void syncClock(uint32_t nowEpoch);  // aplica el tiempo transcurrido apagado
+  void noteClock(uint32_t nowEpoch) { noteClock(nowEpoch, lastSeenEpoch); }  // live clock reading, no save
+  uint32_t savedClock() { return prefs.getUInt("seen", 0); }
   void setClock(uint32_t nowEpoch);   // fija la hora sin aplicar progresion
   void startFarewell();  // tambien usable desde la consola serie (BYE)
   void startRunaway();   // tambien usable desde la consola serie (RUN)
@@ -450,6 +452,7 @@ private:
   void checkMedals();
   void tick();
   void hatch();
+  void noteClock(uint32_t nowEpoch, uint32_t before);
   bool dropUnchosenHatch();
   void registerSpecies(int16_t dex);
   bool canReceiveExpeditionItem(ExpeditionItem item) const;

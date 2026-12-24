@@ -1452,6 +1452,69 @@ static void testExpeditionWalkingBonus() {
   EXPECT_EQ(blocked.claimExpedition(1900),EXP_ITEM_NONE);
 }
 
+static void testClockJumpBackKeepsTripAndStreak() {
+  const uint32_t dec = 1797984000UL;  // 2026-12-23
+  Pet pet = hatchedPet(252);
+  pet.energy = 100;
+  pet.setClock(dec);
+  EXPECT_TRUE(pet.startExpedition(15, dec, 99, 3, EXP_SITE_COAST, 99));
+  pet.setClock(dec + 300);
+  PetTestAccess::prefs(pet).putBool("init", true);
+  Pet running, done, stuck;
+  for (Pet *p : { &running, &done, &stuck }) PetTestAccess::prefs(*p) = PetTestAccess::prefs(pet);
+
+  running.begin();  // flat battery: the clock starts again in January
+  running.syncClock(CLOCK_START);
+  EXPECT_EQ(running.expeditionEndEpoch, CLOCK_START + 600);
+  running.noteClock(CLOCK_START + 600);
+  EXPECT_TRUE(running.claimExpedition(CLOCK_START + 600) != EXP_ITEM_NONE);
+
+  done.begin();
+  done.syncClock(dec + 3600);
+  done.setClock(CLOCK_START);  // finished before the jump: still finished
+  EXPECT_TRUE(done.expeditionReady(CLOCK_START));
+
+  PetTestAccess::prefs(stuck).putUInt("seen", CLOCK_START);  // saved by an older version after the jump
+  stuck.begin();
+  stuck.syncClock(CLOCK_START + 60);
+  EXPECT_EQ(stuck.expeditionEndEpoch, CLOCK_START + 60 + 900);
+
+  Pet forward = hatchedPet(252);
+  forward.energy = 100;
+  forward.setClock(dec);
+  EXPECT_TRUE(forward.startExpedition(15, dec, 99, 3, EXP_SITE_COAST, 99));
+  forward.noteClock(dec + 30);
+  EXPECT_EQ(forward.expeditionEndEpoch, dec + 900);
+
+  Pet cared = hatchedPet(4);
+  cared.setClock(dec);
+  cared.caress();
+  cared.setClock(dec + 86400);
+  cared.caress();
+  EXPECT_EQ(cared.streak, 2);
+  cared.setClock(CLOCK_START);
+  cared.caress();
+  EXPECT_EQ(cared.streak, 2);
+  cared.setClock(CLOCK_START + 86400);
+  cared.caress();
+  EXPECT_EQ(cared.streak, 3);
+  for (int i = 0; i < 5; i++) {  // back and forth across midnight earns nothing
+    cared.setClock(CLOCK_START + 86400 - 600);
+    cared.caress();
+    cared.setClock(CLOCK_START + 86400 + 300);
+    cared.caress();
+  }
+  EXPECT_EQ(cared.streak, 3);
+}
+
+static void testNearestTimeOfDay() {
+  const uint32_t day = 1797984000UL;
+  EXPECT_EQ(nearestTimeOfDay(day + 23 * 3600 + 50 * 60, 0, 5), day + 86400 + 300);
+  EXPECT_EQ(nearestTimeOfDay(day + 300, 23, 50), day - 600);
+  EXPECT_EQ(nearestTimeOfDay(day + 12 * 3600, 13, 0), day + 13 * 3600);
+  EXPECT_EQ(nearestTimeOfDay(CLOCK_START + 60, 18, 0), CLOCK_START + 18 * 3600);  // first setup keeps the date
+}
+
 static void testTrainerNameIsSanitizedPersistedAndOutsideBackup() {
   Pet p;
   p.begin();  // zaklada save w NVS (stub), potem zapis/odczyt dziala jak na sprzecie
@@ -1773,6 +1836,8 @@ int main() {
   testRecordPvpMatchDistrustsNetworkInput();
   testPvpFarmGuardWithBadClock();
   testTrainerStatsDefaultsForOldSaveAndGarbageBlobs();
+  testClockJumpBackKeepsTripAndStreak();
+  testNearestTimeOfDay();
   testTrainerNameIsSanitizedPersistedAndOutsideBackup();
   testExpeditionWalkingBonus();
   testEggHatchesChosenStarter();

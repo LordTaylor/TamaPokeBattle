@@ -636,8 +636,9 @@ void setup() {
   pwrSetup();
   uint32_t e = rtcEpoch();
   if (e == 0) {
-    rtcSetEpoch(1767225600UL);  // RTC virgen: semilla (la hora absoluta da igual,
-    e = rtcEpoch();             // solo importan las diferencias)
+    // RTC sin hora: sigue desde la ultima guardada, asi las fechas del juego no saltan atras
+    rtcSetEpoch(max(pet.savedClock(), CLOCK_START));
+    e = rtcEpoch();
     Serial.println("RTC sin hora: sembrado, sin progresion offline esta vez");
   }
   pet.syncClock(e);
@@ -915,7 +916,7 @@ void loop() {
   if (now - lastClock > clockPollMs) {
     lastClock = now;
     uint32_t e = rtcEpoch();
-    if (e) pet.lastSeenEpoch = e;
+    if (e) pet.noteClock(e);
   }
 
   static bool expeditionWasActive = false;
@@ -4097,7 +4098,7 @@ void openClock() {
 
 void applyClock() {
   uint32_t base = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
-  uint32_t e = (base / 86400) * 86400 + (uint32_t)clockH * 3600 + (uint32_t)clockM * 60;
+  uint32_t e = nearestTimeOfDay(base, clockH, clockM);
   rtcSetEpoch(e);
   pet.setClock(e);
   clockOpen = false;
