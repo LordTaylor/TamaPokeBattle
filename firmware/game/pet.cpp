@@ -168,7 +168,7 @@ void Pet::syncClock(uint32_t nowEpoch) {
   ensureStepDay();
   if (nowEpoch == 0) return;
   uint32_t mins = (seen && nowEpoch > seen) ? (nowEpoch - seen) / 60 : 0;
-  if (mins < 2 || ceremony != CER_NONE) {
+  if (mins < 2 || ceremony != CER_NONE || starterPick) {  // the starter picker stops time
     save();  // primera vez o sin tiempo que aplicar: solo persistir la hora
     return;
   }
@@ -225,6 +225,7 @@ bool Pet::update(uint32_t nowMs) {
 
 void Pet::tick() {
   if (ceremony != CER_NONE) return;  // el tiempo se detiene en la despedida
+  if (starterPick) return;           // the egg waits for the player's choice
   ageMinutes++;
 
   if (isEgg()) {
@@ -852,9 +853,28 @@ void Pet::release() {
   save();
 }
 
+// Saves from before the picker stopped time can hold a creature that hatched
+// behind it. The player never chose it, so it leaves the dex as well.
+bool Pet::dropUnchosenHatch() {
+  if (!starterPick || isEgg()) return false;
+  if (speciesId <= DEX_COUNT) {
+    const uint8_t keep = (uint8_t)~(1 << ((speciesId - 1) & 7));
+    dexReg[(speciesId - 1) >> 3] &= keep;
+    if (!isCaught(speciesId)) dexShinyReg[(speciesId - 1) >> 3] &= keep;  // may come from a catch
+  }
+  return true;
+}
+
+void Pet::chooseStarter(int16_t dex) {
+  if (dropUnchosenHatch()) newEgg();
+  eggTarget = dex;
+  starterPick = false;
+  save();
+}
+
 bool Pet::chooseEastStarter(int id) {
   if (!starterPick || id<EAST_FIRST || id>=EAST_FIRST+7) return false;
-  // A starter egg can have hatched behind the region picker while powered off.
+  dropUnchosenHatch();
   // Initialize one fresh individual, without resetting player progress.
   starterPick=false;
   return restore(makeFreshSlot(id,false,false,makeUid(),random(21),random(21),random(21)));
@@ -1755,7 +1775,7 @@ void Pet::save() {
   prefs.putBool("orig", caughtOrigin);
   prefs.putUChar("hat", validHat(hat));
   prefs.putUInt("favid", favorite ? uid : 0);  // uid, nie flaga: starszy firmware zamienia aktywnego bez tego klucza
-  prefs.putBool("stpk", starterPick);
+  if (starterPick) prefs.putBool("stpk", true);
   prefs.putBytes("dexsh", dexShinyReg, sizeof(dexShinyReg));
   prefs.putUInt("age", ageMinutes);
   prefs.putShort("dexn", speciesId);
@@ -1770,6 +1790,8 @@ void Pet::save() {
   if (lastSeenEpoch) prefs.putUInt("seen", lastSeenEpoch);
   prefs.putBytes("dexreg", dexReg, sizeof(dexReg));
   prefs.putBytes("dexcgt", dexCaught, sizeof(dexCaught));
+  // Closing the picker comes after the chosen species: a power cut in between asks again.
+  if (!starterPick) prefs.putBool("stpk", false);
   prefs.putUShort("strk", streak);
   prefs.putUShort("bstrk", bestStreak);
   prefs.putUInt("cday", lastCareDay);

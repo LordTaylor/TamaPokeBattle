@@ -39,6 +39,7 @@ static int failures = 0;
 struct PetTestAccess {
   static Preferences &prefs(Pet &p) { return p.prefs; }
   static void save(Pet &p) { p.save(); }
+  static void hatch(Pet &p, int16_t dex) { p.eggTarget = dex; p.hatch(); }
 };
 
 static Pet hatchedPet(int16_t dex) {
@@ -57,6 +58,94 @@ static void testEggHatchesChosenStarter() {
   EXPECT_EQ(pet.speciesId, 4);
   EXPECT_TRUE(pet.isRegistered(4));
   EXPECT_EQ(pet.registeredCount(), 1);
+}
+
+static void testStarterPickerStopsTime() {
+  gMockMillis = 0;
+  Pet pet;
+  pet.begin();
+  pet.syncClock(1767225600UL);
+  EXPECT_TRUE(pet.awaitingStarter());
+  pet.update(14UL * 60 * PET_TICK_MS);
+  EXPECT_TRUE(pet.isEgg());
+  EXPECT_EQ(pet.ageMinutes, 0u);
+
+  Pet later;  // powered off for 14 hours
+  PetTestAccess::prefs(later) = PetTestAccess::prefs(pet);
+  later.begin();
+  later.syncClock(1767225600UL + 14UL * 3600);
+  EXPECT_TRUE(later.isEgg() && later.awaitingStarter());
+  EXPECT_EQ(later.ageMinutes, 0u);
+  EXPECT_EQ(later.registeredCount(), 0);
+
+  later.chooseStarter(252);
+  later.syncClock(1767225600UL + 15UL * 3600);  // time runs again after the choice
+  EXPECT_EQ(later.speciesId, 252);
+}
+
+static void testChoiceReplacesCreatureHatchedBehindPicker() {
+  for (int16_t pick : { 252, 25, EAST_FIRST }) {
+    Pet old;
+    old.begin();
+    PetTestAccess::hatch(old, 25);
+    old.ageMinutes = 14UL * MINUTES_PER_LEVEL;
+    PetTestAccess::save(old);
+
+    Pet pet;
+    PetTestAccess::prefs(pet) = PetTestAccess::prefs(old);
+    pet.begin();
+    EXPECT_TRUE(pet.awaitingStarter() && !pet.isEgg());
+    if (pick >= EAST_FIRST) {
+      EXPECT_TRUE(pet.chooseEastStarter(pick));
+    } else {
+      pet.chooseStarter(pick);
+      EXPECT_TRUE(pet.isEgg());
+      EXPECT_EQ(pet.registeredCount(), 0);
+      pet.eggTap(); pet.eggTap(); pet.eggTap();
+    }
+    EXPECT_TRUE(!pet.awaitingStarter());
+    EXPECT_EQ(pet.speciesId, pick);
+    EXPECT_EQ(pet.level(), 1);
+    EXPECT_EQ(pet.isRegistered(25), pick == 25);
+  }
+}
+
+static void testPowerCutDuringStarterChoice() {
+  for (int16_t pick : { 252, EAST_FIRST }) {
+    bool finished = false;
+    for (int cut = 0; !finished; cut++) {
+      Pet pet;
+      pet.begin();
+      PetTestAccess::hatch(pet, 25);
+      pet.ageMinutes = 14UL * MINUTES_PER_LEVEL;
+      PetTestAccess::save(pet);
+      auto choose = [pick](Pet &p) {
+        if (pick >= EAST_FIRST) p.chooseEastStarter(pick);
+        else p.chooseStarter(pick);
+      };
+      PetTestAccess::prefs(pet).crashAfter = cut;
+      try { choose(pet); finished = true; } catch (const PowerLoss &) {}
+      PetTestAccess::prefs(pet).crashAfter = -1;
+
+      Pet after;
+      PetTestAccess::prefs(after) = PetTestAccess::prefs(pet);
+      after.begin();
+      if (after.awaitingStarter()) choose(after);  // the picker asks again
+      if (after.isEgg()) { after.eggTap(); after.eggTap(); after.eggTap(); }
+      EXPECT_EQ(after.speciesId, pick);
+      EXPECT_EQ(after.level(), 1);
+    }
+  }
+}
+
+static void testCaughtShinyStaysAfterUnchosenHatch() {
+  Pet pet;
+  pet.begin();
+  pet.registerCaught(133, true);
+  PetTestAccess::hatch(pet, 133);
+  pet.chooseStarter(252);
+  EXPECT_TRUE(pet.isCaught(133) && pet.isShinyRegistered(133));
+  EXPECT_TRUE(!pet.isRegistered(133));
 }
 
 static void testBattleStatsUseBaseGenesLevelAndTraining() {
@@ -1611,6 +1700,7 @@ static void testPvpBadgesPersistAndStayOutsideBackup() {
 static void testFixedPet() {
   Pet p;
   p.begin();
+  p.chooseStarter(387);
   PetSlot a = makeFreshSlot(387, false, false, 41, 10, 10, 10);
   a.weight = 37;
   a.ageMinutes = 87;
@@ -1686,6 +1776,10 @@ int main() {
   testTrainerNameIsSanitizedPersistedAndOutsideBackup();
   testExpeditionWalkingBonus();
   testEggHatchesChosenStarter();
+  testStarterPickerStopsTime();
+  testChoiceReplacesCreatureHatchedBehindPicker();
+  testPowerCutDuringStarterChoice();
+  testCaughtShinyStaysAfterUnchosenHatch();
   testBattleStatsUseBaseGenesLevelAndTraining();
   testEvolutionRequiresLevelAndHealthyStats();
   testEvolveOfferStaysWhenStatsDipAndReoffersAtCap();
