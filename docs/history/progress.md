@@ -4,8 +4,9 @@ Stand: 2026-12-23
 
 ## World edition
 
-- Public release `1.45.0-east-blue`, built with `tools/build_world.sh` and served from `web/pages/` at
+- Public release `1.45.1-east-blue`, built with `tools/build_world.sh` and served from `web/pages/` at
   <https://lordtaylor.github.io/TamaPokeBattle/>.
+- 1.45.1: time stands still on the starter picker, so a new game always gives the chosen starter at level 1.
 - Wild Run, Berry Rain and Egg Guard replace the first three games. Five games offer three difficulties with three lives each. The new food menu keeps berries on page two.
 - Box opens individual storage. Use From team to deposit a reserve, To team to withdraw one and Species to see the catch register.
 - East Blue comes after Paldea. Seven companions and three Chopper evolutions use IDs 985–994 outside the 984-species Pokédex.
