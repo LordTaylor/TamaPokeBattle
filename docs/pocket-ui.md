@@ -1,6 +1,6 @@
 # Runde Spielansicht auf dem ESP32-S3
 
-Die Version `1.45.0-east-blue` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
+Die Version `1.45.1-east-blue` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
 
 ## Bedienung
 

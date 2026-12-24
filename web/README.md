@@ -3,7 +3,7 @@
 ## World installer
 
 `pages/` is the source of <https://lordtaylor.github.io/TamaPokeBattle/>. `tools/build_pages.py` stages it with
-`manifest-world.json` and the five `1.45.0-east-blue` images. `pages/backup.js` speaks the backup protocol of
+`manifest-world.json` and the five `1.45.1-east-blue` images. `pages/backup.js` speaks the backup protocol of
 `firmware/game/backup_usb.h`, `pages/backup-ui.js` holds the buttons and texts.
 `world.html` is the same firmware for a local server.
 
