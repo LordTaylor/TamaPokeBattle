@@ -156,15 +156,26 @@ static uint8_t dropTo(uint8_t v, uint8_t d, uint8_t fl) {
   return (v - fl > d) ? v - d : fl;
 }
 
-void Pet::setClock(uint32_t nowEpoch) {
+// A clock that jumped back must not stretch a trip: keep the time that was left.
+// The cap also frees creatures already stuck behind an old jump.
+void Pet::noteClock(uint32_t nowEpoch, uint32_t before) {
   lastSeenEpoch = nowEpoch;
+  if (!nowEpoch || !expeditionEndEpoch) return;
+  if (nowEpoch < before)
+    expeditionEndEpoch = nowEpoch + (expeditionEndEpoch > before ? expeditionEndEpoch - before : 0);
+  const uint32_t latest = nowEpoch + (expeditionMinutes ? expeditionMinutes : 0xFFU) * 60UL;
+  if (expeditionEndEpoch > latest) expeditionEndEpoch = latest;
+}
+
+void Pet::setClock(uint32_t nowEpoch) {
+  noteClock(nowEpoch, lastSeenEpoch);
   ensureStepDay();
   if (nowEpoch) save();  // persiste ya: un corte de luz no pierde la referencia
 }
 
 void Pet::syncClock(uint32_t nowEpoch) {
-  uint32_t seen = prefs.getUInt("seen", 0);
-  lastSeenEpoch = nowEpoch;
+  uint32_t seen = savedClock();
+  noteClock(nowEpoch, seen);
   ensureStepDay();
   if (nowEpoch == 0) return;
   uint32_t mins = (seen && nowEpoch > seen) ? (nowEpoch - seen) / 60 : 0;
@@ -517,6 +528,12 @@ void Pet::registerCare() {
   if (isEgg() || ceremony != CER_NONE) return;
   uint32_t d = today();
   if (d == 0 || d == lastCareDay) return;  // sin reloj, o ya conto hoy
+  if (d + 1 == lastCareDay) return;  // small correction across midnight: that day already counted
+  if (d < lastCareDay) {  // the clock went back: go on from here, the streak stays
+    lastCareDay = d;
+    pendingSave = true;
+    return;
+  }
   if (lastCareDay == 0 || d == lastCareDay + 1) {
     streak++;
   } else {
