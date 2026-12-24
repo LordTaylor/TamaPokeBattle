@@ -1411,9 +1411,11 @@ uint8_t Pet::applyWalk(uint16_t steps, uint32_t nowEpoch) {
   if (!nowEpoch) nowEpoch = lastSeenEpoch;
   uint16_t goal = expeditionStepGoal(expeditionMinutes);
   if (goal && expeditionActive(nowEpoch) && nowEpoch >= expeditionEndEpoch - (uint32_t)expeditionMinutes * 60UL) {
+    const uint16_t before = expeditionSteps;
     uint32_t progress = (uint32_t)expeditionSteps + steps;
     expeditionSteps = progress > goal ? goal : (uint16_t)progress;
-    pendingSave = true;
+    // Flash writes stall both cores, so a walk with the screen off must not save every step.
+    if (before / 50 != expeditionSteps / 50 || (before < goal && expeditionSteps == goal)) pendingSave = true;
   }
   ensureStepDay();
 
@@ -1475,11 +1477,12 @@ uint8_t Pet::applyWalk(uint16_t steps, uint32_t nowEpoch) {
     if (bond == before) break;
     bondBank -= 150;
     walkBondToday++;
+    pendingSave = true;
   }
   if (bondBank > 400) bondBank = 400;
   walkBondBank = (uint16_t)bondBank;
 
-  if (gained || walkBondToday) pendingSave = true;
+  if (gained) pendingSave = true;
   return gained;
 }
 
