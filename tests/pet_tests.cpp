@@ -813,6 +813,21 @@ static void testExpeditionStartAndClaim() {
   EXPECT_EQ(pet.expeditionRewardItem, EXP_ITEM_NONE);
 }
 
+static void testTrainRewardAfterFullTraining() {
+  Pet pet = hatchedPet(252);
+  pet.energy = 100;
+  EXPECT_TRUE(pet.startExpedition(15, 1000, 0, 3, EXP_SITE_VOLCANO));
+  EXPECT_EQ(pet.expeditionRewardItem, EXP_ITEM_TRAIN);
+  pet.trAtk = pet.trDef = pet.trSpe = 100;
+  for (uint8_t i = 0; i < EXP_ITEM_COUNT; i++) pet.itemCounts[i] = EXP_ITEM_MAX;
+  EXPECT_EQ(pet.claimExpedition(1900), EXP_ITEM_NONE);  // full bag: use an item first
+  EXPECT_TRUE(pet.useExpeditionItem(EXP_ITEM_CARE));
+  EXPECT_EQ(pet.expeditionReward(), EXP_ITEM_CARE);  // the card shows what claiming gives
+  EXPECT_EQ(pet.claimExpedition(1900), EXP_ITEM_CARE);
+  EXPECT_EQ(pet.itemCounts[EXP_ITEM_CARE], EXP_ITEM_MAX);
+  EXPECT_EQ(pet.swapBlock(), SWAP_OK);
+}
+
 static void testHoennExpeditionSitesSealsAndMedal() {
   Pet pet = hatchedPet(252);
   pet.energy = 100;
@@ -1876,6 +1891,7 @@ int main() {
   testFarewellAndRunawayReadiness();
   testBattleRewardsAndProgression();
   testExpeditionStartAndClaim();
+  testTrainRewardAfterFullTraining();
   testHoennExpeditionSitesSealsAndMedal();
   testExpeditionRequirementsAndTrainingChances();
   testExpeditionItemsCapAndConsumeSafely();

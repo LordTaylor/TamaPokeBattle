@@ -1675,10 +1675,20 @@ bool Pet::startExpedition(uint8_t minutes, uint32_t nowEpoch, uint8_t luckRoll, 
   return true;
 }
 
+// Training finished during the trip could never be claimed, so it becomes something useful.
+ExpeditionItem Pet::expeditionReward() const {
+  if (expeditionRewardItem >= EXP_ITEM_COUNT) return EXP_ITEM_NONE;
+  if (expeditionRewardItem == EXP_ITEM_TRAIN && trAtk >= 100 && trDef >= 100 && trSpe >= 100) {
+    for (ExpeditionItem other : { EXP_ITEM_ENERGY, EXP_ITEM_CARE, EXP_ITEM_SNACK })
+      if (canReceiveExpeditionItem(other)) return other;
+  }
+  return (ExpeditionItem)expeditionRewardItem;
+}
+
 ExpeditionItem Pet::claimExpedition(uint32_t nowEpoch) {
-  if (!expeditionReady(nowEpoch) || expeditionRewardItem >= EXP_ITEM_COUNT ||
-      !canReceiveExpeditionItem((ExpeditionItem)expeditionRewardItem)) return EXP_ITEM_NONE;
-  ExpeditionItem reward = (ExpeditionItem)expeditionRewardItem;
+  if (!expeditionReady(nowEpoch)) return EXP_ITEM_NONE;
+  const ExpeditionItem reward = expeditionReward();
+  if (!canReceiveExpeditionItem(reward)) return EXP_ITEM_NONE;
   itemCounts[reward]++;
   if (expeditionWalkBonusEarned()) {
     if (canReceiveExpeditionItem((ExpeditionItem)expeditionBonusItem)) itemCounts[expeditionBonusItem]++;
