@@ -306,6 +306,33 @@ static void testMemoRewardTrainsDefenseAndRecord() {
   EXPECT_EQ(pet.memoHi, 9);
 }
 
+static void testChessRewardByResultAndLevel() {
+  const uint8_t gains[] = {1, 2, 4};
+  for (uint8_t level = 0; level < 3; level++) {
+    Pet pet = hatchedPet(7);
+    pet.trDef = 50;
+    pet.joy = 30;
+    pet.bond = 1;
+    pet.energy = 6;
+    EXPECT_EQ(pet.applyChessResult(1, level), gains[level]);
+    EXPECT_EQ(pet.trDef, 50 + gains[level]);
+    EXPECT_EQ(pet.joy, 50);
+    EXPECT_EQ(pet.energy, 5);
+    EXPECT_TRUE(pet.bond > 1);
+    EXPECT_EQ(pet.applyChessResult(0, level), 0);
+    EXPECT_EQ(pet.joy, 62);
+    EXPECT_EQ(pet.applyChessResult(-1, level), 0);
+    EXPECT_EQ(pet.joy, 70);
+    EXPECT_EQ(pet.trDef, 50 + gains[level]);
+  }
+  Pet full = hatchedPet(7);
+  full.trDef = 98;
+  full.joy = 95;
+  EXPECT_EQ(full.applyChessResult(1, 2), 2);
+  EXPECT_EQ(full.trDef, 100);
+  EXPECT_EQ(full.joy, 100);
+}
+
 static void testCleanRewardImprovesHygieneAndRecord() {
   Pet pet = hatchedPet(7);
   pet.hygiene = 40;
@@ -1894,6 +1921,7 @@ int main() {
   testTrainingRewardsClampAndAffectNeeds();
   testCatchRewardTrainsSpeedAndRecord();
   testMemoRewardTrainsDefenseAndRecord();
+  testChessRewardByResultAndLevel();
   testCleanRewardImprovesHygieneAndRecord();
   testTypeRewardTrainsAttackAndRecord();
   testPetEventsRewardAndClamp();

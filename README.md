@@ -6,6 +6,12 @@
 
 **Fixed in 1.45.1**: a new game gives you the starter you pick. Before, leaving the starter picker open for 3 minutes, or switching the board off there, could give you a different creature.
 
+## On main, not released yet
+
+**Chess** — Open **Play**, go to the second page and choose **Chess**, then **Easy**, **Normal** or **Hard**. You play White. Tap a piece to see its moves, then tap a marked square. You can slide your finger before letting go, or drag the piece. A win gives defence (+1, +2 or +4) and joy. A draw or a loss still gives some joy. Leaving a game gives nothing, and switching the board off ends it.
+
+![Moves, promotion and leaving a chess game, rendered in Polish](docs/pocket/Chess.png)
+
 ## New in 1.45.0
 
 Open **Play**, pick a game and choose **Easy**, **Normal** or **Hard**. All five games start with three lives. Difficulty changes the pace and how precise you need to be. Records are shared across levels.

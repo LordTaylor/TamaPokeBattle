@@ -69,7 +69,14 @@ inline void games(View &v,const char *const *names,const Rect *buttons) {
   const char *pl[]={"Piłka","Łap owoce","Pamięć","Sprzątanie","Żywioły"};
   for(int i=0;i<5;i++) v.button(buttons[i],gLang==LANG_PL && i>=3?pl[i]:names[i],colors[i],21);
   v.button(buttons[5],names[5],rgb(255,150,90),21);  // przygoda: podroze, liga, wspolna gra
-  nav(v,false,false);
+  nav(v,false,true);
+}
+constexpr Rect moreGame{83,150,300,92};
+inline void moreGames(View &v,const char *chess) {
+  v.scene(false);
+  heading(v,gLang==LANG_PL?"W co gramy?":T(S_PLAY));
+  v.button(moreGame,chess,cream,26);
+  nav(v,true,false);
 }
 
 // Keep the original text boxes in animated scenes and information rows.

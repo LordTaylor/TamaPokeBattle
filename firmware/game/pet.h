@@ -229,6 +229,7 @@ public:
   uint8_t applyMemoResult(uint8_t rounds);
   uint8_t applyCleanResult(uint8_t score);
   uint8_t applyTypeResult(uint8_t score);
+  uint8_t applyChessResult(int8_t result, uint8_t level);  // 1 win, 0 draw, -1 loss; returns the defence gained
   bool applyPetEvent(uint8_t eventType);
   uint8_t interactPet(bool eveningBonus);
   bool applyShake();

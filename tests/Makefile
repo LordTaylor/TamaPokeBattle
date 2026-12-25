@@ -451,5 +451,13 @@ chess-test: build/chess_tests
 build/chess_tests: build/chess_tests.o $(CHESS_OBJS)
 	$(CXX) $(CXXFLAGS) $^ -o $@
 
+.PHONY: chess-ui-test
+test: chess-ui-test
+chess-ui-test: build/chess_ui_tests
+	./build/chess_ui_tests
+
+build/chess_ui_tests: chess_ui_tests.cpp chess_game.h chess_ui.h chess_pieces.h training_ui.h training_round.h pocket_ui.h pocket_pages.h world_text.h $(CHESS_HEADERS) $(CHESS_OBJS) build/i18n.o | build
+	$(CXX) $(CXXFLAGS) -O2 chess_ui_tests.cpp $(CHESS_OBJS) build/i18n.o -o $@
+
 build/chess_tests.o $(CHESS_OBJS): build/%.o: %.cpp $(CHESS_HEADERS) | build
 	$(CXX) $(CXXFLAGS) -O2 -c $< -o $@
