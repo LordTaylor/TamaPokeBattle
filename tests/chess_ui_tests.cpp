@@ -74,9 +74,9 @@ static void testLayout() {
   assert(cell(at("a1")).y > cell(at("a8")).y && cell(at("a1")).x < cell(at("h1")).x);  // White at the bottom
   inside(lowButton);
   assert(lowButton.y > board.y + board.h);
-  for (Rect r : {leaveYes, leaveNo, pages::moreGame, pages::left, pages::right}) inside(r);
+  for (Rect r : {leaveYes, leaveNo, pages::moreGame(0), pages::moreGame(1), pages::left, pages::right}) inside(r);
   for (int i = 0; i < 4; ++i) inside(promotion(i));
-  assert(!pages::moreGame.hit(pages::left.cx(), pages::left.cy()));
+  assert(pages::hit(pages::left.cx(), pages::left.cy(), 2, pages::moreGame) == -1);
 }
 
 static void testTapsAndDrags() {
@@ -246,7 +246,7 @@ static void testPaint() {
       drawSummary(view, g, actor, 4, 20);
     }
     training::picker(view, W(W_CHESS), false);
-    pages::moreGames(view, W(W_CHESS));
+    pages::moreGames(view, W(W_CHESS), W(W_BOAT_GAME));
     intact();
     for (int id = W_CHESS; id <= W_CONTINUE; ++id) {
       int width = 0;

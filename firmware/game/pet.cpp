@@ -1233,6 +1233,24 @@ uint8_t Pet::applyTypeResult(uint8_t score) {
   return gain;
 }
 
+uint8_t Pet::applyRaceResult(uint16_t score, uint16_t &record) {
+  if (ceremony != CER_NONE || isEgg()) return 0;
+  const uint8_t effort = min((int)score, 30);  // long rounds must not drain or overtrain the pet
+  const uint8_t before = trSpe;
+  trSpe = max((int)trSpe, min(100, trSpe + min(score / 8, 6)));
+  joy = clamp100((int)joy + 5 + effort);
+  energy = dropTo(energy, 6 + effort / 3, 5);
+  fullness = dropTo(fullness, 5, 5);
+  weight = weight > effort ? weight - effort : 0;
+  if (score >= 10) heartUntil = millis() + HEART_MS;
+  if (score > record) record = score;
+  addBond(2);
+  registerCare();
+  noteDailyGoal(DAILY_GOAL_PLAY, 1);
+  save();
+  return trSpe - before;
+}
+
 uint8_t Pet::applyChessResult(int8_t result, uint8_t level) {
   if (ceremony != CER_NONE || isEgg()) return 0;
   static const uint8_t DEFENCE[] = { 1, 2, 4 };
@@ -1850,6 +1868,9 @@ void Pet::save() {
   prefs.putUShort("mhi", memoHi);
   prefs.putUShort("clhi", cleanHi);
   prefs.putUShort("tyhi", typeHi);
+  prefs.putUShort("bthi", boatHi);
+  prefs.putUShort("bteh", boatEndlessHi);
+  prefs.putUShort("rneh", runEndlessHi);
   prefs.putUShort("bwin", battleWins);
   prefs.putUShort("bloss", battleLosses);
   prefs.putUShort("bstk", battleStreak);
@@ -1992,6 +2013,9 @@ void Pet::load() {
   memoHi = prefs.getUShort("mhi", 0);
   cleanHi = prefs.getUShort("clhi", 0);
   typeHi = prefs.getUShort("tyhi", 0);
+  boatHi = prefs.getUShort("bthi", 0);
+  boatEndlessHi = prefs.getUShort("bteh", 0);
+  runEndlessHi = prefs.getUShort("rneh", 0);
   battleWins = prefs.getUShort("bwin", 0);
   battleLosses = prefs.getUShort("bloss", 0);
   battleStreak = prefs.getUShort("bstk", 0);

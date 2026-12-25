@@ -175,6 +175,7 @@ public:
   uint16_t memoHi = 0;     // record de rondas del minijuego memo
   uint16_t cleanHi = 0;    // record del minijuego clean
   uint16_t typeHi = 0;     // record del minijuego type match
+  uint16_t boatHi = 0, boatEndlessHi = 0, runEndlessHi = 0;  // records of the boat game and the endless modes
   uint16_t battleWins = 0, battleLosses = 0;
   uint16_t battleStreak = 0, bestBattleStreak = 0;
   uint8_t collectionFrame = 0;  // 0=Basis, weitere Rahmen ueber Dex-Meilensteine
@@ -229,6 +230,7 @@ public:
   uint8_t applyMemoResult(uint8_t rounds);
   uint8_t applyCleanResult(uint8_t score);
   uint8_t applyTypeResult(uint8_t score);
+  uint8_t applyRaceResult(uint16_t score, uint16_t &record);  // boat and endless rounds; returns the speed gained
   uint8_t applyChessResult(int8_t result, uint8_t level);  // 1 win, 0 draw, -1 loss; returns the defence gained
   bool applyPetEvent(uint8_t eventType);
   uint8_t interactPet(bool eveningBonus);

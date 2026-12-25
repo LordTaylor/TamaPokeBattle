@@ -306,6 +306,32 @@ static void testMemoRewardTrainsDefenseAndRecord() {
   EXPECT_EQ(pet.memoHi, 9);
 }
 
+static void testRaceRewardStaysModestAndKeepsRecord() {
+  Pet pet = hatchedPet(7);
+  PetTestAccess::prefs(pet).putBool("init", true);
+  pet.trSpe = 40;
+  pet.joy = 30;
+  pet.energy = 80;
+  pet.weight = 50;
+  EXPECT_EQ(pet.applyRaceResult(500, pet.runEndlessHi), 6);
+  EXPECT_EQ(pet.trSpe, 46);
+  EXPECT_EQ(pet.joy, 65);
+  EXPECT_EQ(pet.energy, 64);
+  EXPECT_EQ(pet.weight, 20);
+  EXPECT_EQ(pet.runEndlessHi, 500);
+  pet.applyRaceResult(20, pet.runEndlessHi);
+  EXPECT_EQ(pet.runEndlessHi, 500);
+  EXPECT_EQ(pet.gameHi, 0);
+  pet.applyRaceResult(33, pet.boatHi);
+  pet.applyRaceResult(44, pet.boatEndlessHi);
+  Pet loaded;
+  PetTestAccess::prefs(loaded) = PetTestAccess::prefs(pet);
+  loaded.begin();
+  EXPECT_EQ(loaded.runEndlessHi, 500);
+  EXPECT_EQ(loaded.boatHi, 33);
+  EXPECT_EQ(loaded.boatEndlessHi, 44);
+}
+
 static void testChessRewardByResultAndLevel() {
   const uint8_t gains[] = {1, 2, 4};
   for (uint8_t level = 0; level < 3; level++) {
@@ -1922,6 +1948,7 @@ int main() {
   testCatchRewardTrainsSpeedAndRecord();
   testMemoRewardTrainsDefenseAndRecord();
   testChessRewardByResultAndLevel();
+  testRaceRewardStaysModestAndKeepsRecord();
   testCleanRewardImprovesHygieneAndRecord();
   testTypeRewardTrainsAttackAndRecord();
   testPetEventsRewardAndClamp();

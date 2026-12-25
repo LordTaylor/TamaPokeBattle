@@ -1,9 +1,121 @@
 #include "training_ui.h"
 #include <cassert>
 #include <cstdio>
+#include <cstdlib>
+#include <algorithm>
+
+using namespace training;
+
+// A player who plans ahead, or one who never touches the screen.
+static void steer(Round &r,bool plays){
+  if(!plays)return;
+  if(r.mode==Run){
+    for(int i=0;i<r.course.count;i++){
+      auto &it=r.course.items[i];
+      const float ms=(Round::RUN_START-it.at-Round::RUNNER_X)/r.speed();
+      if(!it.scored && ms>60 && ms<150 && !r.jump)r.input(100,300,true);
+    }
+    return;
+  }
+  for(int i=0;i<r.course.count;i++){
+    auto &it=r.course.items[i];
+    if(it.scored)continue;
+    // Wait until the row before is behind, then take the nearest gap that is open.
+    int best=-1;
+    for(int l=0;l<Course::LANES;l++)
+      if(!(it.rocks>>l&1) && (best<0 || abs(l-r.lane)<abs(best-r.lane)))best=l;
+    assert(best>=0);
+    if(best!=r.lane)r.input(best<r.lane?100:350,300,true);
+    return;
+  }
+}
+
+template<class Actor> static void streams(pocket::View v,Actor actor){
+  for(auto mode:{Run,Boat})for(auto level:{Easy,Normal,Hard,Endless}){
+    if(mode==Run && level!=Endless)continue;
+    for(uint32_t seed:{1u,77u,0xfffffff0u})for(bool plays:{false,true}){
+      Round r;
+      r.prepare(mode,0,0,level);
+      assert(r.streams());
+      for(int l=0;l<LANG_COUNT;l++){gLang=(Lang)l;paint(v,r,actor,9,0,false);}
+      uint32_t now=seed;
+      r.start(now,0,0);
+      int busiest=0,rocks=0,early=0,rows=0;
+      const float slow=r.speed();
+      // Ten minutes: an endless round must stay passable.
+      for(int i=0;i<15000 && r.phase==Playing;i++){
+        const int before=r.course.issued;
+        steer(r,plays);
+        now+=40;
+        r.tick(now,0,0);
+        if(r.course.issued!=before){
+          auto &it=r.course.items[r.course.count-1];
+          if(mode==Boat){
+            assert(it.rocks && it.rocks<31 && !(it.rocks>>r.course.safe&1));
+            rocks+=__builtin_popcount(it.rocks);rows++;
+            if(r.time<20000)early=rocks*100/rows;
+          }
+        }
+        busiest=std::max(busiest,r.course.count);
+        assert(r.course.count<=Course::SIZE && r.points<=r.course.issued);
+        if(!(i%37))paint(v,r,actor,0,0,false);
+        if(r.points==0 && !plays && r.course.issued==1)assert(r.lives==3);  // practice costs nothing
+      }
+      printf("%s level %d %s: %d points, %d lives, %ds, stage %d, %d on screen\n",mode==Run?"run":"boat",level,
+             plays?"plays":"idles",r.points,r.lives,r.time/1000,r.stage(),busiest);
+      if(!plays){assert(r.phase==Result && r.lives==0 && r.time<60000);continue;}
+      if(level==Endless){
+        assert(r.phase==Playing || (mode==Boat && r.time>60000));  // no time limit, and fair for a good player
+        assert(r.speed()>slow*1.3f && r.stage()>=7 && busiest>=(mode==Run?2:3));
+        if(mode==Boat)assert(rocks*100/rows>early);
+      }else assert(r.phase==Result && r.time>=duration && r.lives>0 && r.stars()==3);
+      for(int l=0;l<LANG_COUNT;l++){gLang=(Lang)l;paint(v,r,actor,24,3,true);}
+    }
+  }
+  for(int i=0;i<4;i++){
+    auto row=levelRow(i,4);
+    assert(levelHit(row.cx(),row.cy(),4)==i && !row.hit(exitButton.cx(),exitButton.y));
+    for(int x:{row.x+8,row.x+row.w-9})for(int y:{row.y+4,row.y+row.h-5})
+      assert((x-233)*(x-233)+(y-233)*(y-233)<233*233);
+  }
+  for(int l=0;l<LANG_COUNT;l++){gLang=(Lang)l;picker(v,W(W_BOAT_GAME),true,4);}
+  Round r;
+  r.prepare(Guard,0,0);assert(r.lane==0);  // where its first attack has always come from
+  // Stumbling into a group costs one life, whatever its length.
+  int longest=0;
+  for(uint32_t seed=1;seed<40;seed++){
+    r.prepare(Run,0,0,Endless);r.start(seed,0,0);
+    r.time=240000;r.course.issued=9;r.course.packs=1;
+    uint32_t now=seed;
+    int lastHit=-1,biggest=0;
+    while(r.phase==Playing){
+      const int lives=r.lives;
+      now+=10;r.tick(now,0,0);
+      if(r.lives<lives){assert(r.hitPack!=lastHit);lastHit=r.hitPack;}
+      int same=0;
+      for(int i=0;i<r.course.count;i++){
+        same+=r.course.items[i].pack==r.course.items[0].pack;
+        if(i)assert(r.course.items[i].at<=r.course.items[i-1].at-48);
+      }
+      biggest=std::max(biggest,same);
+    }
+    longest=std::max(longest,biggest);
+  }
+  assert(longest==4);
+  // Leaving an endless round keeps its points, a timed or empty one just ends.
+  r.prepare(Run,0,0,Endless);r.start(1,0,0);
+  assert(!r.stop() && r.phase==Playing);
+  r.points=7;assert(r.stop() && r.phase==Result && !r.stop());
+  r.prepare(Run,0,0,Hard);r.start(1,0,0);r.points=7;assert(!r.stop());
+  r.prepare(Boat,0,0);r.start(5,0,0);
+  for(int i=0;i<9;i++)r.input(50,300,true);
+  assert(r.lane==0);
+  r.input(400,300,false);assert(r.lane==0);  // only a new touch steers
+  for(int i=0;i<9;i++)r.input(400,300,true);
+  assert(r.lane==Course::LANES-1);
+}
 
 int main(){
-  using namespace training;
   static uint16_t frame[466*466+2];
   frame[0]=frame[466*466+1]=1337;
   pocket::View v{frame+1};
@@ -47,6 +159,7 @@ int main(){
     }
   }
   }
+  streams(v,actor);
   Round r;r.prepare(Rain,0,0);r.start(0,0,-.4f);
   r.tick(180,0,-.5f);assert(r.player>300);
   r.tick(400,0,.4f);assert(r.player<220);

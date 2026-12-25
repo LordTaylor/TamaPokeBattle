@@ -71,11 +71,14 @@ inline void games(View &v,const char *const *names,const Rect *buttons) {
   v.button(buttons[5],names[5],rgb(255,150,90),21);  // przygoda: podroze, liga, wspolna gra
   nav(v,false,true);
 }
-constexpr Rect moreGame{83,150,300,92};
-inline void moreGames(View &v,const char *chess) {
+constexpr Rect moreGame(int i) {return {83,112+118*i,300,92};}
+inline void moreGames(View &v,const char *chess,const char *boat) {
   v.scene(false);
   heading(v,gLang==LANG_PL?"W co gramy?":T(S_PLAY));
-  v.button(moreGame,chess,cream,26);
+  v.button(moreGame(0),"",cream);
+  v.button(moreGame(1),"",ice);
+  v.label(262,moreGame(0).cy(),205,26,chess,ink);
+  v.label(262,moreGame(1).cy(),205,26,boat,ink);
   nav(v,true,false);
 }
 
