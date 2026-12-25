@@ -34,6 +34,8 @@ shutil.copyfile(manifest, out / manifest.name)
 shutil.copyfile(root / "docs/pocket/pocket-screens.png", out / "screens.png")
 shutil.copyfile(root / "docs/pocket/east-blue.png", out / "east-blue.png")
 shutil.copyfile(root / "docs/pocket/Hearts.png", out / "hearts.png")
+shutil.copyfile(root / "docs/pocket/Chess.png", out / "chess.png")
+shutil.copyfile(root / "docs/pocket/Chess-two.png", out / "chess-two.png")
 # one hash for all scripts: a browser never mixes an old one with a new one
 scripts = {name: (web / "pages" / name).read_text() for name in ("backup.js", "update.js", "backup-ui.js")}
 stamp = hashlib.sha256("".join(scripts.values()).encode()).hexdigest()[:12]
