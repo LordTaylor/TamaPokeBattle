@@ -57,7 +57,7 @@ static void testSeqAtUintMaxDoesNotWrapToEmpty() {
 
 static void testHostileBlobIsSanitized() {
   PvpBadge ring[PVP_BADGE_SLOTS];
-  memset(ring, 0, sizeof(ring));
+  memset((void *)ring, 0, sizeof(ring));
   ring[0].deviceId = 5; ring[0].seq = 4; ring[0].wins = 2; ring[0].firstEpoch = 50; ring[0].lastEpoch = 60;
   memset(ring[0].nick, 'Z', sizeof(ring[0].nick));        // no terminator
   ring[1].deviceId = 6; ring[1].seq = 0;                   // seq 0 = empty

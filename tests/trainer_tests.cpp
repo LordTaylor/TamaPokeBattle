@@ -196,7 +196,7 @@ static void testHistoryRing() {
 
 static void testSanitizeHistoryDropsGarbage() {
   PvpHistoryEntry h[PVP_HISTORY_SIZE];
-  memset(h, 0xFF, sizeof(h));
+  memset((void *)h, 0xFF, sizeof(h));
   sanitizePvpHistory(h);
   for (const PvpHistoryEntry &e : h) EXPECT_EQ(e.seq, 0u);
   pvpHistoryPush(h, "OK", PVP_WIN, 200, 1);

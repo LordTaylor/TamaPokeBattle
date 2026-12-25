@@ -119,7 +119,7 @@ void farmGuardRecord(FarmGuard &guard, uint32_t opponentId, uint32_t nowEpoch) {
 void pvpHistoryPush(PvpHistoryEntry *entries, const char *nick, PvpResult result, uint8_t oppLevel, uint32_t seq) {
   for (int i = PVP_HISTORY_SIZE - 1; i > 0; i--) entries[i] = entries[i - 1];
   PvpHistoryEntry e;
-  memset(&e, 0, sizeof(e));
+  memset((void *)&e, 0, sizeof(e));
   if (nick) strncpy(e.nick, nick, PVP_NICK_MAX);
   e.result = (uint8_t)result;
   e.oppLevel = oppLevel;
@@ -132,7 +132,7 @@ void sanitizePvpHistory(PvpHistoryEntry *entries) {
     PvpHistoryEntry &e = entries[i];
     e.nick[PVP_NICK_MAX] = 0;
     if (e.seq == 0 || e.result > PVP_LOSS) {
-      memset(&e, 0, sizeof(e));
+      memset((void *)&e, 0, sizeof(e));
       e.result = PVP_ABORTED;
       continue;
     }
