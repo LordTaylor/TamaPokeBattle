@@ -7,6 +7,7 @@
 #include <Arduino.h>
 #include "Arduino_GFX_Library.h"
 
+#include "battle_anim.h"
 #include "audio.h"  // sfxPlay, SFX_*, speciesChirpPlay
 #include "dex.h"    // DexEntry, DEX_TBL
 #include "i18n.h"   // T(), S_*, gLang
@@ -17,6 +18,7 @@
 extern Arduino_Canvas *gfx;        // framebuffer; drawing ends with flushStampedFrame()
 extern PmdMon pmd;                 // own sprite (main screen); reused on the battle screen
 extern PmdMon wildPmd;             // rival sprite slot of the PvE battle; PvP loads the rival here
+extern battle_anim::Round battleAnim;  // blows of the last round
 extern Pet pet;                    // pet.trainer, pet.trainerStats, pet.pvpHistory, pet.pvpBadges
 extern bool cardDirty;             // request a redraw of the card
 extern bool cardOpen;
@@ -33,6 +35,7 @@ void flushStampedFrame();          // watermark + gfx->flush(); the last call of
 void drawGameScene();  // habitat background (day/night)
 int sceneHour();
 void drawPmdAct(uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool sil, uint8_t maxS);
+void drawBattleMon(PmdMon &m, int dex, battle_anim::Side side, int x, int ground, int w, int h, uint8_t hat, int ceiling);
 void drawPmdActM(PmdMon &m, uint8_t actId, int cx, int groundY, uint32_t t, bool loop, bool sil, uint8_t maxS, uint8_t hat);
 void drawThumb(const uint8_t *b, int x, int y, int s, bool sil);
 int drawTypeChips(int x, int y, const DexEntry &d, bool alignRight);  // returns the left x of the chips

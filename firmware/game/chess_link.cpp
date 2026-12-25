@@ -9,7 +9,7 @@ constexpr uint8_t PROTOCOL = 0xF4;  // next to PvP, trades (0xF1, 0xF2) and raid
 }
 
 bool ChessLink::begin(int16_t species, const char *trainer, uint32_t nonce, uint32_t now) {
-  if (!nonce || species < 1 || species > DEX_COUNT) return false;
+  if (!nonce || species < 1 || species > PET_COUNT) return false;
   if (radio.running() && !opened) return false;  // in use by someone else
   phase = Search;
   local = nonce;
@@ -120,7 +120,7 @@ ChessLink::Event ChessLink::receive(const PvpInPacket &p, uint32_t now, chess::M
   }
   if (f.to != local || f.from != remote || memcmp(mac, p.mac, sizeof mac)) return event;  // another board
   if (seen && int16_t(f.seq - seen) <= 0) return event;  // doubled or late
-  if (f.species < 1 || f.species > DEX_COUNT) return event;
+  if (f.species < 1 || f.species > PET_COUNT) return event;
   seen = f.seq;
   heard = now;
   if (!theirPet) {

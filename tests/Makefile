@@ -475,3 +475,12 @@ chess-link-test: build/chess_link_tests
 
 build/chess_link_tests: chess_link_tests.cpp chess_link.cpp chess_link.h chess_table.h chess_game.h chess_ui.h chess_pieces.h training_ui.h pocket_ui.h pocket_pages.h world_text.h pet_slot.h pvp_link.h $(CHESS_HEADERS) $(CHESS_OBJS) build/i18n.o | build
 	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -O2 chess_link_tests.cpp $(filter %/chess_link.cpp,$^) $(CHESS_OBJS) build/i18n.o -o $@
+
+# --- Blows shown in every battle: timeline and clip drawing ---
+.PHONY: battle-anim-test
+test: battle-anim-test
+battle-anim-test: build/battle_anim_tests
+	./build/battle_anim_tests
+
+build/battle_anim_tests: battle_anim_tests.cpp battle_anim.h pocket_ui.h accessory.h build/battle.o build/battle_moves.o build/i18n.o | build
+	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) battle_anim_tests.cpp build/battle.o build/battle_moves.o build/i18n.o -o $@

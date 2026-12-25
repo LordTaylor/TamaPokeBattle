@@ -586,7 +586,7 @@ static void testCollectionRanksAndFrameSelection() {
 
 static void testSpeciesChirpProfilesAreValidAndIndividual() {
   uint16_t previousSignature = 0;
-  for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
+  for (int16_t dex = 1; dex <= PET_COUNT; dex++) {
     SpeciesChirpProfile profile{};
     EXPECT_TRUE(speciesChirpProfile(dex, &profile));
     EXPECT_EQ(profile.count, 4);
@@ -602,7 +602,7 @@ static void testSpeciesChirpProfilesAreValidAndIndividual() {
   }
   SpeciesChirpProfile invalid{};
   EXPECT_TRUE(!speciesChirpProfile(0, &invalid));
-  EXPECT_TRUE(!speciesChirpProfile(DEX_COUNT + 1, &invalid));
+  EXPECT_TRUE(!speciesChirpProfile(PET_COUNT + 1, &invalid));
   EXPECT_TRUE(!speciesChirpProfile(25, nullptr));
 }
 

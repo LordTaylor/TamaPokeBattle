@@ -60,7 +60,7 @@ Open the food menu for a **Buddy-Buddy Poffin**, **onigiri**, **muffin** or **wa
 
 ## Raise an East Blue companion
 
-Choose Luffy, Zoro, Nami, Usopp, Sanji, Smoker or Chopper. Tap **East Blue** in the last row of the region picker, after Paldea, then select a portrait and press **Choose** to raise that companion. Back returns to the picker. In an existing game use **Play → Adventure → East Blue → Add to team**, then switch in **Team**. Chopper can evolve at levels 5, 12 and 20 with good care. East Blue companions are local only and cannot be traded.
+Choose Luffy, Zoro, Nami, Usopp, Sanji, Smoker or Chopper. Tap **East Blue** in the last row of the region picker, after Paldea, then select a portrait and press **Choose** to raise that companion. Back returns to the picker. In an existing game use **Play → Adventure → East Blue → Add to team**, then switch in **Team**. Chopper can evolve at levels 5, 12 and 20 with good care. After 1.48.0 they also fight, raid, trade and play chess over radio like any Pokémon; both boards need the same version.
 
 ![Region picker, starter selection and Chopper at home, rendered in Polish](docs/pocket/East-Care.png)
 

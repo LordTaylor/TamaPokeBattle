@@ -9,7 +9,7 @@ constexpr uint8_t TURN_LIMIT = 60;
 }
 
 bool Raid::valid(const RaidMember &m) {
-  return m.species >= 1 && m.species <= DEX_COUNT && m.level >= 1 && m.level <= 100 &&
+  return m.species >= 1 && m.species <= PET_COUNT && m.level >= 1 && m.level <= 100 &&
          m.atk >= 1 && m.atk <= 999 && m.def >= 1 && m.def <= 999 && m.spe >= 1 && m.spe <= 999;
 }
 

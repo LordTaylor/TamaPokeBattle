@@ -108,7 +108,7 @@ void pvpBattleDrawSides(const PvpApp &app, uint32_t now, uint16_t ink) {
 
 // No SD (no animation, no thumbnail): a species-colored disc with the Pokedex number keeps both fighters visible.
 static void drawSpriteStandIn(int16_t dex, int cx) {
-  if (dex < 0 || dex > DEX_COUNT) dex = 0;
+  if (dex < 0 || dex > PET_COUNT) dex = 0;
   gfx->fillCircle(cx, BATTLE_STANDIN_Y, BATTLE_STANDIN_R, DEX_TBL[dex].accent);
   gfx->drawCircle(cx, BATTLE_STANDIN_Y, BATTLE_STANDIN_R, COL_INK);
   char num[8];
@@ -116,19 +116,32 @@ static void drawSpriteStandIn(int16_t dex, int cx) {
   pvpDrawCentered(num, BATTLE_STANDIN_Y - 7, 2, COL_BG);
 }
 
-void pvpBattleDrawSprites(const PvpApp &app, uint32_t now) {
+static void drawMine() {
   if (pmd.loaded) {
-    drawPmdAct(PMD_IDLE, BATTLE_SPRITE_L_X, BATTLE_SPRITE_GROUND_Y, now, true, false, BATTLE_SPRITE_SCALE);
+    drawBattleMon(pmd, pet.speciesId, battle_anim::Player, BATTLE_SPRITE_L_X, BATTLE_SPRITE_GROUND_Y, BATTLE_SPRITE_W,
+                  pet.hat ? BATTLE_SPRITE_HAT_H : BATTLE_SPRITE_H, pet.look(), BATTLE_CHIPS_Y);
   } else if (const uint8_t *th = thumbs.get(pet.speciesId)) {
     drawThumb(th, BATTLE_THUMB_L_X, BATTLE_THUMB_Y, BATTLE_SPRITE_SCALE, false);
   } else {
     drawSpriteStandIn(pet.speciesId, BATTLE_SPRITE_L_X);
   }
+}
+
+static void drawTheirs(const PvpApp &app) {
   if (wildPmd.loaded) {
-    drawPmdActM(wildPmd, PMD_IDLE, BATTLE_SPRITE_R_X, BATTLE_SPRITE_GROUND_Y, now, true, false, BATTLE_SPRITE_SCALE, false);
+    drawBattleMon(wildPmd, app.model().oppReady.dex, battle_anim::Rival, BATTLE_SPRITE_R_X, BATTLE_SPRITE_GROUND_Y,
+                  BATTLE_SPRITE_W, BATTLE_SPRITE_H, HAT_NONE, BATTLE_CHIPS_Y);
   } else if (const uint8_t *th = thumbs.get(app.model().oppReady.dex)) {
     drawThumb(th, BATTLE_THUMB_R_X, BATTLE_THUMB_Y, BATTLE_SPRITE_SCALE, false);
   } else {
     drawSpriteStandIn(app.model().oppReady.dex, BATTLE_SPRITE_R_X);
   }
+}
+
+// The one who strikes is drawn last, over the other.
+void pvpBattleDrawSprites(const PvpApp &app, uint32_t now) {
+  const bool mineLast = battleAnim.striker(now) == battle_anim::Player;
+  if (!mineLast) drawMine();
+  drawTheirs(app);
+  if (mineLast) drawMine();
 }

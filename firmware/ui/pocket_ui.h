@@ -132,23 +132,48 @@ struct View {
   // hat is a "look": HatId in bits 0-2, CompanionId above them.
   // Fit the opaque pixels, including transparent padding on large PMD frames.
   void sprite(const uint8_t *frame,const uint16_t *pal,int w,int h,int cx,int ground,
-              int maxW,int maxH,uint8_t hat,int ceiling=78) {
+              int maxW,int maxH,uint8_t hat,int ceiling=78,bool mirror=false,bool flash=false) {
+    const Rect in=opaque(frame,w,h);
+    if (!in.w) return;
+    const int dh=fitHeight(in,maxW,maxH);
+    const int dw=larger(1,smaller(maxW,in.w*maxH/in.h));
+    place(frame,pal,w,h,in,{cx-dw/2,ground-dh,dw,dh},hat,ceiling,mirror,flash);
+  }
+  // Another clip of the same creature. It keeps the scale of the standing frame and the middle of
+  // the canvas, so a long reach neither shrinks the body nor pushes it aside. The feet stay on the
+  // ground: front-facing PMD attacks slide down the canvas and would hang over the names.
+  void clip(const uint8_t *frame,const uint16_t *pal,int w,int h,const Rect &standing,int cx,int ground,
+            int maxW,int maxH,uint8_t hat,int ceiling,bool mirror,bool flash) {
+    const Rect in=opaque(frame,w,h);
+    if (!in.w || !standing.w) return;
+    const int num=fitHeight(standing,maxW,maxH),den=standing.h;
+    const int from=mirror?w-2*(in.x+in.w):2*in.x-w;
+    const int dw=larger(1,in.w*num/den),dh=larger(1,in.h*num/den);
+    place(frame,pal,w,h,in,{cx+from*num/(2*den),ground-dh,dw,dh},hat,ceiling,mirror,flash);
+  }
+  static int fitHeight(const Rect &in,int maxW,int maxH) { return larger(1,smaller(maxH,in.h*maxW/in.w)); }
+  static Rect opaque(const uint8_t *frame,int w,int h) {
     int x0=w,x1=-1,y0=h,y1=-1;
     for(int y=0;y<h;y++) for(int x=0;x<w;x++) if(frame[y*w+x]!=255) {
       x0=smaller(x0,x); x1=larger(x1,x); y0=smaller(y0,y); y1=larger(y1,y);
     }
-    if (x1<x0) return;
-    int sw=x1-x0+1,sh=y1-y0+1;
-    int dw=larger(1,smaller(maxW,sw*maxH/sh)),dh=larger(1,smaller(maxH,sh*maxW/sw));
-    int left=cx-dw/2,top=ground-dh;
+    return x1<x0 ? Rect{0,0,0,0} : Rect{x0,y0,x1-x0+1,y1-y0+1};
+  }
+  // Draws the part "in" of a frame into "out" on the screen, with what the creature wears.
+  void place(const uint8_t *frame,const uint16_t *pal,int w,int h,const Rect &in,const Rect &out,
+             uint8_t hat,int ceiling,bool mirror,bool flash) {
+    const int x0=in.x,y0=in.y,sw=in.w,sh=in.h,left=out.x,top=out.y,dw=out.w,dh=out.h;
     for(int y=0;y<dh;y++) for(int x=0;x<dw;x++) {
       uint8_t index=frame[(y0+y*sh/dh)*w+x0+x*sw/dw];
-      if(index!=255) span(left+x,top+y,1,pal[index]);
+      if(index==255) continue;
+      const uint16_t color=pal[index];
+      span(left+(mirror?dw-1-x:x),top+y,1,flash?(uint16_t)(((color>>1)&0x7bef)+0x7bef):color);
     }
     const uint8_t extra=hat>>3;
     hat&=7;
     if (!validHat(hat) && !extra) return;
     HeadAnchor a=findHeadAnchor(frame,w,h);
+    if (mirror) a.centerX2=(int16_t)(2*(2*x0+sw)-a.centerX2);
     if (extra) companion(extra,left+(a.centerX2-2*x0)*dw/(2*sw),top+(a.topRow-y0)*dh/sh,a.width*dw/sw,
                          {left,top,dw,dh},ceiling);
     if (!validHat(hat)) return;

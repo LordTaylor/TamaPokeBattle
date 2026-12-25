@@ -16,6 +16,7 @@ Seit 1.46.0 gibt es Schach, das Flussrennen und den Endlosmodus. Belohnungen aus
 Seit 1.45.1 steht die Zeit in der Starterauswahl still. Ein neues Spiel beginnt immer mit dem gewählten Starter auf Level 1.
 Die Box auf dem Startbildschirm öffnet direkt die Pokébox. Das Artenregister bleibt über die Schaltfläche „Gatunki“ erreichbar.
 East Blue steht hinter Paldea. Die IDs 985–994 sind für sieben Begleiter und drei Entwicklungen von Chopper reserviert. Der Pokédex bleibt bei 984 Arten.
+Nach 1.48.0 zeigen alle Kämpfe Angriffe und Treffer (`firmware/battle/battle_anim.h`), und East Blue nimmt an PvP, Raids, Tausch und Funkschach teil. Dafür stiegen das PvP-Protokoll auf 6 und `Party::VERSION` auf 2.
 Die Angaben unten beschreiben die ältere Gen-3-Linie.
 
 ## Projekt und Hardware
