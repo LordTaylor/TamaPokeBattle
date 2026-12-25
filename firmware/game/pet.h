@@ -251,6 +251,15 @@ public:
   uint8_t trainStrength(uint16_t hits);  // saco de entrenamiento (entrena FUE)
   BattleReward applyBattleWin(int16_t wildDex, bool closeWin);
   void applyBattleLoss();
+  // Dzika walka i pojedynek East Blue: koszt z gory, wiec ucieczka nic nie zwraca.
+  // Prog zostawia dosc energii na pierwszy rzut, zeby wygrana nie konczyla sie odmowa.
+  static constexpr uint8_t WILD_BATTLE_ENERGY = 15, CATCH_ENERGY = 10, BATTLE_LOSS_ENERGY = 8;
+  static constexpr uint8_t WILD_BATTLE_MIN_ENERGY = WILD_BATTLE_ENERGY + CATCH_ENERGY;
+  // Jedzenie jest bez limitu, wiec stawia na nogi tylko do progu walki; reszte daje sen.
+  static constexpr uint8_t SNACK_ENERGY_CAP = WILD_BATTLE_MIN_ENERGY - 1;
+  bool restedForWildBattle() const { return energy >= WILD_BATTLE_MIN_ENERGY; }
+  bool spendWildBattleEnergy();  // false = za malo energii, nic nie pobrano
+  void spendCatchEnergy();       // rzut zawsze sie odbywa, najwyzej zabierze reszte
 
   // Expediciones: el premio se sortea y guarda al salir para que un reinicio
   // no permita repetir la tirada. Los rolls son inyectables para pruebas nativas.

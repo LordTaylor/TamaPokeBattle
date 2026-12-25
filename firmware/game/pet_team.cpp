@@ -123,6 +123,7 @@ bool PetTeam::swapWith(uint8_t i, bool externalBusy) {
   j.index = i;
   j.active = pet.snapshot();
   j.picked = slots[i];
+  j.picked.energy = j.active.energy;  // wspolna energia: zamiana stworka nie omija odpoczynku
   if (!slotValid(j.active) || !slotValid(j.picked) || j.active.uid == j.picked.uid) return false;
   j.crc = journalCrc(j);
   // bez zapisanego dziennika nie ruszamy niczego: nic sie nie zmienia, gdy NVS jest pelne

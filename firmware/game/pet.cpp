@@ -1,6 +1,7 @@
 #include "pet.h"
 #include "snacks.h"
 #include "catch_ring.h"
+#include "rarity.h"
 #include "dex.h"
 #include "audio.h"
 #include "dayphase.h"
@@ -428,7 +429,7 @@ bool Pet::lineHasUnregistered(int16_t base) const {
 }
 
 uint8_t Pet::eggRarity() const {
-  return (eggTarget >= 1 && eggTarget <= DEX_COUNT) ? DEX_TBL[eggTarget].rarity : (uint8_t)R_COMUN;
+  return (eggTarget >= 1 && eggTarget <= DEX_COUNT) ? rarityOf(eggTarget) : (uint8_t)R_COMUN;
 }
 
 // elige la especie del huevo: tirada de rareza (mejorada por una despedida
@@ -443,7 +444,7 @@ int16_t Pet::pickEggSpecies() {
   if (lastEnd != CER_RUNAWAY) {
     bool blessed = (lastEnd == CER_FAREWELL);
     int rare = (blessed ? 45 : 27) + careBonus();
-    int leg = (registeredCount() >= 25) ? (blessed ? 10 : 3) + careBonus() / 3 : 0;
+    int leg = (registeredCount() >= 25) ? (blessed ? 3 : 1) + careBonus() / 14 : 0;
     int r = random(100);
     if (r < leg) tier = R_LEGENDARIO;
     else if (r < leg + rare) tier = R_RARO;
@@ -456,7 +457,7 @@ int16_t Pet::pickEggSpecies() {
       int16_t cand[DEX_COUNT];
       int n = 0;
       for (int16_t d = 1; d <= DEX_COUNT; d++) {
-        if (DEX_TBL[d].rarity != t) continue;
+        if (rarityOf(d) != t) continue;
         if (pass == 0 && !lineHasUnregistered(d)) continue;
         cand[n++] = d;
       }
@@ -1138,7 +1139,7 @@ bool Pet::feedSnack(uint8_t dish) {
   const auto &r = snacks::recipes[dish];
   fullness = clamp100(fullness + r.food);
   joy = clamp100(joy + r.joy);
-  energy = clamp100(energy + r.energy);
+  if (energy < SNACK_ENERGY_CAP) energy = min((int)SNACK_ENERGY_CAP, energy + r.energy);
   eatUntil = millis() + EAT_ANIM_MS;
   registerCare();
   noteDailyGoal(DAILY_GOAL_CARE, 1);
@@ -1578,7 +1579,7 @@ BattleReward Pet::applyBattleWin(int16_t wildDex, bool closeWin) {
   if (ceremony != CER_NONE || isEgg()) return reward;
   if (wildDex < 1 || wildDex > DEX_COUNT) wildDex = 1;
   const DexEntry &wild = DEX_TBL[wildDex];
-  reward.amount = (wild.rarity == R_RARO) ? 2 : 1;
+  reward.amount = (rarityOf(wildDex) >= R_RARO) ? 2 : 1;
   if (closeWin) reward.amount++;
   if (wild.bAtk >= wild.bDef && wild.bAtk >= wild.bSpe) {
     reward.stat = BATTLE_REWARD_DEF;
@@ -1594,7 +1595,6 @@ BattleReward Pet::applyBattleWin(int16_t wildDex, bool closeWin) {
   battleStreak++;
   if (battleStreak > bestBattleStreak) bestBattleStreak = battleStreak;
   joy = clamp100((int)joy + 8 + (closeWin ? 4 : 0));
-  energy = dropTo(energy, 8, 20);
   fullness = dropTo(fullness, 3, 10);
   addBond(closeWin ? 3 : 2);
   registerCare();
@@ -1608,8 +1608,21 @@ void Pet::applyBattleLoss() {
   battleLosses++;
   battleStreak = 0;
   joy = dropTo(joy, 12, 20);
-  energy = dropTo(energy, 18, 20);
+  energy = dropTo(energy, BATTLE_LOSS_ENERGY, 20);
   fullness = dropTo(fullness, 4, 10);
+  save();
+}
+
+bool Pet::spendWildBattleEnergy() {
+  if (ceremony != CER_NONE || isEgg() || sleeping || !restedForWildBattle()) return false;
+  energy -= WILD_BATTLE_ENERGY;
+  save();
+  return true;
+}
+
+void Pet::spendCatchEnergy() {
+  if (ceremony != CER_NONE || isEgg()) return;
+  energy = dropTo(energy, CATCH_ENERGY, 0);
   save();
 }
 

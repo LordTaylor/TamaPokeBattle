@@ -288,6 +288,7 @@ bool watermarkNeedsRedraw();
 bool overlayNeedsRedraw();
 void flushStampedFrame();
 void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny = -1);
+void startWildBattle(int16_t dex, uint8_t level, int8_t shiny);
 void startBattle();
 int16_t rollWild();
 bool rollShiny();
@@ -1286,7 +1287,7 @@ void handleSerial() {
                   battleShiny, pet.isCaught(battleDex));
     Serial.println("DONE");
   } else if (line == "BATTLE") {
-    startBattle();
+    startBattleWith(0, 0, -1);
     Serial.printf("battle #%d %s caught=%d\n", battleDex,
                   (battleDex >= 1 && battleDex <= DEX_COUNT) ? DEX_TBL[battleDex].name : "?",
                   pet.isCaught(battleDex));
@@ -2153,7 +2154,7 @@ void onTap(int16_t x, int16_t y) {
       bool fight = (x >= 93 && x <= 373 && y >= 226 && y <= 270);
       bool later = (x >= 93 && x <= 373 && y >= 278 && y <= 322);
       if (fight) {
-        startBattleWith(wildPromptDex, wildPromptLevel, wildPromptShiny ? 1 : 0);
+        startWildBattle(wildPromptDex, wildPromptLevel, wildPromptShiny ? 1 : 0);
       } else if (later) {
         wildPromptUntil = 0;
         scheduleNextWild(millis());
@@ -3751,6 +3752,7 @@ void trackStepEncounter(uint16_t walked) {
 
 bool maybeOfferStepEncounter(uint32_t now) {
   if (!stepEncounterPending || wildPromptUntil) return false;
+  if (!pet.restedForWildBattle()) return false;  // spotkanie poczeka, az stworek odpocznie
   if (lastWildEventAt && now - lastWildEventAt < STEP_ENCOUNTER_MIN_GAP_MS) return false;
   if (!mainScreenReadyForWild()) return false;
   stepEncounterPending = false;
@@ -3768,7 +3770,7 @@ void maybeOfferWildEncounter(uint32_t now) {
   if (now - lastWildCheck < WILD_CHECK_MS) return;
   lastWildCheck = now;
   if (deadlineActive(now, nextWildEligible)) return;
-  if (!mainScreenReadyForWild()) return;
+  if (!mainScreenReadyForWild() || !pet.restedForWildBattle()) return;
   int16_t cand = rollWild();
   uint8_t phase = currentDayPhase();
   uint8_t chance = (phase == 3) ? 4 : (phase == 0 ? 7 : 8);
@@ -3926,8 +3928,21 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
   speciesChirpPlay(battleDex);
 }
 
+// Dzika walka gracza: pobiera energie albo mowi, ze stworek musi odpoczac
+void startWildBattle(int16_t dex, uint8_t level, int8_t shiny) {
+  if (!canStartWildBattle(pet.isEgg(), pet.sleeping, pet.ceremony)) return;
+  if (!pet.spendWildBattleEnergy()) {
+    wildPromptUntil = 0;
+    snprintf(petEventMsg, sizeof(petEventMsg), "%s", W(W_TOO_TIRED));
+    petEventFeedbackUntil = millis() + 3500;
+    sfxPlay(SFX_DENY);
+    return;
+  }
+  startBattleWith(dex, level, shiny);
+}
+
 void startBattle() {
-  startBattleWith(0, 0, -1);
+  startWildBattle(0, 0, -1);
 }
 
 void finishBattle() {
@@ -4058,6 +4073,7 @@ void battleTap(int16_t x, int16_t y) {
         const uint8_t width = battleBall == BAG_GREAT_BALL ? 10 : battleBall == BAG_GOOD_BALL ? 5 : 0;
         if (width && !adventure.take((BagItem)battleBall)) { battleBall = BAG_COUNT; battleDirty = true; return; }
         if (catchRing.begin(battleDex,pet.stepCatchBonus(),millis(),width)) {
+          pet.spendCatchEnergy();
           battleCatchTried=true;
           battleDirty=true;
           sfxPlay(SFX_TAP);
@@ -4239,6 +4255,9 @@ void drawWildPrompt() {
   }
   v.button({93,226,280,44},T(S_FIGHT),pocket::gold);
   v.button({93,278,280,44},T(S_LATER),pocket::ice);
+  char cost[24];
+  snprintf(cost,sizeof cost,"%s -%u",W(W_POWER_FOOD),(unsigned)Pet::WILD_BATTLE_ENERGY);
+  v.label(CX,336,200,16,cost,pocket::ice);
 }
 
 void drawPetEvent() {
@@ -4328,7 +4347,8 @@ void renderBattle() {
     } else {
       view.label(CX,43,243,25,battleTurn.playerWon?T(S_WIN):T(S_LOSS),pocket::ink);
       char rounds[36],damage[48],reward[72]={};
-      snprintf(rounds,sizeof rounds,T(S_ROUNDS_FMT),battleRun.round);
+      if(battleCatchOffered && !battleCatchDone) snprintf(rounds,sizeof rounds,W(W_THROW_COST_FMT),(unsigned)Pet::CATCH_ENERGY);
+      else snprintf(rounds,sizeof rounds,T(S_ROUNDS_FMT),battleRun.round);
       snprintf(damage,sizeof damage,T(S_DAMAGE_FMT),battleRun.playerDamageTotal,battleRun.enemyDamageTotal);
       view.label(CX,302,330,19,rounds,pocket::ice);
       const char *line=damage,*message=reward;

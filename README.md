@@ -160,6 +160,10 @@ Open the profile and use the arrows until you reach **Adventure**.
 - **Album** keeps your last 50 events and twelve goals. Goals unlock small extras such as a balloon or glasses.
 - **Together** starts a raid with a friend or swaps one gift a day. Pick the same option on both boards and compare the codes.
 
+Wild battles and East Blue duels cost 15 energy and each throw costs 10, so a full bar lasts for about four catches. Running away gives nothing back. Below 25 energy the pet is too tired and needs to sleep, which fills an empty bar in about 17 minutes. Food only lifts energy to 24, and the whole team shares one bar. League battles and raids are free.
+
+About one wild meeting in a hundred is a legendary. Eggs hold one in at most 2% of cases, and their catch window is the narrowest.
+
 Good and Great balls make the catch window wider. Meeting the same species several times in a row raises the Shiny chance.
 
 ### Walking rewards

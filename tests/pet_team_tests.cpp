@@ -143,7 +143,9 @@ static void testSwapHappyPath() {
   EXPECT_EQ(team.swapBlock(1, false), SWAP_EMPTY_SLOT);
   EXPECT_TRUE(!team.swapWith(1));
 
+  p.energy = 9;
   EXPECT_TRUE(team.swapWith(0));
+  EXPECT_EQ(p.energy, 9);  // one bar for the whole team
   EXPECT_EQ(p.speciesId, 7);
   EXPECT_EQ(p.uid, UID_P);
   EXPECT_TRUE(p.caughtOrigin);

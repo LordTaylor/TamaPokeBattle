@@ -1,11 +1,11 @@
 #pragma once
-#include "dex.h"
+#include "rarity.h"
 
-// The wild encounter generator draws from these two pools only.
+// The wild encounter generator draws from these pools only; evolved forms stay out.
 inline bool wildCatchEligible(int dex) {
   if (dex<1 || dex>DEX_COUNT) return false;
-  auto rarity=DEX_TBL[dex].rarity;
-  return rarity==R_COMUN || rarity==R_RARO;
+  auto rarity=rarityOf(dex);
+  return rarity==R_COMUN || rarity==R_RARO || rarity==R_LEGENDARIO;
 }
 
 struct CatchRing {
@@ -20,7 +20,7 @@ struct CatchRing {
   bool begin(int dex,uint8_t stepBonus,uint32_t now,uint8_t ballWidth=0) {
     if (active || !wildCatchEligible(dex)) return false;
     start=now;
-    halfWidth=(DEX_TBL[dex].rarity==R_RARO?10:16)+(ballWidth>12?12:ballWidth);
+    halfWidth=(rarityOf(dex)==R_LEGENDARIO?8:rarityOf(dex)==R_RARO?10:16)+(ballWidth>12?12:ballWidth);
     bonus=stepBonus>7?7:stepBonus;
     active=true;
     shownInside=false;

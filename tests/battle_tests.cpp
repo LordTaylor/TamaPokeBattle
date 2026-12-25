@@ -1,8 +1,10 @@
+#include <cstring>
 #include "regions.h"
 #include <cstdlib>
 #include <iostream>
 
 #include "battle.h"
+#include "rarity.h"
 #include "battle_moves.h"
 #include "dex.h"
 
@@ -149,18 +151,19 @@ static bool hasType(const DexEntry &entry, uint8_t type) {
   return entry.type1 == type || entry.type2 == type;
 }
 
-static void testWildSpeciesUsesHatchableNonLegendaryPool() {
+static void testWildSpeciesUsesHatchablePoolWithRareLegendaries() {
   int sizes[REGION_COUNT]={}, found[DEX_COUNT+1]={};
   const int expected[]={151,100,135,107,143,71,84,85,7,101};
   for(int n=0;n<DEX_COUNT;++n) {
     ++found[pickWildSpecies(n*100)];
     ++found[pickWildSpecies(n*100+25)];
+    ++found[pickWildSpecies(n*100+99)];
   }
   for(int i=1;i<=DEX_COUNT;++i) {
     int membership=0;
     for(int r=0;r<REGION_COUNT;++r) if(inRegion(i,r+1)) { ++sizes[r]; ++membership; }
     EXPECT_EQ(membership,1);
-    EXPECT_EQ(found[i]>0,DEX_TBL[i].rarity==R_COMUN || DEX_TBL[i].rarity==R_RARO);
+    EXPECT_EQ(found[i]>0,DEX_TBL[i].rarity!=R_EVO);
   }
   for(int r=0;r<REGION_COUNT;++r) {
     EXPECT_EQ(sizes[r],expected[r]);
@@ -168,15 +171,33 @@ static void testWildSpeciesUsesHatchableNonLegendaryPool() {
   }
   EXPECT_EQ(NATIONAL_ID[387],656);
   EXPECT_EQ(NATIONAL_ID[396],387);
+  int legendary = 0;
   for (uint8_t roll = 0; roll < 100; roll++) {
     int16_t dex = pickWildSpecies(roll);
     EXPECT_TRUE(dex >= 1 && dex <= DEX_COUNT);
-    EXPECT_TRUE(DEX_TBL[dex].rarity == R_COMUN || DEX_TBL[dex].rarity == R_RARO);
+    EXPECT_EQ(rarityOf(dex), wildRarityFor(roll));
+    legendary += rarityOf(dex) == R_LEGENDARIO;
   }
+  EXPECT_EQ(legendary, WILD_LEGENDARY_PCT);
+}
+
+static void testUltraBeastsAreDrawnAsLegendaries() {
+  int moved = 0;
+  for (int i = 1; i <= DEX_COUNT; ++i) {
+    if (rarityOf(i) == DEX_TBL[i].rarity) continue;
+    ++moved;
+    EXPECT_EQ(DEX_TBL[i].rarity, R_RARO);
+    EXPECT_EQ(rarityOf(i), R_LEGENDARIO);
+  }
+  EXPECT_EQ(moved, 14);
+  EXPECT_TRUE(!strcmp(DEX_TBL[775].name, "NIHILEGO") && !strcmp(DEX_TBL[785].name, "POIPOLE"));
+  EXPECT_TRUE(!strcmp(DEX_TBL[788].name, "BLACEPHALON") && !strcmp(DEX_TBL[982].name, "RAGING-BOLT"));
+  EXPECT_EQ(rarityOf(0), R_EVO);
+  EXPECT_EQ(rarityOf(DEX_COUNT + 1), R_EVO);
 }
 
 static void testNightWildSpeciesPreferGhostPoisonBug() {
-  for (uint8_t roll = 0; roll < 100; roll++) {
+  for (uint8_t roll = 0; roll < 100 - WILD_LEGENDARY_PCT; roll++) {
     int16_t dex = pickWildSpecies(roll, 3);
     EXPECT_TRUE(dex >= 1 && dex <= DEX_COUNT);
     const DexEntry &entry = DEX_TBL[dex];
@@ -187,7 +208,7 @@ static void testNightWildSpeciesPreferGhostPoisonBug() {
 }
 
 static void testMorningWildSpeciesPreferGrassFlyingNormalBug() {
-  for (uint8_t roll = 0; roll < 100; roll++) {
+  for (uint8_t roll = 0; roll < 100 - WILD_LEGENDARY_PCT; roll++) {
     int16_t dex = pickWildSpecies(roll, 0);
     const DexEntry &entry = DEX_TBL[dex];
     EXPECT_TRUE(hasType(entry, TYPE_GRASS) || hasType(entry, TYPE_FLYING) ||
@@ -546,7 +567,8 @@ int main() {
   testStepEncounterGoalStaysInRange();
   testStepEncounterAdvanceCountsDown();
   testWildLevelStaysNearPetLevel();
-  testWildSpeciesUsesHatchableNonLegendaryPool();
+  testWildSpeciesUsesHatchablePoolWithRareLegendaries();
+  testUltraBeastsAreDrawnAsLegendaries();
   testNightWildSpeciesPreferGhostPoisonBug();
   testMorningWildSpeciesPreferGrassFlyingNormalBug();
   testWildStatsUseDexBaseAndLevel();

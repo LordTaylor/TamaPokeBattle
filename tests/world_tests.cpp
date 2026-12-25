@@ -42,7 +42,8 @@ static void testEveryRegionIsReachable() {
     for (int16_t dex = 1; dex <= DEX_COUNT; dex++)
       if (wildCatchEligible(dex) && (!region || home.has(dex))) wanted.insert(dex);
     EXPECT_TRUE(!wanted.empty());
-    int rare = 0;
+    int rare = 0, legendary = 0, legendaryKinds = 0;
+    for (int16_t dex : wanted) legendaryKinds += rarityOf(dex) == R_LEGENDARIO;
     constexpr int N = 60000;
     for (int i = 0; i < N; i++) {
       encounter::Context c;
@@ -52,7 +53,8 @@ static void testEveryRegionIsReachable() {
       const int16_t dex = encounter::pick(c, roll(10000000), roll(100), roll(100));
       EXPECT_TRUE(wildCatchEligible(dex));
       if (region) EXPECT_TRUE(home.has(dex));
-      rare += DEX_TBL[dex].rarity == R_RARO;
+      rare += rarityOf(dex) == R_RARO;
+      legendary += rarityOf(dex) == R_LEGENDARIO;
       seen.insert(dex);
     }
     // pogoda i pora dnia tylko przesuwaja szanse, niczego nie wykluczaja
@@ -60,6 +62,9 @@ static void testEveryRegionIsReachable() {
     const char *name = region ? regions[region - 1].name : "wszystkie";
     printf("  %-10s gatunki %3zu/%3zu, rzadkie %4.1f%%\n", name, seen.size(), wanted.size(), rare * 100.0 / N);
     if (region) EXPECT_TRUE(rare * 100.0 / N > 20 && rare * 100.0 / N < 30);
+    // okolo jednej na sto spotkan, w kazdej krainie, ktora ma swoje legendy
+    if (legendaryKinds) EXPECT_TRUE(legendary * 100.0 / N > 0.7 && legendary * 100.0 / N < 1.3);
+    else EXPECT_EQ(legendary, 0);
   }
 }
 
@@ -87,6 +92,9 @@ static void testWeatherAndChainShiftOdds() {
   const double same = share(encounter::CLEAR, 16, [](int16_t d) { return d == 16; });
   printf("  powrot gatunku z serii: %.1f%%\n", same);
   EXPECT_TRUE(same > 33 && same < 40);
+  // spotkana legenda nie wraca jako seria
+  const double again = share(encounter::CLEAR, 150, [](int16_t d) { return rarityOf(d) == R_LEGENDARIO; });
+  EXPECT_TRUE(again < 1.5);
   // seria z innej krainy nie sciaga gatunku, ktory tu nie zyje
   encounter::Context c;
   c.region = 2;
@@ -99,16 +107,19 @@ static void testWeatherAndChainShiftOdds() {
 static void testEggsGetRarerWithSteps() {
   for (uint8_t region = 0; region <= REGION_COUNT; region++) {
     double score[3] = {};
+    int legendary = 0;
     for (uint8_t tier = 0; tier < 3; tier++) {
       for (int i = 0; i < 6000; i++) {
         const int16_t dex = encounter::pickEgg(region, tier, roll(10000000), roll(100));
         EXPECT_TRUE(dex >= 1 && dex <= DEX_COUNT);
         if (region) EXPECT_TRUE(encounter::Habitat(region).has(dex));
-        if (!tier) EXPECT_TRUE(DEX_TBL[dex].rarity != R_LEGENDARIO);
-        score[tier] += DEX_TBL[dex].rarity != R_COMUN;
+        if (!tier) EXPECT_TRUE(rarityOf(dex) != R_LEGENDARIO);
+        legendary += rarityOf(dex) == R_LEGENDARIO;
+        score[tier] += rarityOf(dex) != R_COMUN;
       }
     }
     EXPECT_TRUE(score[0] < score[1] && score[1] < score[2]);
+    EXPECT_TRUE(legendary < 18000 * 2 / 100);  // srednio 1% na trzy dlugosci spaceru
   }
 }
 

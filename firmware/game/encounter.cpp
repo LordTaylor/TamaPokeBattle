@@ -6,7 +6,6 @@
 namespace encounter {
 
 namespace {
-constexpr uint8_t RARE_PCT = 25;       // jak pickWildSpecies()
 constexpr uint8_t CHAIN_PCT = 35;      // jak czesto wraca gatunek serii
 constexpr uint8_t WEIGHT_BASE = 2;     // premie sumuja sie, wiec pozostale gatunki zawsze maja swoj udzial
 constexpr uint8_t WEIGHT_PHASE = 2, WEIGHT_WEATHER = 2;
@@ -31,11 +30,11 @@ uint8_t weightOf(const Context &c, const DexEntry &d) {
 int16_t pickWeighted(const Context &c, const Habitat &home, uint8_t rarity, uint32_t roll) {
   uint32_t total = 0;
   for (int16_t dex = 1; dex <= DEX_COUNT; dex++)
-    if (DEX_TBL[dex].rarity == rarity && home.has(dex)) total += weightOf(c, DEX_TBL[dex]);
+    if (rarityOf(dex) == rarity && home.has(dex)) total += weightOf(c, DEX_TBL[dex]);
   if (!total) return 0;
   uint32_t left = roll % total;
   for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
-    if (DEX_TBL[dex].rarity != rarity || !home.has(dex)) continue;
+    if (rarityOf(dex) != rarity || !home.has(dex)) continue;
     const uint8_t w = weightOf(c, DEX_TBL[dex]);
     if (left < w) return dex;
     left -= w;
@@ -75,13 +74,14 @@ Habitat::Habitat(uint8_t region) {
 
 int16_t pick(const Context &c, uint32_t speciesRoll, uint8_t rarityRoll, uint8_t chainRoll) {
   const bool everywhere = c.region < 1 || c.region > REGION_COUNT;
-  if (c.chain && wildCatchEligible(c.chain) && chainRoll < CHAIN_PCT &&
+  // Seria nie sciaga legend: inaczej po pierwszej wracalyby co trzecie spotkanie
+  if (c.chain && wildCatchEligible(c.chain) && rarityOf(c.chain) != R_LEGENDARIO && chainRoll < CHAIN_PCT &&
       (everywhere || Habitat(c.region).has(c.chain))) return c.chain;
   if (everywhere) return pickWildSpecies(speciesRoll * 100UL + rarityRoll, c.phase);
   const Habitat home(c.region);
-  const uint8_t wanted = rarityRoll < RARE_PCT ? R_RARO : R_COMUN;
+  const uint8_t wanted = wildRarityFor(rarityRoll);
   int16_t dex = pickWeighted(c, home, wanted, speciesRoll);
-  if (!dex) dex = pickWeighted(c, home, wanted == R_RARO ? R_COMUN : R_RARO, speciesRoll);
+  if (!dex) dex = pickWeighted(c, home, wanted == R_COMUN ? R_RARO : R_COMUN, speciesRoll);
   return dex ? dex : pickWildSpecies(speciesRoll * 100UL + rarityRoll, c.phase);
 }
 
@@ -96,7 +96,7 @@ void samples(uint8_t region, int16_t (&out)[3]) {
 }
 
 int16_t pickEgg(uint8_t region, uint8_t tier, uint32_t speciesRoll, uint8_t rarityRoll) {
-  static const uint8_t RARE[3] = { 15, 45, 60 }, LEGENDARY[3] = { 0, 1, 6 };
+  static const uint8_t RARE[3] = { 15, 45, 60 }, LEGENDARY[3] = { 0, 1, 2 };
   if (tier > 2) tier = 2;
   Context c;
   c.region = region;
