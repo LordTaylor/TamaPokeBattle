@@ -13,6 +13,7 @@
 #include <Wire.h>
 #include <Preferences.h>
 #include <esp_sleep.h>
+#include <driver/rtc_io.h>
 #include "Arduino_GFX_Library.h"
 #include "TouchDrvCSTXXX.hpp"
 #include "pin_config.h"
@@ -81,7 +82,7 @@ chess::Level chessLevel=chess::Normal;
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.49.0-east-blue"
+#define FW_VERSION "1.50.0-east-blue"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -542,6 +543,14 @@ static void wipeEverything() {
   ESP.restart();
 }
 
+// The last way out of a broken save. One word alone must never cost a child the whole collection.
+static bool wipeCommand(const String &line) {
+  if (line == "WIPE EVERYTHING") wipeEverything();
+  else if (line == "WIPE") Serial.println("This deletes the whole game. To confirm send: WIPE EVERYTHING");
+  else return false;
+  return true;
+}
+
 // Konczy przywracanie zaczete przed restartem. Gdy nie da sie ani wpisac kopii, ani wrocic do starego
 // stanu, gra nie startuje: zapis bylby mieszanka dwoch zapisow.
 static void runPendingRestore() {
@@ -564,8 +573,7 @@ static void runPendingRestore() {
     if (Serial.available()) {
       String line = Serial.readStringUntil('\n');
       line.trim();
-      if (line == "WIPE") wipeEverything();
-      backupSerialCommand(line);
+      if (!wipeCommand(line)) backupSerialCommand(line);
     }
     backupUsb.tick(millis());
     delay(10);
@@ -678,7 +686,7 @@ bool mainScreenReadyForAmbientSound() {
   if (pet.awaitingStarter() || pet.isEgg() || pet.sleeping || pet.ceremony) return false;
   if (battleOpen || gameOpen || gameMenuOpen || cardOpen || galleryOpen || kbOpen || clockOpen || helpOpen) return false;
   if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || wildPromptUntil || petEventUntil) return false;
-  if (pet.evolving() || pet.wantEvolveButton() || pet.canRunawayNow() || pet.wantFarewellButton()) return false;
+  if (pet.evolving() || pet.wantEvolveButton() || pet.feelsAbandoned() || pet.wantFarewellButton()) return false;
   return true;
 }
 
@@ -722,7 +730,8 @@ bool lightSleepAllowed(uint32_t now) {
   if ((gameOpen && !chessWaits && !gameWaits) || battleOpen || bathUntil) return false;
   if (pet.awaitingStarter() || feedMenuUntil || confirmUntil || choiceKind || wildPromptUntil || petEventUntil) return false;
   if (pet.evolving() || pet.ceremony || pet.eating() || pet.showHeart()) return false;
-  if (galleryOpen || cardOpen || (kbOpen && !screenOff) || clockOpen || helpOpen || gameMenuOpen) return false;  // zgaszony ekran z otwarta klawiatura (nick) tez spi
+  // A page left open sleeps too, once the screen is off or has been at its darkest level.
+  if (!screenOff && dimStage < 2 && (galleryOpen || cardOpen || kbOpen || clockOpen || helpOpen || gameMenuOpen)) return false;
   return true;
 }
 
@@ -750,6 +759,7 @@ void maybeLightSleep(uint32_t now) {
   esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000ULL);
   esp_sleep_enable_ext0_wakeup((gpio_num_t)TP_INT, 0);
   esp_light_sleep_start();
+  rtc_gpio_deinit((gpio_num_t)TP_INT);  // ext0 leaves the pin with the RTC, where digitalRead and the interrupt miss it
 
   if (digitalRead(TP_INT) == LOW || esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0) {
     gTouchIrq = true;
@@ -758,7 +768,9 @@ void maybeLightSleep(uint32_t now) {
 
 void loop() {
   uint32_t now = millis();
-  if(exchangeGame.active()) {
+  static bool exchangeDrawn=false;  // the card may be drawn once more after the tap that opened the trade
+  if(!exchangeGame.active()) exchangeDrawn=false;
+  else {
     lastInteract=now;
     auto before=exchangeGame.state();
     auto uid=exchangeGame.take().uid;
@@ -771,10 +783,11 @@ void loop() {
         cardDirty=true;
         lockTouchBrief(350);
       }
-      if(cardDirty) {
+      if(cardDirty || !exchangeDrawn) {
         renderExchange();
         flushStampedFrame();
         cardDirty=false;
+        exchangeDrawn=true;
       }
       handleTouch();
     }
@@ -798,7 +811,7 @@ void loop() {
   wasEvoReady = evoReady;
   // aviso sombrio cuando el bicho esta a punto de escaparse por abandono
   static bool wasRunReady = false;
-  bool runReady = pet.canRunawayNow();
+  bool runReady = pet.feelsAbandoned();
   if (runReady && !wasRunReady) sfxPlay(SFX_DENY);
   wasRunReady = runReady;
 
@@ -1027,6 +1040,7 @@ void handleSerial() {
   }
 #endif
   if(exchangeGame.active() || party.active()) return;
+  if (wipeCommand(line)) return;
   if (backupSerialCommand(line)) return;
   if (sdSerialCommand(line)) return;
 #ifdef TAMAPOKE_SCREEN_CAPTURE
@@ -1127,6 +1141,7 @@ void handleSerial() {
                   (unsigned long)chessWorker.freeStack(), ESP.getFreeHeap(),
                   (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     Serial.println("DONE");
+#ifdef TAMAPOKE_LOCAL_TEST  // these change the game, so a public build does not have them
   } else if (line == "HATCH") {
     pet.eggTap(); pet.eggTap(); pet.eggTap();
     Serial.println("DONE");
@@ -1151,9 +1166,11 @@ void handleSerial() {
     rtcSetEpoch((uint32_t)line.substring(7).toInt());
     Serial.printf("rtc=%u\n", rtcEpoch());
     Serial.println("DONE");
+#endif
   } else if (line == "TIME") {
     Serial.printf("rtc=%u\n", rtcEpoch());
     Serial.println("DONE");
+#ifdef TAMAPOKE_LOCAL_TEST
   } else if (line == "GAL") {
     galleryFromBox=false;
     galleryOpen = !galleryOpen;
@@ -1188,14 +1205,13 @@ void handleSerial() {
   } else if (line == "RUN") {
     pet.startRunaway();
     Serial.println("DONE");
+  } else if (line == "ABANDON") {
+    pet.dbgRunawayReady();  // shows the "misses you" button
+    Serial.println("DONE");
+#endif
   } else if (line == "BEEP") {
     sfxPlay(SFX_HATCH);  // prueba de audio
     Serial.println("DONE");
-  } else if (line == "ABANDON") {
-    pet.dbgRunawayReady();  // fuerza el estado "lista para escaparse" (test del boton)
-    Serial.println("DONE");
-  } else if (line == "WIPE") {
-    wipeEverything();  // zapis gry na koncu: zanik zasilania nie zostawi starego Pokeboksu przy nowej grze
   } else if (line == "REG") {
     Serial.printf("pokedex %u/%u:", pet.registeredCount(), PET_COUNT);
     for (int i = 1; i <= PET_COUNT; i++)
@@ -1326,6 +1342,7 @@ void handleSerial() {
                   (unsigned long)imuPedometer(), (unsigned long)imuSoftwarePedometer(),
                   currentDayPhase(), sceneHour());
     Serial.println("DONE");
+#ifdef TAMAPOKE_LOCAL_TEST
   } else if (line == "SHAKE") {
     bool okShake = pet.applyShake();
     Serial.printf("shake=%d joy=%u\n", okShake, pet.joy);
@@ -1337,6 +1354,7 @@ void handleSerial() {
                   (unsigned long)pet.stepsToday, (unsigned long)pet.stepsTotal,
                   pet.joy, pet.bond);
     Serial.println("DONE");
+#endif
   } else if (line == "STEPS") {
     Serial.printf("steps today=%lu total=%lu rank=%u shiny=%u/4096 catch+%u usb=%d imu=%d raw=%lu soft=%lu\n",
                   (unsigned long)pet.stepsToday, (unsigned long)pet.stepsTotal,
@@ -1940,6 +1958,17 @@ void startGameMenuChoice(uint8_t idx) {
   }
 }
 
+void openFood() {
+  berryPage = false;
+  feedMenuUntil = millis() + 30000;
+  lockTouchBrief();
+}
+
+void homeMessage(const char *text, uint32_t ms) {
+  snprintf(petEventMsg, sizeof petEventMsg, "%s", text);
+  petEventFeedbackUntil = millis() + ms;
+}
+
 void onTap(int16_t x, int16_t y) {
   if (party.active()) { partyTap(x, y); return; }
   if(exchangeGame.active()) {
@@ -2297,21 +2326,22 @@ void onTap(int16_t x, int16_t y) {
     }
     return;
   }
-  // botones de final (mismo recuadro): escapada directa; despedida abre dialogo
+  // mismo recuadro: pide ayuda -> comida; despedida abre dialogo
   if (x >= FAR_BTN_X && x <= FAR_BTN_X + FAR_BTN_W &&
       y >= FAR_BTN_Y && y <= FAR_BTN_Y + FAR_BTN_H) {
-    if (pet.canRunawayNow()) { pet.startRunaway(); return; }
+    if (pet.feelsAbandoned()) { openFood(); sfxPlay(SFX_MENU); return; }
     if (pet.wantFarewellButton()) { choiceKind = 2; choiceUntil = millis() + 12000; return; }
   }
   const int i = pages::hit(x, y, pocket::HomeCount, [](int b) { return pocket::home[b]; });
   if (i >= 0) {
     if (pet.sleeping && i <= pocket::Fight && i != pocket::Sleep) {
+      homeMessage(W(W_ASLEEP), 2500);
       sfxPlay(SFX_DENY);
       return;
     }
     lockTouchBrief(140);
     switch (i) {
-      case pocket::Food: berryPage=false; feedMenuUntil = millis()+30000; lockTouchBrief(); break;
+      case pocket::Food: openFood(); break;
       case pocket::Play: gameMenuOpen = gameMenuDirty = true; gameMenuPage = 0; break;
       case pocket::Sleep: pet.toggleLight(); break;
       case pocket::Wash: startBath(); return;
@@ -2754,7 +2784,7 @@ void render() {
     drawPetEvent();
 
     if (pet.wantEvolveButton()) drawEvolveButton();        // CTA rojo: evolucionar
-    else if (pet.canRunawayNow()) drawRunawayButton();     // CTA sombrio: escapada (abandono)
+    else if (pet.feelsAbandoned()) drawRunawayButton();     // CTA sombrio: pide ayuda
     else if (pet.wantFarewellButton()) drawFarewellButton();  // CTA dorado: despedida
   }
 
@@ -2980,7 +3010,7 @@ bool mainScreenReadyForWild() {
   if (screenOff || pet.awaitingStarter() || pet.isEgg() || pet.sleeping || pet.ceremony) return false;
   if (battleOpen || gameOpen || gameMenuOpen || cardOpen || galleryOpen || kbOpen || clockOpen || helpOpen) return false;
   if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || petEventUntil) return false;
-  if (pet.evolving() || pet.wantEvolveButton() || pet.canRunawayNow() || pet.wantFarewellButton()) return false;
+  if (pet.evolving() || pet.wantEvolveButton() || pet.feelsAbandoned() || pet.wantFarewellButton()) return false;
   return true;
 }
 
@@ -3054,7 +3084,7 @@ bool mainScreenReadyForPetEvent() {
   if (screenOff || pet.awaitingStarter() || pet.isEgg() || pet.sleeping || pet.ceremony) return false;
   if (battleOpen || gameOpen || gameMenuOpen || cardOpen || galleryOpen || kbOpen || clockOpen || helpOpen) return false;
   if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || wildPromptUntil) return false;
-  if (pet.evolving() || pet.wantEvolveButton() || pet.canRunawayNow() || pet.wantFarewellButton()) return false;
+  if (pet.evolving() || pet.wantEvolveButton() || pet.feelsAbandoned() || pet.wantFarewellButton()) return false;
   return true;
 }
 
@@ -4239,8 +4269,8 @@ void renderCardPersonality() {
   drawPersonalityRecord(61, 294, W(W_RUN_GAME), pet.gameHi, UI_BAR_OK);
   drawPersonalityRecord(178, 294, W(W_RAIN_GAME), pet.catchHi, UI_BAR_WARN);
   drawPersonalityRecord(295, 294, W(W_GUARD_GAME), pet.memoHi, 0x4C98);
-  drawPersonalityRecord(61, 340, T(S_GAME_CLEAN), pet.cleanHi, UI_BAR_OK);
-  drawPersonalityRecord(178, 340, T(S_GAME_TYPE), pet.typeHi, 0xF3B7);
+  drawPersonalityRecord(61, 340, training::title(training::Clean), pet.cleanHi, UI_BAR_OK);
+  drawPersonalityRecord(178, 340, training::title(training::Matchup), pet.typeHi, 0xF3B7);
   drawPersonalityRecord(295, 340, T(S_BATTLE), pet.bestBattleStreak, UI_BAR_BAD);
 }
 
@@ -4249,8 +4279,6 @@ StrId dailyGoalLabelId(uint8_t goalType) {
     case DAILY_GOAL_CARE: return S_GOAL_CARE;
     case DAILY_GOAL_PLAY: return S_GOAL_PLAY;
     case DAILY_GOAL_BATTLE: return S_GOAL_BATTLE;
-    case DAILY_GOAL_CATCH: return S_GOAL_CATCH;
-    case DAILY_GOAL_MEMO: return S_GOAL_MEMO;
     default: return S_GOAL_CARE;
   }
 }
@@ -4273,7 +4301,12 @@ void drawDailyGoalRow(int y, uint8_t idx) {
   bool done = pet.dailyGoalComplete(idx);
   pocket::View v{gfx->getFramebuffer()};
   v.panel({61,y,344,60},16,done?pocket::mint:pocket::ice);
-  v.label(183,y+21,223,18,T(dailyGoalLabelId(type)),pocket::ink);
+  char label[48];
+  // These two count points of a minigame, so they carry its name.
+  if (type == DAILY_GOAL_MEMO) snprintf(label, sizeof label, "%s: %u", training::title(training::Guard), target);
+  else if (type == DAILY_GOAL_CATCH) snprintf(label, sizeof label, "%s: %u", training::title(training::Rain), target);
+  else snprintf(label, sizeof label, "%s", T(dailyGoalLabelId(type)));
+  v.label(183,y+21,223,18,label,pocket::ink);
   char prog[14];
   snprintf(prog,sizeof prog,"%u/%u",progress,target);
   v.label(349,y+21,90,17,done?T(S_DONE):prog,pocket::ink);
@@ -4289,7 +4322,7 @@ void renderCardDaily() {
   const char *phase = T(dayPhaseTextId(currentDayPhase()));
   pen.setTextColor(UI_TRACK);
   pen.setTextSize(2);
-  pen.setCursor(CX - strlen(phase) * 6, 74);
+  pen.setCursor(CX - strlen(phase) * 6, 86);
   pen.print(phase);
 
   uint8_t done = 0;

@@ -5,6 +5,7 @@
 #include "i18n.h"
 #include "pet.h"
 #include "pvp_strings.h"
+#include "pocket_ui.h"
 
 
 static int failures = 0;
@@ -20,6 +21,22 @@ static bool isAscii(const char *s) {
   for (; *s; s++)
     if ((unsigned char)*s >= 0x80) return false;
   return true;
+}
+
+// Every letter must exist in the game font, which has the Polish ones and no other accents.
+static bool drawable(const char *s, int lang) {
+  if (lang != LANG_PL) return isAscii(s);
+  while (*s) {
+    const bool question = *s == '?';
+    if (pocket::nextGlyph(s).code == '?' && !question) return false;
+  }
+  return true;
+}
+
+static int letters(const char *s) {
+  int n = 0;
+  for (; *s; s++) n += (*s & 0xC0) != 0x80;
+  return n;
 }
 
 // Sequence of printf conversion specifiers ("%%" is skipped), e.g. "%u%lu%s".
@@ -57,7 +74,7 @@ static void checkPvpStrings() {
       const char *t = pvpStrIn((PvpStrId)id, (Lang)l);
       check(t != nullptr && t[0] != '\0', "PvP: null or empty string", l, id);
       if (!t) continue;
-      check(isAscii(t), "PvP: non-ASCII character", l, id);
+      check(drawable(t, l), "PvP: letter missing from the font", l, id);
       const char *en = pvpStrIn((PvpStrId)id, LANG_EN);
       std::string enSpec = specs(en);
       check(specs(t) == enSpec, "PvP: printf specifiers differ from EN", l, id);
@@ -65,7 +82,7 @@ static void checkPvpStrings() {
       char buf[96];
       bool known = formatWorst(t, enSpec, buf, sizeof(buf));
       check(known, "PvP: unknown specifier sequence", l, id);
-      if (known) check((int)std::strlen(buf) <= pvpStrMaxLen((PvpStrId)id), "PvP: longer than maxlen", l, id);
+      if (known) check(letters(buf) <= pvpStrMaxLen((PvpStrId)id), "PvP: longer than maxlen", l, id);
     }
   }
   check(std::strcmp(pvpStrIn((PvpStrId)PVP_STR_COUNT, LANG_EN), "") == 0, "PvP: out of range id is not empty", 0, 0);
@@ -84,7 +101,7 @@ int main() {
       const char *t = T((StrId)id);
       check(t != nullptr && t[0] != '\0', "null or empty string", l, id);
       if (!t) continue;
-      check(isAscii(t), "non-ASCII character", l, id);
+      check(drawable(t, l), "letter missing from the font", l, id);
       setLang(LANG_EN);
       std::string en = specs(T((StrId)id));
       setLang((Lang)l);
@@ -92,9 +109,9 @@ int main() {
     }
     for (int m = 0; m < MED_COUNT; m++) {
       const char *a = medalName(m), *b = medalLabel(m), *c = medalDesc(m);
-      check(a && a[0] && isAscii(a), "medalName", l, m);
-      check(b && b[0] && isAscii(b), "medalLabel", l, m);
-      check(c && c[0] && isAscii(c), "medalDesc", l, m);
+      check(a && a[0] && drawable(a, l), "medalName", l, m);
+      check(b && b[0] && drawable(b, l), "medalLabel", l, m);
+      check(c && c[0] && drawable(c, l), "medalDesc", l, m);
     }
   }
   if (failures) {

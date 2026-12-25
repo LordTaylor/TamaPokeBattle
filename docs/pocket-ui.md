@@ -1,6 +1,6 @@
 # Runde Spielansicht auf dem ESP32-S3
 
-Die Version `1.49.0-east-blue` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
+Die Version `1.50.0-east-blue` verwendet dieselben 466 × 466 Pixel für Darstellung und Berührung. Die Rechtecke in `pocket_layout.h` gelten für das Hauptbild, den Kampf gegen wilde Gegner und die Auswahl nach einem Fang. Der PvP-Bildschirm behält sein eigenes Layout.
 
 ## Bedienung
 
@@ -73,6 +73,8 @@ Regeln für jede Seite und jedes Minispiel:
 - **Sofort sichtbar.** Außerhalb der Spiele zeigt ein Ring den Finger, nach dem Loslassen wird sofort neu gezeichnet. Ein Finger, der beim Seitenwechsel noch liegt, drückt auf der neuen Seite nichts.
 - **Gleicher Ablauf.** Alle Minispiele laufen in `training::Round`: Regeln und START, Spiel, Pause, Ergebnis mit Sternen, „Jeszcze raz“, „Wróć“ ins Spielemenü. Die Pausentaste liegt immer unten in der Mitte. Nach der Pause zählt das Spiel von 3 herunter. Wer den Bildschirm ausschaltet, pausiert.
 - **Kein versehentliches Verlassen.** Das Spielemenü schließt nur „Wróć“. Im Entscheidungsdialog zählt ein Druck neben die Tasten nicht als Antwort.
+
+- **Kein Tipp kostet ein Tier.** Ein vernachlässigtes Tier bittet um Futter und läuft nicht mehr weg. Freilassen verlangt weiterhin langes Halten.
 
 Rekorde und Belohnungen nutzen dieselben Felder wie bisher, alte Spielstände bleiben gültig.
 

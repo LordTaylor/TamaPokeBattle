@@ -316,8 +316,7 @@ void Pet::tick() {
 
   checkMedals();  // la evolucion la dispara el usuario (canEvolveNow + tap), no el tick
 
-  // abandono total: con TODO a cero durante una hora queda lista para escaparse;
-  // NO se va sola, la dispara el usuario con el boton (final triste, lo presencia)
+  // abandono total: con TODO a cero durante una hora pide ayuda (feelsAbandoned); nunca se va
   if (fullness == 0 && joy == 0 && energy == 0 && hygiene == 0) {
     if (neglectTicks < RUNAWAY_TICKS) neglectTicks++;
   } else {
@@ -863,10 +862,11 @@ bool Pet::canFarewellNow() const {
   return false;
 }
 
-// abandono total durante 1h: lista para escaparse. La dispara el usuario con el
-// boton (final triste); cuidarla un solo tick la salva (neglectTicks se resetea)
-bool Pet::canRunawayNow() const {
-  return !favorite && !isEgg() && !sleeping && ceremony == CER_NONE && neglectTicks >= RUNAWAY_TICKS;
+// One tap on the old "feels abandoned" button sent the creature away for good. A child takes it for the way to
+// help, so now it leads to the food. Any care ends this at once.
+bool Pet::feelsAbandoned() const {
+  return !isEgg() && !sleeping && ceremony == CER_NONE && neglectTicks >= RUNAWAY_TICKS &&
+         !fullness && !joy && !energy && !hygiene;
 }
 
 void Pet::startFarewell() {

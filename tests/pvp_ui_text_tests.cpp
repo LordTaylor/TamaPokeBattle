@@ -42,6 +42,9 @@ static void testFit() {
   expectText("ABCDEF", 16, 0, "");
   expectText("ABCDEFGH", 5, 8, "AB..");  // the buffer is tighter than the limit
   expectText("AB", 1, 5, "");
+  expectText("ŻÓŁĆ", 16, 4, "ŻÓŁĆ");  // letters count, not bytes
+  expectText("ŻÓŁĆŚĄ", 16, 5, "ŻÓŁ..");
+  expectText("ŻÓŁĆ", 6, 8, "Ż..");  // never half a letter
 }
 
 int main() {

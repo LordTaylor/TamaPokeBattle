@@ -330,7 +330,7 @@ public:
   void evolveTo(int16_t target);  // transforma a un objetivo elegido
   void evolve();                  // compatibilidad: elige una opcion disponible
   bool canFarewellNow() const;  // forma final + 7 dias: lista para despedirse (boton)
-  bool canRunawayNow() const;   // abandono total 1h: lista para escaparse (boton triste)
+  bool feelsAbandoned() const;  // all four needs at zero for an hour: asks for food, never leaves
   // el usuario decide en un dialogo; "mantener/quedaros" pospone y re-ofrece luego
   bool wantEvolveButton() const;
   bool wantFarewellButton() const { return canFarewellNow() && ageMinutes >= farDeclinedAge; }

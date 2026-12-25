@@ -696,8 +696,6 @@ static void testActiveFavoriteSurvivesSwapAndReboot() {
   w.pet.startRunaway();
   w.pet.startFarewell();
   EXPECT_EQ(w.pet.ceremony, CER_NONE);
-  w.pet.dbgRunawayReady();
-  EXPECT_TRUE(!w.pet.canRunawayNow());
   {
     Pet again;
     PetTestAccess::prefs(again) = PetTestAccess::prefs(w.pet);

@@ -26,7 +26,7 @@ Verbindliche Versionen stehen im Code: `FW_VERSION` in `firmware/TamaPoke.ino`, 
   (`web/index.html`, `web/manifest.json`). Der öffentliche Build enthält keine Debug-Befehle (`TESTMON`, `TESTEVO`, …).
 - Keine historischen Firmware-Binaries massenhaft in Git aufnehmen; nur die vier Parts einer freigegebenen Version.
 - Keine originalen Pokémon-Cries, ROM-Samples oder urheberrechtlich geschützten Audio-Dateien; Audio bleibt synthetisch.
-- UI-Texte im Firmware-Code bleiben aus Font-Gründen weitgehend ASCII (keine Umlaute/Akzente).
+- UI-Texte im Firmware-Code bleiben aus Font-Gründen ASCII (keine Umlaute/Akzente). Ausnahme: Polnisch, seine Buchstaben hat der Font.
 
 ## Build und Tests
 

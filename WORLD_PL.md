@@ -1,4 +1,4 @@
-# TamaPoke East Blue 1.49.0
+# TamaPoke East Blue 1.50.0
 
 Wybierz **Baw się → minigra → Łatwy, Średni lub Trudny**. W każdej z pięciu gier masz trzy życia. Poziom zmienia tempo i wymaganą precyzję. Rekordy są wspólne.
 
@@ -11,6 +11,15 @@ Wybierz **Baw się → minigra → Łatwy, Średni lub Trudny**. W każdej z pi�
 W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w sprzątaniu i quizie typów. W menu jedzenia znajdziesz Buddy-Buddy Poffin, onigiri, muffinkę i wodę. Przesuń w lewo, żeby wybrać jagody.
 
 ![Poziomy](docs/pocket/Hearts.png) ![Jedzenie](docs/pocket/Snacks.png)
+
+## Nowość w 1.50.0
+
+- **East Blue śpi, je i obrywa.** Wszystkie dziesięć postaci East Blue ma do tego własne rysunki.
+- **Żaden stworek nie odejdzie po jednym dotknięciu.** Zaniedbany prosi o jedzenie.
+- **Ekran wymiany otwiera się od razu** po dotknięciu „Wymień”.
+- **Poprawne polskie teksty** z polskimi literami i całymi słowami.
+
+Tych nowości nikt jeszcze nie sprawdził na prawdziwej płytce.
 
 ## Nowość w 1.49.0
 
@@ -147,7 +156,7 @@ Na nowej płytce kliknij **Zainstaluj na nowej płytce**. Wybierz port i poczeka
 
 ### Instalacja z pobranego archiwum
 
-Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.49.0-east-blue/TamaPoke-East-Blue-1.49.0.zip).
+Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.50.0-east-blue/TamaPoke-East-Blue-1.50.0.zip).
 Rozpakuj ZIP. W folderze z plikiem `index.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).
 Otwórz [instalator](http://127.0.0.1:8000/index.html) w Chrome lub Edge.

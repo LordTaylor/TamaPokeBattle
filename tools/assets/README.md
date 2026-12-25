@@ -2,7 +2,9 @@
 
 Sprites are NOT edited by hand or stored here: they are **downloaded from their
 sources and packed** with the scripts in `tools/`. This folder only documents
-the workflow (it used to hold an obsolete PNG-import proposal).
+the workflow (it used to hold an obsolete PNG-import proposal). The exception is
+`east_care/`: the sleep, eat and hurt strips of the East Blue companions, read by
+`tools/east_companions.py`.
 
 ## The actual workflow
 
