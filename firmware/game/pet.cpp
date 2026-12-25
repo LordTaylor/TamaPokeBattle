@@ -158,7 +158,8 @@ static uint8_t dropTo(uint8_t v, uint8_t d, uint8_t fl) {
 
 // A clock that jumped back must not stretch a trip: keep the time that was left.
 // The cap also frees creatures already stuck behind an old jump.
-void Pet::noteClock(uint32_t nowEpoch, uint32_t before) {
+void Pet::acceptClock(uint32_t nowEpoch, uint32_t before) {
+  unconfirmedClock = 0;
   lastSeenEpoch = nowEpoch;
   if (!nowEpoch || !expeditionEndEpoch) return;
   if (nowEpoch < before)
@@ -167,15 +168,29 @@ void Pet::noteClock(uint32_t nowEpoch, uint32_t before) {
   if (expeditionEndEpoch > latest) expeditionEndEpoch = latest;
 }
 
+// The loop reads the clock every 30 to 60 s. A reading that does not follow the last one
+// counts only when the next reading agrees, so one bad read cannot end a trip or a day.
+void Pet::noteClock(uint32_t nowEpoch) {
+  const auto follows = [nowEpoch](uint32_t epoch) {
+    return epoch && nowEpoch >= epoch && nowEpoch - epoch <= CLOCK_STEP_MAX;
+  };
+  if (!nowEpoch) return;
+  if (lastSeenEpoch && !follows(lastSeenEpoch) && !follows(unconfirmedClock)) {
+    unconfirmedClock = nowEpoch;
+    return;
+  }
+  acceptClock(nowEpoch, lastSeenEpoch);
+}
+
 void Pet::setClock(uint32_t nowEpoch) {
-  noteClock(nowEpoch, lastSeenEpoch);
+  acceptClock(nowEpoch, lastSeenEpoch);
   ensureStepDay();
   if (nowEpoch) save();  // persiste ya: un corte de luz no pierde la referencia
 }
 
 void Pet::syncClock(uint32_t nowEpoch) {
   uint32_t seen = savedClock();
-  noteClock(nowEpoch, seen);
+  acceptClock(nowEpoch, seen);
   ensureStepDay();
   if (nowEpoch == 0) return;
   uint32_t mins = (seen && nowEpoch > seen) ? (nowEpoch - seen) / 60 : 0;
@@ -1336,16 +1351,13 @@ bool Pet::applyShake() {
 
 void Pet::ensureStepDay() {
   uint32_t d = today();
-  if (!d) return;
-  if (!stepDay) {
-    stepDay = d;
-    pendingSave = true;
-  } else if (stepDay != d) {
-    stepDay = d;
+  if (!d || d == stepDay) return;
+  if (stepDay && d > stepDay) {  // a clock set back keeps the steps and the goals already paid
     stepsToday = 0;
     stepDailyRewardMask = 0;
-    pendingSave = true;
   }
+  stepDay = d;
+  pendingSave = true;
 }
 
 uint32_t Pet::stepGoal(uint8_t index) const {

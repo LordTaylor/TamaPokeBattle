@@ -1601,6 +1601,60 @@ static void testClockJumpBackKeepsTripAndStreak() {
   EXPECT_EQ(cared.streak, 3);
 }
 
+static void testClockSetBackAcrossMidnightKeepsSteps() {
+  const uint32_t midnight = 1797984000UL + 86400;
+  Pet pet = hatchedPet(7);
+  pet.setClock(midnight + 300);
+  pet.applyWalk(1000);
+  const uint8_t snacks = pet.itemCounts[EXP_ITEM_SNACK];
+  EXPECT_TRUE(pet.stepGoalComplete(0));
+
+  pet.setClock(midnight - 600);
+  EXPECT_EQ(pet.stepsToday, 1000U);
+  EXPECT_TRUE(pet.stepGoalComplete(0));
+  pet.applyWalk(100);
+  EXPECT_EQ(pet.stepsToday, 1100U);
+  EXPECT_EQ(pet.itemCounts[EXP_ITEM_SNACK], snacks);  // the same steps are not paid twice
+
+  pet.setClock(midnight + 60);  // the real midnight still starts a new day
+  EXPECT_EQ(pet.stepsToday, 0U);
+  EXPECT_TRUE(!pet.stepGoalComplete(0));
+  EXPECT_EQ(pet.stepsTotal, 1100U);
+}
+
+static void testSingleWrongClockReadingIsIgnored() {
+  const uint32_t start = 1797984000UL + 12 * 3600;
+  for (uint32_t wrong : { start + 3600, start + 40 * 86400, start - 3600, CLOCK_START }) {
+    Pet pet = hatchedPet(252);
+    pet.energy = 100;
+    pet.setClock(start);
+    pet.applyWalk(500);
+    EXPECT_TRUE(pet.startExpedition(15, start, 99, 3, EXP_SITE_COAST, 99));
+    pet.noteClock(start + 60);
+    pet.noteClock(wrong);
+    pet.update(millis());
+    EXPECT_TRUE(pet.expeditionActive(pet.lastSeenEpoch));
+    pet.noteClock(start + 120);
+    pet.update(millis());
+    EXPECT_EQ(pet.expeditionEndEpoch, start + 900);
+    EXPECT_TRUE(pet.expeditionActive(start + 899));
+    EXPECT_EQ(pet.stepsToday, 500U);
+  }
+
+  // A jump that the next reading confirms is real, and the trip keeps the time it had left.
+  Pet moved = hatchedPet(252);
+  moved.energy = 100;
+  moved.setClock(start);
+  EXPECT_TRUE(moved.startExpedition(15, start, 99, 3, EXP_SITE_COAST, 99));
+  moved.noteClock(CLOCK_START);
+  moved.noteClock(CLOCK_START + 60);
+  EXPECT_EQ(moved.lastSeenEpoch, CLOCK_START + 60);
+  EXPECT_EQ(moved.expeditionEndEpoch, CLOCK_START + 60 + 900);
+  moved.noteClock(start);
+  moved.noteClock(start + 60);
+  EXPECT_EQ(moved.lastSeenEpoch, start + 60);
+}
+
 static void testNearestTimeOfDay() {
   const uint32_t day = 1797984000UL;
   EXPECT_EQ(nearestTimeOfDay(day + 23 * 3600 + 50 * 60, 0, 5), day + 86400 + 300);
@@ -1931,6 +1985,8 @@ int main() {
   testPvpFarmGuardWithBadClock();
   testTrainerStatsDefaultsForOldSaveAndGarbageBlobs();
   testClockJumpBackKeepsTripAndStreak();
+  testClockSetBackAcrossMidnightKeepsSteps();
+  testSingleWrongClockReadingIsIgnored();
   testNearestTimeOfDay();
   testTrainerNameIsSanitizedPersistedAndOutsideBackup();
   testExpeditionWalkingBonus();

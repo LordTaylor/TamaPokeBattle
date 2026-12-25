@@ -287,7 +287,7 @@ public:
   void newEgg();   // empezar de cero con un inicial aleatorio
   void release();  // soltar (pulsacion larga + confirmar)
   void syncClock(uint32_t nowEpoch);  // aplica el tiempo transcurrido apagado
-  void noteClock(uint32_t nowEpoch) { noteClock(nowEpoch, lastSeenEpoch); }  // live clock reading, no save
+  void noteClock(uint32_t nowEpoch);  // live clock reading, no save; a jump needs a second reading
   uint32_t savedClock() { return prefs.getUInt("seen", 0); }
   void setClock(uint32_t nowEpoch);   // fija la hora sin aplicar progresion
   void startFarewell();  // tambien usable desde la consola serie (BYE)
@@ -445,6 +445,8 @@ private:
   uint8_t lastStepRewardEvent = STEP_REWARD_NONE;
   uint8_t pendingStepRewardMask = 0;
 
+  static constexpr uint32_t CLOCK_STEP_MAX = 180;  // three slow polls
+  uint32_t unconfirmedClock = 0;  // a jump seen once, not saved
   uint32_t today() const { return lastSeenEpoch ? lastSeenEpoch / 86400 : 0; }
   void registerCare();   // primer cuidado del dia: racha + vinculo
   void addBond(uint8_t amt);
@@ -456,7 +458,7 @@ private:
   void checkMedals();
   void tick();
   void hatch();
-  void noteClock(uint32_t nowEpoch, uint32_t before);
+  void acceptClock(uint32_t nowEpoch, uint32_t before);
   bool dropUnchosenHatch();
   void registerSpecies(int16_t dex);
   bool canReceiveExpeditionItem(ExpeditionItem item) const;
