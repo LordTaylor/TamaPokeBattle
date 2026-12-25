@@ -42,6 +42,7 @@ public:
   SearchResult run(const SearchRequest &request, const SearchHooks &hooks);
   // From any task: drops this request and all earlier ones, whether running or still waiting.
   // run() then returns an invalid move. Later requests are not affected.
+  // Call it with rising numbers only: an older one would revive what was dropped since.
   void cancel(uint32_t ticket) { cancelled = ticket; }
 
 private:

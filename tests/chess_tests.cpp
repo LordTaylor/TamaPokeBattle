@@ -226,6 +226,14 @@ static void testEasySlips() {
     EXPECT_TRUE(think(fen("4k3/pp6/8/3q4/8/2N5/PP6/4K3 w - - 0 1"), Easy, seed * 7919).move == move("c3d5"));
 }
 
+static void testTrades() {
+  // Bxd4 costs a bishop for a knight and keeps the pressure, so Easy must see the knight is in danger.
+  int moved = 0;
+  for (uint32_t seed = 1; seed <= 100; ++seed)
+    moved += think(fen("3rk3/6b1/8/8/3N4/2P5/8/4K3 w - - 0 1"), Easy, seed * 7919).move.from == at("d4");
+  EXPECT_TRUE(moved > 60);
+}
+
 static void testStopping() {
   const Position start;
   SearchHooks hooks;
@@ -245,7 +253,9 @@ static void testStopping() {
   hooks.pause = [] { engine->cancel(nextTicket); };
   EXPECT_TRUE(!think(start, Hard, 1, hooks).move.valid());
   EXPECT_TRUE(!think(start, Easy).move.valid());  // cancelled before it started
-  ++nextTicket;
+  engine->cancel(nextTicket + 1);
+  EXPECT_TRUE(!think(start, Easy).move.valid());  // cancelling a later one drops it too
+  nextTicket += 2;
   const SearchResult later = think(start, Easy);
   EXPECT_TRUE(later.move.valid() && later.ticket == nextTicket);
   // Tickets may wrap.
@@ -328,18 +338,20 @@ static void testMatchInput() {
   EXPECT_TRUE(step(m, "e2e4") && m.phase() == Phase::Thinking && !m.select(at("d2")));
 
   auto request = std::make_unique<SearchRequest>();
+  EXPECT_TRUE(m.request(*request));
+  const uint32_t dropped = request->ticket;
+  EXPECT_TRUE(m.request(*request) && !m.answer(dropped, move("e7e5")));  // asked again, the first answer is void
   const uint32_t ticket = m.ticket();
-  EXPECT_TRUE(m.request(*request) && request->position.hash() == m.position().hash() && request->historyCount == 0);
+  EXPECT_EQ(request->ticket, ticket);
+  EXPECT_TRUE( request->position.hash() == m.position().hash() && request->historyCount == 0);
   EXPECT_TRUE(!m.answer(ticket, move("e7e4")) && !m.answer(ticket, Move{}) && !m.answer(ticket - 1, move("e7e5")));
   m.start(Normal, 2);
   step(m, "d2d4");
   EXPECT_TRUE(!m.answer(ticket, move("e7e5")));  // answer of the game before
-  {
-    Match fresh;
-    fresh.start(Normal, 1);
-    step(fresh, "e2e4");
-    EXPECT_TRUE(!fresh.answer(ticket, move("e7e5")) && fresh.phase() == Phase::Thinking);
-  }
+  // Two games in separate objects, played alike: the first answer must not fit the second game.
+  Match one, two;
+  for (Match *game : {&one, &two}) { game->start(Normal, 1); step(*game, "e2e4"); game->request(*request); }
+  EXPECT_TRUE(!two.answer(one.ticket(), move("e7e5")) && two.answer(two.ticket(), move("e7e5")));
   EXPECT_TRUE(m.resign() && !m.resign() && m.ending() == Ending::Resigned && m.outcome() == Outcome::Loss);
 }
 
@@ -400,6 +412,7 @@ int main() {
   testJudgement();
   testDraws();
   testEasySlips();
+  testTrades();
   testStopping();
   testMatchInput();
   testPromotion();

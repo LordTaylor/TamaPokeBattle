@@ -33,7 +33,7 @@ public:
   bool cancelPromotion();
   bool resign();
 
-  // Engine. An answer counts only with the ticket of the request it belongs to.
+  // Engine. An answer counts only with the ticket of the latest request.
   uint32_t ticket() const { return number; }
   bool request(SearchRequest &out);
   bool answer(uint32_t ticket, const Move &m);

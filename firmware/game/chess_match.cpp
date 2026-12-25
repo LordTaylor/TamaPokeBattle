@@ -132,7 +132,7 @@ bool Match::request(SearchRequest &out) {
   memcpy(out.history, searchKeys, out.historyCount * sizeof searchKeys[0]);
   out.level = strength;
   out.seed = random;
-  out.ticket = number;
+  out.ticket = number = ++lastTicket;  // asking again works after a cancel
   return true;
 }
 
