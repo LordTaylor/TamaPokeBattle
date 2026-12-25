@@ -76,7 +76,7 @@ These earlier captures show the ten Pokémon regions in Polish. The new picker a
 
 ## Install East Blue
 
-Open the **[East Blue USB installer](https://lordtaylor.github.io/TamaPokeBattle/)** in desktop Chrome or Edge. Back up your game, connect the board with a USB data cable, click **Connect & install** and choose the board’s port. Leave **Erase device** unchecked. Wait for the board to restart. You can play without a microSD card.
+Open the **[East Blue USB installer](https://lordtaylor.github.io/TamaPokeBattle/)** in desktop Chrome or Edge. Connect the board with a USB data cable. If it already has the game, click **Update** and choose the board’s port: the page saves a backup and never erases your save. For a new board, click **Install on a new board**. Wait for the board to restart. You can play without a microSD card.
 
 ### Alternative local installer
 

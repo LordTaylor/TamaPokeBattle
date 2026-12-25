@@ -120,8 +120,8 @@ ulubionych, Shiny i krainy, a Pokédex według brakujących gatunków.
 ## Instalacja i język
 
 Otwórz [instalator USB](https://lordtaylor.github.io/TamaPokeBattle/) w Chrome lub Edge na komputerze.
-Kliknij **Polski**. Zrób kopię gry, podłącz płytkę kablem danych i kliknij **Połącz i zainstaluj**.
-Wybierz port, pozostaw „Erase device” wyłączone i poczekaj na restart.
+Kliknij **Polski** i podłącz płytkę kablem danych. Jeśli ma już grę, kliknij **Aktualizuj**: strona zrobi kopię i nie skasuje zapisu.
+Na nowej płytce kliknij **Zainstaluj na nowej płytce**. Wybierz port i poczekaj na restart.
 
 ### Instalacja z pobranego archiwum
 
