@@ -1,4 +1,4 @@
-# TamaPoke East Blue 1.46.0
+# TamaPoke East Blue 1.47.0
 
 Wybierz **Baw się → minigra → Łatwy, Średni lub Trudny**. W każdej z pięciu gier masz trzy życia. Poziom zmienia tempo i wymaganą precyzję. Rekordy są wspólne.
 
@@ -12,7 +12,7 @@ W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w s
 
 ![Poziomy](docs/pocket/Hearts.png) ![Jedzenie](docs/pocket/Snacks.png)
 
-## Szachy we dwoje (na `main`, jeszcze bez wydania)
+## Nowość w 1.47.0: szachy we dwoje
 
 **Szachy we dwoje:** na dwóch płytkach leżących blisko siebie wybierz w menu szachów **2 graczy**. Porównajcie kody i dotknijcie **Gotowe** na obu. Kolory są losowane, a grający czarnymi widzi szachownicę od swojej strony. Każdy rusza się na swojej płytce. Gdy płytki stracą łączność, partia czeka do dwóch minut. Po 20 ruchach (licząc obie strony) ten, kto wyjdzie, przegrywa. Wcześniej partia jest po prostu odwołana. Obie płytki muszą mieć wersję z tym trybem.
 
@@ -131,7 +131,7 @@ Na nowej płytce kliknij **Zainstaluj na nowej płytce**. Wybierz port i poczeka
 
 ### Instalacja z pobranego archiwum
 
-Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.46.0-east-blue/TamaPoke-East-Blue-1.46.0.zip).
+Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.47.0-east-blue/TamaPoke-East-Blue-1.47.0.zip).
 Rozpakuj ZIP. W folderze z plikiem `index.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).
 Otwórz [instalator](http://127.0.0.1:8000/index.html) w Chrome lub Edge.

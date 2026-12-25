@@ -3,7 +3,7 @@
 ## World installer
 
 `pages/` is the source of <https://lordtaylor.github.io/TamaPokeBattle/>. `tools/build_pages.py` stages it with
-`manifest-world.json` and the five `1.46.0-east-blue` images. `pages/backup.js` speaks the backup protocol of
+`manifest-world.json` and the five `1.47.0-east-blue` images. `pages/backup.js` speaks the backup protocol of
 `firmware/game/backup_usb.h`, `pages/backup-ui.js` holds the buttons and texts.
 `pages/update.js` is the **Update** button: it writes the images with esptool-js and never erases the flash. It stops
 when the partition table on the board differs. The other button is esp-web-tools, which can erase the whole board.
