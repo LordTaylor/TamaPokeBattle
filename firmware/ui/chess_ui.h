@@ -64,7 +64,6 @@ inline void drawBoard(View v, const Game &game) {
     }
   }
 }
-inline const char *backText() { return gLang == LANG_PL ? "Wróć" : T(S_BACK); }
 inline const char *endingText(chess::Ending e) {
   switch (e) {
     case chess::Ending::Checkmate: return W(W_MATE);

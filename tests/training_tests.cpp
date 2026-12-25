@@ -1,4 +1,5 @@
 #include "training_ui.h"
+#include "pocket_pages.h"
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -115,14 +116,107 @@ template<class Actor> static void streams(pocket::View v,Actor actor){
   assert(r.lane==Course::LANES-1);
 }
 
+static const char *typeName(uint8_t){return "TYPE";}
+static uint16_t typeColor(uint8_t){return 0x4C98;}
+
+template<class Actor> static void touchGames(pocket::View v,Actor actor){
+  const TypeLook look{typeName,typeColor};
+  auto show=[&](const Round &r){for(int l=0;l<LANG_COUNT;l++){gLang=(Lang)l;paint(v,r,actor,12,3,r.points>4,look);}};
+  for(auto level:{Easy,Normal,Hard})for(uint32_t seed=1;seed<30;seed++)for(int style=0;style<3;style++){  // 0 plays, 1 misses, 2 idles
+    Round r;
+    r.prepare(Clean,0,0,level);
+    if(seed==1)show(r);
+    uint32_t now=seed;
+    r.start(now,0,0);
+    assert(r.spots.spot[0].alive||r.spots.spot[1].alive||r.spots.spot[2].alive||r.spots.spot[3].alive);
+    while(r.phase==Playing){
+      for(const auto &a:r.spots.spot)if(a.alive){
+        assert(Spots::far(a.x-233,a.y-233)<=172*172 && !pauseButton.hit(a.x,a.y));
+        for(const auto &b:r.spots.spot)if(&a!=&b && b.alive)assert(Spots::far(a.x-b.x,a.y-b.y)>=Spots::APART*Spots::APART);
+      }
+      now+=40;
+      r.tick(now,0,0);
+      if(r.phase!=Playing)break;
+      if(style==0 && r.time%400<40)for(auto &s:r.spots.spot)if(s.alive){
+        const int x=s.x+cleanRadius(level)-1,y=s.y,points=r.points;
+        r.input(x,y,true);
+        assert(r.points==points+1);
+        r.input(x,y,true);  // a double tap costs nothing, it may only reach the next spot
+        assert(r.lives==3);
+        break;
+      }
+      if(style==1 && r.time%400<40)r.input(233,20,true);
+      if(seed==1 && r.time%1000<40)show(r);
+    }
+    assert(r.left()==0||r.lives==0);
+    if(style==0)assert(r.lives==3 && r.stars()==3);
+    if(style==1)assert(r.lives==0 && r.points==0 && r.time<2500);
+    if(style==2)assert(r.lives==3 && r.points==0 && r.stars()==0);
+    if(seed==1)show(r);
+  }
+  for(auto level:{Easy,Normal,Hard})for(uint32_t seed=1;seed<60;seed++){
+    Round r;
+    r.prepare(Matchup,0,0,level);
+    if(seed==1)show(r);
+    uint32_t now=seed;
+    r.start(now,0,0);
+    for(int n=0;n<40;n++){
+      const Quiz &q=r.quiz;
+      const uint8_t enemy=q.enemy;
+      for(int i=0;i<Quiz::CHOICES;i++)assert((battleTypeEffectPct(q.choice[i],q.enemy,TYPE_NONE)>100)==(i==q.correct));
+      assert(q.choice[0]!=q.choice[1] && q.choice[0]!=q.choice[2] && q.choice[1]!=q.choice[2]);
+      const Rect row=quizRow(q.correct);
+      r.answer(quizHit(row.x+5,row.y+3));
+      assert(r.points==n+1 && q.showing());
+      r.answer((q.correct+1)%3);assert(r.lives==3);  // the shown answer is no new question
+      if(seed==1)show(r);
+      for(int t=0;t<Quiz::PRAISE_MS;t+=10)r.tick(now+=10,0,0);
+      assert(!q.showing() && q.enemy!=enemy && r.phase==Playing);
+    }
+    assert(r.stars()==3);
+    r.answer((r.quiz.correct+1)%3);assert(r.lives==2 && r.points==40);
+    if(seed==1)show(r);
+    int waited=0;
+    while(r.phase==Playing){r.tick(now+=10,0,0);waited+=10;if(r.lives==0)assert(r.quiz.showing()||r.phase==Result);}
+    assert(r.lives==0 && abs(waited-3*Quiz::LESSON_MS-2*quizMs(level))<100);  // even the last mistake is explained
+    if(seed==1)show(r);
+  }
+  assert(quizHit(quizRow(2).cx(),pauseButton.cy())==-1);
+  Round r;
+  r.prepare(Sack,0,0,Normal);show(r);
+  uint32_t now=9;
+  r.start(now,0,0);
+  for(int i=0;i<1000 && r.phase==Playing;i++){r.tick(now+=20,0,0);if(i%8==0)r.input(200,200,true);if(i%50==0)show(r);r.input(200,200,false);}
+  assert(r.phase==Result && r.time>=10000 && r.points>60 && r.points<65 && r.lives==3 && r.stars()==3);
+  show(r);
+  // A break freezes every game and gives time to get ready again.
+  for(auto mode:{Run,Rain,Guard,Boat,Clean,Matchup,Sack}){
+    r.prepare(mode,0,0,Normal);r.pause();assert(r.phase==Intro);
+    r.start(now=5,0,0);r.tick(now+=200,0,0);
+    r.pause();assert(r.phase==Paused);
+    const int time=r.time,left=r.quiz.left;
+    show(r);
+    r.tick(now+=60000,0,0);r.input(200,200,true);r.answer(0);
+    assert(r.time==time && r.quiz.left==left && r.points==0 && r.lives==3 && !r.stop());
+    r.resume(now);assert(r.phase==Playing && r.ready);
+    show(r);
+    r.input(200,200,true);r.answer(0);assert(r.points==0 && r.lives==3 && !r.jump);
+    for(int t=0;t<Round::READY_MS;t+=100)r.tick(now+=100,0,0);
+    assert(!r.ready && r.time==time);
+    r.tick(now+=20,0,0);assert(r.time==time+20);
+  }
+  r.prepare(Run,0,0,Endless);r.start(1,0,0);r.points=3;r.pause();assert(r.stop() && r.phase==Result);
+}
+
 int main(){
   static uint16_t frame[466*466+2];
   frame[0]=frame[466*466+1]=1337;
   pocket::View v{frame+1};
   auto actor=[](int x,int y,int size,int){assert(x>0 && x<466 && y>size && y<466);};
   for(int l=0;l<LANG_COUNT;l++){gLang=(Lang)l;picker(v,W(W_RUN_GAME));}
-  assert(levelHit(233,410)==-1 && levelHit(233,198)==-1);
+  assert(levelHit(233,410)==-1 && levelHit(233,198)==0);
   assert(delayMs(4200,Easy)==5250 && delayMs(4200,Normal)==4200 && delayMs(4200,Hard)==3570);
+  assert(quizMs(Easy)>quizMs(Normal)&&quizMs(Normal)>quizMs(Hard));
   assert(cleanRadius(Easy)>cleanRadius(Normal)&&cleanRadius(Normal)>cleanRadius(Hard));
   for(auto level:{Easy,Normal,Hard}){
     auto row=levelRow(level);
@@ -160,6 +254,22 @@ int main(){
   }
   }
   streams(v,actor);
+  touchGames(v,actor);
+  for(int l=0;l<LANG_COUNT;l++){
+    gLang=(Lang)l;
+    const char *names[6];
+    for(int i=0;i<6;i++)names[i]=title(i);
+    pages::games(v,names,[&](int i,int x,int y){icon(v,i,x,y);});
+    for(int id=W_CLEAN_GAME;id<=W_RESUME;id++){
+      int width=0;
+      for(const char *p=W((WorldText)id);*p;){
+        const Glyph &g=nextGlyph(p);
+        assert(g.code!='?' || strchr(W((WorldText)id),'?'));
+        width+=g.width;
+      }
+      assert(width*16/24<=369);  // readable without shrinking much
+    }
+  }
   Round r;r.prepare(Rain,0,0);r.start(0,0,-.4f);
   r.tick(180,0,-.5f);assert(r.player>300);
   r.tick(400,0,.4f);assert(r.player<220);

@@ -16,12 +16,10 @@ inline Rect orb(int i,bool starter) {
   return starter ? Rect{65+114*i,218,108,94} : Rect{31+68*i,231,64,68};
 }
 inline int pick(int x,int y,bool starter) {
-  for(int i=0;i<(starter?3:6);++i) if(orb(i,starter).hit(x,y)) return i;
-  return -1;
+  return nearest(x,y,starter?3:6,[=](int i){return orb(i,starter);});
 }
 inline int boxIndex(int x,int y) {
-  for(int i=0;i<5;++i) if(tile(i).hit(x,y)) return i;
-  return -1;
+  return nearest(x,y,5,tile);
 }
 inline void ball(View &v,int x,int y,int r,uint16_t cap,bool selected=false) {
   if(selected) v.oval(x,y,r+5,r+5,gold);
@@ -105,7 +103,7 @@ inline void holdButton(View &v,Rect r,const char *label,int percent) {
   v.meter(r.cx(),r.y+r.h-15,r.w-24,percent,100,ink);
 }
 inline void footer(View &v) {
-  v.button({153,403,160,40},gLang==LANG_PL?"Wróć":T(S_BACK),ice,18);
+  v.button({153,403,160,40},backText(),ice,18);
 }
 inline void entry(View &v,int i,const uint8_t *thumb,const char *name,const char *types,bool raised,bool liked=false) {
   Rect r=tile(i);
