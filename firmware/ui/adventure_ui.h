@@ -271,13 +271,15 @@ inline void drawBag(View &v, const Adventure &a, WorldText hint) {
   v.scene(false, true);
   pages::heading(v, W(W_MORE));
   v.label(233, 101, 330, 17, W(hint));
-  char s[8];
+  char s[12];
   for (int i = 0; i < BAG_COUNT; i++) {
     const Rect r = pages::item(i);
     const int n = a.items((BagItem)i);
     v.panel(r, 19, n ? cream : ice);
     itemIcon(v, (BagItem)i, r.cx() - 24, r.y + 28);
-    snprintf(s, sizeof s, "x%d", n);
+    const int later = a.waiting((BagItem)i);  // nagroda czeka na miejsce
+    if (later) snprintf(s, sizeof s, "x%d +%d", n, later);
+    else snprintf(s, sizeof s, "x%d", n);
     v.label(r.cx() + 24, r.y + 28, 65, 21, s, ink);
     v.label(r.cx(), r.y + 64, 156, 17, itemName((BagItem)i), ink);
   }

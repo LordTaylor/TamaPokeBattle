@@ -77,7 +77,8 @@ class Adventure {
   // --- plecak ---
   uint8_t items(BagItem i) const { return i < BAG_COUNT ? bag[i] : 0; }
   bool give(BagItem i, uint8_t n = 1);  // false = pelno, nic sie nie zmienilo
-  bool take(BagItem i);
+  bool take(BagItem i);                 // zwolnione miejsce od razu zajmuje czekajaca nagroda
+  uint8_t waiting(BagItem i) const { return i < BAG_COUNT ? owed[i] : 0; }  // nagrody ligi i rajdu bez miejsca w plecaku
   bool use(BagItem i);                  // przysmak i kamien na aktywnym stworku
 
   // --- seria ---
@@ -117,6 +118,7 @@ class Adventure {
   uint8_t travel = 0;
   IncubatorEgg egg = {};
   uint8_t bag[BAG_COUNT] = {};
+  uint8_t owed[BAG_COUNT] = {};
   Chain row = {};
   AlbumEvent album[ALBUM_SIZE] = {};
   WorldStats world = {};
@@ -125,6 +127,8 @@ class Adventure {
 
   bool saveEgg();
   bool saveBag();
+  void reward(BagItem i);
+  void payOwed();
   bool saveWorld();
   bool firstReward(uint32_t id);
 };

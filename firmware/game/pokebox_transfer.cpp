@@ -60,6 +60,13 @@ Stored storeCaught(PetTeam &team, Pokebox &box, const PetSlot &fresh) {
   return box.add(fresh) >= 0 ? STORED_BOX : STORED_NONE;
 }
 
+bool dropCaught(PetTeam &team, Pokebox &box, uint32_t uid) {
+  if (!uid) return false;
+  for (uint8_t i = 0; i < TEAM_SIZE; i++)
+    if (team.occupied(i) && team.slot(i).uid == uid) return team.clearSlot(i);
+  return box.find(uid) >= 0 && box.removeUid(uid);
+}
+
 uint32_t freshUid(const PetTeam &team, const Pokebox &box) {
   uint32_t uid;
   do uid = Pet::makeUid();

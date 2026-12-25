@@ -129,6 +129,7 @@ constexpr BackupKey BACKUP_KEYS[] = {
   { "trvl", BK_U8, 0, REGION_COUNT, BK_CLAMP, false },
   { "incub", BK_BLOB, sizeof(IncubatorEgg), sizeof(IncubatorEgg), BK_REJECT, false },
   { "bag2", BK_BLOB, BAG_COUNT, BAG_COUNT, BK_REJECT, false },
+  { "owed", BK_BLOB, BAG_COUNT, BAG_COUNT, BK_REJECT, false },
   { "chain", BK_BLOB, sizeof(Chain), sizeof(Chain), BK_REJECT, false },
   { "album", BK_BLOB, sizeof(AlbumEvent) * ALBUM_SIZE, sizeof(AlbumEvent) * ALBUM_SIZE, BK_REJECT, false },
   { "world", BK_BLOB, sizeof(WorldStats), sizeof(WorldStats), BK_REJECT, false },
