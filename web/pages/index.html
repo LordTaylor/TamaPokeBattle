@@ -42,10 +42,17 @@ figure{margin:0;display:grid;justify-items:center;gap:22px}
 .tabs [aria-pressed=true]{background:var(--paper);border-color:var(--ink)}
 h2{font-size:32px;letter-spacing:-1px;margin:0 0 20px}
 section.wrap{padding:42px 0}
+.band{background:#d9f5e4;border-block:3px solid}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:6%}
+.pair h3{font-size:24px;margin:0 0 6px}.pair ol{display:block;list-style:decimal;padding-left:24px;margin:12px 0}.pair li{margin:6px 0}
+.shots{display:flex;gap:16px;margin-bottom:22px}
+.shot{width:min(47%,210px);aspect-ratio:1;border-radius:50%;border:6px solid var(--ink);background:var(--ink) 0 0/308.58% auto no-repeat}
+.shot.code{background-size:300% auto}.shot.black{background-size:300% auto;background-position:50% 0}
+.shot.pick{background-position:50% 0}
 ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin:0}
 .num{background:var(--green);color:white;border-radius:8px;padding:6px 8px;display:inline-block;margin-right:8px}
 li{font-size:16px}li strong{font-size:19px}
-#backup{border-top:3px solid;padding:42px 0}
+#backup{padding:42px 0}
 .actions{display:flex;flex-wrap:wrap;gap:14px;margin:20px 0 14px}
 .action{background:white;border:3px solid;border-radius:14px;font-weight:800;padding:11px 20px}
 .action.main{background:var(--sun)}.action:hover{background:#ffdf7b}.action:disabled{opacity:.6;cursor:wait}
@@ -58,7 +65,7 @@ dialog th,dialog td{text-align:left;padding:7px 8px;border-bottom:1px solid #112
 dialog p{font-size:15px}dialog .actions{justify-content:flex-end;margin-bottom:0}
 .links{flex-wrap:wrap;font-weight:700;font-size:15px;margin-top:24px}
 footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
-@media(max-width:780px){.grid{grid-template-columns:1fr;gap:32px;padding:34px 0;text-align:center}.face{width:min(76%,310px)}ol{grid-template-columns:1fr;gap:16px}#status,.hint,#update-status{margin-inline:auto}.brand{font-size:17px}nav{gap:10px;font-size:13px}header{gap:6px}.links{gap:15px}.board{overflow-wrap:anywhere}.tabs button{padding:6px 9px}}
+@media(max-width:780px){.grid{grid-template-columns:1fr;gap:32px;padding:34px 0;text-align:center}.face{width:min(76%,310px)}ol{grid-template-columns:1fr;gap:16px}#status,.hint,#update-status{margin-inline:auto}.brand{font-size:17px}nav{gap:10px;font-size:13px}header{gap:6px}.links{gap:15px}.pair{grid-template-columns:1fr;gap:40px}.board{overflow-wrap:anywhere}.tabs button{padding:6px 9px}}
 </style>
 </head>
 <body>
@@ -69,8 +76,8 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <div>
 <div class="tag"><span lang="en">USB installer</span><span lang="pl">Instalator USB</span> · v{{VERSION}}</div>
 <h1>TamaPoke <span>East Blue</span></h1>
-<p class="lead" lang="en">Try Wild Run, Berry Rain and Egg Guard. Five games, three difficulty levels and three lives each. Choose East Blue after Paldea on page 3 for 7 heroes alongside 984 Pokémon.</p>
-<p class="lead" lang="pl">Zagraj w Dziki bieg, Deszcz jagód i Obroń jajko. Pięć gier, trzy poziomy trudności i zawsze trzy życia. Oprócz 984 Pokémonów masz do wyboru 7 bohaterów East Blue na stronie 3 za Paldeą.</p>
+<p class="lead" lang="en">Play chess against the game or a friend on a second board. Steer a boat in River Rush, or try Wild Run, Berry Rain and Egg Guard. Choose East Blue after Paldea on page 3 for 7 heroes alongside 984 Pokémon.</p>
+<p class="lead" lang="pl">Zagraj w szachy z grą albo z drugą osobą na dwóch płytkach. Popłyń w Rejs lub spróbuj gier Dziki bieg, Deszcz jagód i Obroń jajko. Oprócz 984 Pokémonów masz do wyboru 7 bohaterów East Blue na stronie 3 za Paldeą.</p>
 <p class="board">Waveshare ESP32-S3-Touch-AMOLED-1.75<br>16 MB flash · OPI PSRAM</p>
 <div id="update-box" hidden>
 <button type="button" class="install" id="update"><span lang="en">Update to</span><span lang="pl">Aktualizuj do</span> {{NUMBER}} <b aria-hidden="true">→</b></button>
@@ -117,6 +124,29 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <a href="https://github.com/LordTaylor/TamaPokeBattle#readme"><span lang="en">Player guide</span><span lang="pl">Instrukcja gry</span></a>
 </div>
 </section>
+<section class="band" id="chess"><div class="wrap" style="padding:42px 0">
+<h2 lang="en">Chess, alone or on two boards</h2><h2 lang="pl">Szachy, samemu lub na dwóch płytkach</h2>
+<div class="pair">
+<div>
+<div class="shots"><div class="shot" role="img" aria-label="Chess board with the moves of a bishop marked" style="background-image:url(chess.png?v={{VERSION}})"></div>
+<div class="shot pick" role="img" aria-label="Choosing a piece for a promoted pawn" style="background-image:url(chess.png?v={{VERSION}})"></div></div>
+<h3 lang="en">Against the game</h3><h3 lang="pl">Z grą</h3>
+<p lang="en">Choose <b>Play</b>, the arrow to the second page, then <b>Chess</b>. Pick a level, from <b>Very easy</b> for beginners to <b>Hard</b>. You play White. Tap a piece to see where it can go, then tap a marked square.</p>
+<p lang="pl">Wybierz <b>Baw się</b>, strzałkę do drugiej strony, a potem <b>Szachy</b>. Wybierz poziom, od <b>Bardzo łatwego</b> dla początkujących do <b>Trudnego</b>. Grasz białymi. Dotknij figury, żeby zobaczyć jej ruchy, a potem zaznaczonego pola.</p>
+<p lang="en">A win gives your companion defence and joy.</p><p lang="pl">Wygrana daje stworkowi obronę i radość.</p>
+</div>
+<div>
+<div class="shots"><div class="shot code" role="img" aria-label="Two players comparing the code on their boards" style="background-image:url(chess-two.png?v={{VERSION}})"></div>
+<div class="shot black" role="img" aria-label="Chess board seen by the player with the black pieces" style="background-image:url(chess-two.png?v={{VERSION}})"></div></div>
+<h3 lang="en">With a friend on two boards</h3><h3 lang="pl">We dwoje na dwóch płytkach</h3>
+<p lang="en">The boards talk to each other by radio, without the internet or a router. Update both to 1.47.0 or newer and keep them close together.</p>
+<p lang="pl">Płytki łączą się przez radio, bez internetu i routera. Obie muszą mieć wersję 1.47.0 lub nowszą i leżeć blisko siebie.</p>
+<ol lang="en"><li>On both boards open <b>Chess</b> and choose <b>2 players</b>.</li><li>Check that both show the same code, then tap <b>Ready</b> on both.</li><li>The game draws the colours. Each player moves on their own board.</li></ol>
+<ol lang="pl"><li>Na obu płytkach otwórzcie <b>Szachy</b> i wybierzcie <b>2 graczy</b>.</li><li>Sprawdźcie, czy kod jest taki sam, i dotknijcie <b>Gotowe</b> na obu.</li><li>Gra losuje kolory. Każdy rusza się na swojej płytce.</li></ol>
+<p lang="en">If the boards lose each other, the game waits up to two minutes. You can also trade creatures and fight raids on two boards.</p>
+<p lang="pl">Gdy płytki stracą łączność, partia czeka do dwóch minut. Na dwóch płytkach możecie też wymieniać stworki i walczyć w rajdach.</p>
+</div>
+</div></div></section>
 <section class="wrap" id="backup" hidden>
 <h2 lang="en">Back up your game</h2><h2 lang="pl">Kopia zapisu gry</h2>
 <p lang="en">One file with everything: your active creature, team, Pokébox, Pokédex, progress and settings. It stays on your computer. It also holds the nicknames of players from your battle history and the board IDs behind your badges.</p>
