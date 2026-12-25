@@ -436,6 +436,7 @@ training-test: build/training_tests
 build/training_tests: training_tests.cpp training_round.h training_ui.h pocket_ui.h ball_picker.h world_text.h build/i18n.o | build
 	$(CXX) $(CXXFLAGS) training_tests.cpp build/i18n.o -o $@
 
+build/training_tests build/chess_ui_tests: obstacle_course.h training_props.h boat_ui.h
 build/pet.o build/pet_tests.o: snacks.h
 build/pocket_tests: snacks.h snack_menu.h
 

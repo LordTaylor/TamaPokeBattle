@@ -178,8 +178,8 @@ uint32_t nextAmbientSoundAt = 0;
 bool gameOpen = false;
 bool gameMenuOpen = false;
 uint8_t gameMode = 0;  // 0 ball, 1 catch, 2 memo
-constexpr uint8_t CHESS_MODE = 8;  // 5-7 are the arcade games
-constexpr int8_t CHESS_CHOICE = 6;  // in the game menu, first on its second page
+constexpr uint8_t CHESS_MODE = 9;  // 5-8 are the arcade games
+constexpr int8_t CHESS_CHOICE = 6, BOAT_CHOICE = 7;  // second page of the game menu
 uint8_t gameMenuPage = 0;
 chessui::Game *chessGame = nullptr;  // only while the chess screen is open
 ChessWorker chessWorker;
@@ -1672,7 +1672,10 @@ static constexpr pocket::Rect GAME_MENU_TILES[] = {
 };
 
 int8_t gameMenuHit(int16_t x, int16_t y) {
-  if (gameMenuPage) return pages::moreGame.hit(x,y) ? CHESS_CHOICE : -1;
+  if (gameMenuPage) {
+    const int more = pages::hit(x,y,2,pages::moreGame);
+    return more<0 ? -1 : CHESS_CHOICE+more;
+  }
   for(int i=0;i<6;i++) if(GAME_MENU_TILES[i].hit(x,y)) return i;
   return -1;
 }
@@ -1769,16 +1772,25 @@ void chessTick(uint32_t now) {
   chessEvent(chessGame->tick(now, chessWorker));
 }
 
+int gameLevelRows(int8_t choice) {  // Endless comes fourth, where a game has it
+  return choice==training::Run || choice==BOAT_CHOICE ? 4 : 3;
+}
+
+void openArcade(training::Mode mode) {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
+  gameOpen=true; gameMenuOpen=false; gameMode=5+mode;
+  gameOverUntil=0; gameGain=0; gameNewHi=false;
+  arcade.prepare(mode,imuTiltX(),imuTiltY(),gameLevel);
+  swallowGesture=false;
+  lockTouchBrief(220);
+}
+
 void startGameMenuChoice(uint8_t idx) {
   switch (idx) {
     case 0: case 1: case 2:
-      if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
-      gameOpen=true; gameMenuOpen=false; gameMode=5+idx;
-      gameOverUntil=0; gameGain=0; gameNewHi=false;
-      arcade.prepare((training::Mode)idx,imuTiltX(),imuTiltY(),gameLevel);
-      swallowGesture=false;
-      lockTouchBrief(220);
+      openArcade((training::Mode)idx);
       break;
+    case BOAT_CHOICE: openArcade(training::Boat); break;
     case 3: startCleanGame(); break;
     case 4: startTypeGame(); break;
     case 5: gameMenuOpen = false; openAdventure(); sfxPlay(SFX_MENU); break;
@@ -2014,7 +2026,7 @@ void onTap(int16_t x, int16_t y) {
   }
   if (gameMenuOpen) {
     if (pendingGame>=0) {
-      int level=training::levelHit(x,y);
+      int level=training::levelHit(x,y,gameLevelRows(pendingGame));
       if (level<0 && !training::exitButton.hit(x,y)) return;
       uint8_t choice=pendingGame;
       pendingGame=-1;
@@ -2653,10 +2665,11 @@ void drawGameMenu() {
   pocket::View v{gfx->getFramebuffer()};
   const char *names[]={W(W_RUN_GAME),W(W_RAIN_GAME),W(W_GUARD_GAME),T(S_GAME_CLEAN),T(S_GAME_TYPE),W(W_ADVENTURE)};
   if(pendingGame==CHESS_CHOICE){training::picker(v,W(W_CHESS),false);return;}
-  if(pendingGame>=0){training::picker(v,names[pendingGame]);return;}
+  if(pendingGame>=0){training::picker(v,pendingGame==BOAT_CHOICE?W(W_BOAT_GAME):names[pendingGame],true,gameLevelRows(pendingGame));return;}
   if(gameMenuPage){
-    pages::moreGames(v,W(W_CHESS));
-    chessui::drawPiece(v,chess::piece(chess::White,chess::Knight),125,196,2*chessui::PIECE_SIZE-8);
+    pages::moreGames(v,W(W_CHESS),W(W_BOAT_GAME));
+    chessui::drawPiece(v,chess::piece(chess::White,chess::Knight),125,pages::moreGame(0).cy(),2*chessui::PIECE_SIZE-8);
+    training::boat::hull(v,125,pages::moreGame(1).cy()+2);
     return;
   }
   pages::games(v,names,GAME_MENU_TILES);
@@ -3462,7 +3475,11 @@ void renderChess() {
 void renderTraining() {
   const uint32_t now=millis();
   auto &r=arcade;
-  auto best=[&](){return r.mode==training::Run?pet.gameHi:r.mode==training::Rain?pet.catchHi:pet.memoHi;};
+  const bool endless=r.level==training::Endless;
+  auto best=[&](){
+    if(endless)return r.mode==training::Boat?pet.boatEndlessHi:pet.runEndlessHi;
+    return r.mode==training::Run?pet.gameHi:r.mode==training::Rain?pet.catchHi:r.mode==training::Boat?pet.boatHi:pet.memoHi;
+  };
   if(r.phase==training::Playing){
     lastInteract=now;
     int score=r.points, lives=r.lives;
@@ -3470,7 +3487,9 @@ void renderTraining() {
     if(r.phase==training::Result){
       gameNewHi=r.points>best();
       int before=r.mode==training::Guard?pet.trDef:pet.trSpe;
-      if(r.mode==training::Run)pet.playResult(r.points);
+      if(endless)pet.applyRaceResult(r.points,r.mode==training::Boat?pet.boatEndlessHi:pet.runEndlessHi);
+      else if(r.mode==training::Boat)pet.applyRaceResult(r.points,pet.boatHi);
+      else if(r.mode==training::Run)pet.playResult(r.points);
       else if(r.mode==training::Rain)pet.applyCatchResult(r.points);
       else pet.applyMemoResult(r.points);
       gameGain=(r.mode==training::Guard?pet.trDef:pet.trSpe)-before;

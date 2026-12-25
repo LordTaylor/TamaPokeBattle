@@ -148,6 +148,11 @@
   X(W_LEAVE_CHESS, "Dejar la partida?", "Leave this game?", "Quitter la partie ?", "Partie verlassen?", "Lasciare la partita?", "Deixar a partida?", "Zakończyć partię?") \
   X(W_NOT_SAVED, "No se guarda", "It is not saved", "Elle sera perdue", "Sie wird nicht gespeichert", "Non viene salvata", "Nao fica guardada", "Gra jej nie zapisze") \
   X(W_CONTINUE, "Seguir", "Continue", "Continuer", "Weiter", "Avanti", "Continuar", "Dalej") \
+  X(W_ENDLESS, "Sin fin", "Endless", "Sans fin", "Endlos", "Infinita", "Sem fim", "Bez końca") \
+  X(W_ENDLESS_HINT, "Cada vez mas rapido", "Faster and faster", "De plus en plus vite", "Immer schneller", "Sempre piu veloce", "Cada vez mais rapido", "Coraz szybciej i trudniej") \
+  X(W_BOAT_GAME, "Barco", "River Rush", "Bateau", "Flussfahrt", "Barca", "Barco", "Rejs") \
+  X(W_STEER, "Toca izquierda o derecha", "Tap left or right to steer", "Touche a gauche ou a droite", "Links oder rechts tippen", "Tocca a sinistra o destra", "Toca a esquerda ou direita", "Dotykaj z lewej lub prawej") \
+  X(W_AVOID_ROCKS, "Esquiva las rocas", "Steer around the rocks", "Evite les rochers", "Weiche den Felsen aus", "Evita gli scogli", "Desvia das rochas", "Omijaj skały") \
   X(W_DO_TRADE, "Cambiar", "Trade", "Echanger", "Tauschen", "Scambia", "Trocar", "Wymień")
 
 enum WorldText : uint8_t {
