@@ -143,7 +143,8 @@ Zrób kopię zapisu i pozostaw opcję „Erase device” wyłączoną.
 Nowa gra zaczyna się po angielsku. Po wyborze startera i wpisaniu imienia
 przesuń ekran główny w dół i przełącz język na polski.
 
-Miniatury i podstawowe animacje działają bez karty. Opcjonalny pakiet microSD
+Miniatury, stanie, chodzenie i spanie działają bez karty. Opcjonalny pakiet microSD
+dodaje ataki, obrażenia, jedzenie i gesty. Pakiet
 z wydania na GitHubie rozpakuj do katalogu głównego karty po zabezpieczeniu
 dotychczasowych plików. Pliki mają leżeć bezpośrednio w folderze `mons`.
 

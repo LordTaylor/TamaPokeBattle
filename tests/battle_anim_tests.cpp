@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <vector>
 #include "battle_anim.h"
+#include "pet_motion.h"
 #include "pocket_ui.h"
 
 using namespace battle_anim;
@@ -42,6 +43,20 @@ static void timeline() {
   Round none;
   none.begin({},{},10);
   assert(!none.active(10));
+}
+
+// Creatures without a walking or sleeping clip hop and breathe instead.
+static void motion() {
+  using namespace pet_motion;
+  int highest=0,deepest=0;
+  for (uint32_t t=0;t<2*BREATH_MS;t++) {
+    const int up=hop(t,12), in=breath(t);
+    assert(up>=0 && up<=12 && in>=0 && in<=4);
+    assert(hop(t+1,12)-up<=1 && up-hop(t+1,12)<=1 && breath(t+1)-in<=1 && in-breath(t+1)<=1);
+    highest=pocket::larger(highest,up); deepest=pocket::larger(deepest,in);
+  }
+  assert(highest==12 && deepest==4 && !hop(0,12) && !hop(HOP_MS,12) && !breath(0));
+  assert(hop(0xffffffffu,12)>=0 && breath(0xffffffffu)>=0);
 }
 
 static uint16_t screen[466*466];
@@ -96,6 +111,7 @@ static void drawing() {
 
 int main() {
   timeline();
+  motion();
   drawing();
   puts("battle_anim_tests: OK");
 }
