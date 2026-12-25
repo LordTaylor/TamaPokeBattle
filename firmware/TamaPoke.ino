@@ -5983,7 +5983,12 @@ void drawPetPMD() {
   if (!a.frames) return;
   const uint8_t *frame=a.data+pmdFrameAt(a,now-beh.t0,loop || act==PMD_IDLE)*a.w*a.h;
   int x=CX+((int)beh.x-CX)/6;
-  pocket::View{gfx->getFramebuffer()}.sprite(frame,pmd.pal,a.w,a.h,x,246,132,120,pet.look());
+  pocket::View view{gfx->getFramebuffer()};
+  const PmdAct &idle=pmd.acts[PMD_IDLE];
+  // East Blue lies down, crouches and holds food: keep the body at its standing scale.
+  if (eastPet(pet.speciesId) && idle.frames && (act==PMD_SLEEP || act==PMD_EAT || act==PMD_HURT))
+    view.clip(frame,pmd.pal,a.w,a.h,pocket::View::opaque(idle.data,idle.w,idle.h),x,246,132,120,pet.look(),78,false,false);
+  else view.sprite(frame,pmd.pal,a.w,a.h,x,246,132,120,pet.look());
 
   if (pet.showHeart()) drawMap(SPR_HEART, 32, x+25, 99, 1, false);
 }

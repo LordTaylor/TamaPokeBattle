@@ -27,17 +27,34 @@ def frames(index):
     return result
 
 
+# Hurt, sleep and eat are strips of equal cells in tools/assets/east_care, made from the same sheets.
+# The feet stand on the bottom edge and the middle of a cell is the middle of the body.
+names='luffy zoro nami usopp sanji smoker chopper horn heavy monster'.split()
+care=[(3,'sleep',[750,750]),(4,'eat',[260,220,260,260]),(5,'hurt',[300,900])]
+special={('luffy','sleep'):[500,350,600,350],('sanji','eat'):[420,320,320,320]}
+
+
+def strip(name,pose,delays):
+    delays=special.get((name,pose),delays)
+    im=Image.open(root.parents[1]/f'tools/assets/east_care/{name}-{pose}.png').convert('RGBA')
+    w=im.width//len(delays)
+    assert w*len(delays)==im.width
+    return [(im.crop((i*w,0,(i+1)*w,im.height)),w//2,ms) for i,ms in enumerate(delays)]
+
+
 def encode(id_):
     thumb,idle,walk,attack=[frames(id_*4+j) for j in range(4)]
     # One palette per pet, constant foot position within each action.
     actions=[(0,idle),(1,walk),(2,walk),(6,attack)]
-    all_frames=thumb+idle+walk+attack
+    actions+=[(action,strip(names[id_],pose,ms)) for action,pose,ms in care]
+    all_frames=thumb+idle+walk+attack+[f for _,seq in actions[4:] for f in seq]
     sheet=Image.new('RGBA',(sum(im.width for im,_,_ in all_frames),max(im.height for im,_,_ in all_frames)))
     left=0
     for im,_,_ in all_frames:
         sheet.paste(im,(left,0))
         left+=im.width
-    colors=sheet.quantize(colors=240).convert('RGBA')
+    # Quantizing also nudges colors that would fit, so leave small sets alone.
+    colors=sheet if sheet.getcolors(240) else sheet.quantize(colors=240).convert('RGBA')
     lookup={}
     left=0
     for im,_,_ in all_frames:

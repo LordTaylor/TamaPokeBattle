@@ -17,6 +17,7 @@ Seit 1.45.1 steht die Zeit in der Starterauswahl still. Ein neues Spiel beginnt 
 Die Box auf dem Startbildschirm öffnet direkt die Pokébox. Das Artenregister bleibt über die Schaltfläche „Gatunki“ erreichbar.
 East Blue steht hinter Paldea. Die IDs 985–994 sind für sieben Begleiter und drei Entwicklungen von Chopper reserviert. Der Pokédex zählt sie mit (994 Einträge). Die drei Bitmaps `dexreg`, `dexsh` und `dexcgt` bleiben bei 123 Byte, weil ältere Versionen und Backups diese Größe erwarten; East Blue liegt im eigenen, optionalen Schlüssel `dexeb`. In freier Wildbahn sind die sieben Grundfiguren selten (`rarityOf`), Region 11 (`AREA_COUNT`) enthält nur sie. Eier nach einem Abschied bleiben Pokémon, weil ältere Versionen `eggT2` über 984 ablehnen.
 Nach 1.48.0 zeigen alle Kämpfe Angriffe und Treffer (`firmware/battle/battle_anim.h`), und East Blue nimmt an PvP, Raids, Tausch und Funkschach teil. Dafür stiegen das PvP-Protokoll auf 6 und `Party::VERSION` auf 2.
+East Blue hat eigene Clips für Schlaf, Essen und Schmerz. Die Einzelbilder liegen in `tools/assets/east_care/` (Streifen gleich breiter Zellen, Füße am unteren Rand, Körpermitte in der Zellmitte); `tools/east_companions.py` baut sie in `east_companions.h` ein, ohne die Originalbögen. Zu Hause zeichnet `drawPetPMD` sie im Maßstab der stehenden Figur.
 Die Angaben unten beschreiben die ältere Gen-3-Linie.
 
 ## Projekt und Hardware
