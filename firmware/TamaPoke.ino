@@ -5998,6 +5998,7 @@ void drawPetPMD() {
   } else if (m == MOOD_EATING || m == MOOD_SAD) {  // no such clip without a card: stay put
     act = PMD_IDLE;
     beh.mode = 0;
+    beh.until = now;
   } else {
     // contento: el planificador decide (idle / paseo / gesto)
     if (deadlineReached(now, beh.until)) behNext();
