@@ -20,6 +20,6 @@ inline bool inRegion(int id,int region) {
 }
 // Number shown next to a name. NATIONAL_ID has no row for East Blue.
 inline void dexNumber(char (&out)[8],int id) {
-  if(eastPet(id)) snprintf(out,sizeof out,"EB%02d",id-EAST_FIRST+1);
+  if(eastPet(id)) snprintf(out,sizeof out,"EB%02u",(unsigned)(id-EAST_FIRST+1)%100u);
   else snprintf(out,sizeof out,"#%03d",id<1 || id>DEX_COUNT?0:(int)NATIONAL_ID[id]);
 }
