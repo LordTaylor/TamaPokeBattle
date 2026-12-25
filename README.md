@@ -9,7 +9,11 @@
 - **Battles tire your companion.** Wild battles, East Blue duels and throws cost energy, and sleep brings it back. See the energy rules below.
 - **Legendaries are rare.** About one wild meeting in a hundred is a legendary.
 - **Every battle shows blows.** Creatures lunge, get hit and dodge in wild, league, raid and trainer battles.
+- **East Blue in the wild.** Luffy and the others can be met and caught, and have their own Pokédex page. Travel to East Blue, after Paldea, to meet only them.
+- **Easier menus and minigames.** Taps are more forgiving, every minigame starts, pauses and ends the same way, and each game has a picture.
 - **East Blue over radio.** Luffy and the others can battle, raid, trade and play chess with another board. Update both boards for trainer battles, raids and gifts.
+
+None of this has been tested on a real board yet.
 
 ## New in 1.48.0
 
@@ -69,6 +73,8 @@ Open the food menu for a **Buddy-Buddy Poffin**, **onigiri**, **muffin** or **wa
 
 Choose Luffy, Zoro, Nami, Usopp, Sanji, Smoker or Chopper. Tap **East Blue** in the last row of the region picker, after Paldea, then select a portrait and press **Choose** to raise that companion. Back returns to the picker. In an existing game use **Play → Adventure → East Blue → Add to team**, then switch in **Team**. Chopper can evolve at levels 5, 12 and 20 with good care. Since 1.49.0 they also fight, raid, trade and play chess over radio like any Pokémon; both boards need the same version.
 
+The seven characters also turn up in the wild as rare finds. Travel to **East Blue**, after Paldea, to meet only them. Caught and raised characters fill their own Pokédex page; Chopper’s other forms come only from evolution.
+
 ![Region picker, starter selection and Chopper at home, rendered in Polish](docs/pocket/East-Care.png)
 
 The optional six-duel adventure still has its own temporary transformations after wins 1, 3 and 5. They do not change your companion at home.
@@ -82,7 +88,7 @@ Build with `bash tools/build_world.sh`. The indexed graphics are already in the 
 
 [![Install over USB](https://img.shields.io/badge/Install_over_USB-GitHub_Pages-07584a)](https://lordtaylor.github.io/TamaPokeBattle/)
 [![Get the release](https://img.shields.io/badge/download-1.49.0--east--blue-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.49.0-east-blue)
-![Pokédex](https://img.shields.io/badge/species-984-e45242)
+![Pokédex](https://img.shields.io/badge/species-994-e45242)
 ![Regions](https://img.shields.io/badge/regions-10-4857a5)
 
 Raise a companion on the **Waveshare ESP32-S3-Touch-AMOLED-1.75**. Walk through ten regions, hatch eggs, challenge the Kanto league, and raid or trade with a friend on a second board.
@@ -121,7 +127,7 @@ Full restore and undo need version 1.38 or newer on the board. Keep it connected
 
 ## Your first game
 
-Use the arrows below the list to see Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola, Galar, Hisui and Paldea. Tap a region, preview one of its three starters, confirm, then enter your trainer name. The catalog contains 984 species with available graphics. Hisui shares its starters with other regions. On an existing save, swipe sideways and tap **Regions** to filter the Pokédex without starting over.
+Use the arrows below the list to see Kanto, Johto, Hoenn, Sinnoh, Unova, Kalos, Alola, Galar, Hisui and Paldea. Tap a region, preview one of its three starters, confirm, then enter your trainer name. The Pokédex counts 994 entries: the ten East Blue forms (EB01 to EB10) and 984 species with available graphics. Hisui shares its starters with other regions. On an existing save, swipe sideways and tap **Regions** to filter the Pokédex without starting over.
 
 ![Home screen, type attacks and the choice after a catch](docs/pocket/pocket-screens.png)
 

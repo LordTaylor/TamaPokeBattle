@@ -760,7 +760,9 @@ static void testCatchRing() {
   EXPECT_TRUE(p.isCaught(144));
   EXPECT_TRUE(!p.resolveWildCatch(5,true,false,false));   // evolved form
   EXPECT_TRUE(!p.isCaught(5));
-  EXPECT_TRUE(!wildCatchEligible(0) && !wildCatchEligible(DEX_COUNT+1));
+  EXPECT_TRUE(p.resolveWildCatch(EAST_FIRST,true,false,false) && p.isCaught(EAST_FIRST));
+  EXPECT_TRUE(!p.resolveWildCatch(PET_COUNT,true,false,false));  // Monster Point only evolves
+  EXPECT_TRUE(!wildCatchEligible(0) && !wildCatchEligible(PET_COUNT+1));
 }
 
 static void testRespectCatchHasNoCareReward() {
@@ -1301,8 +1303,8 @@ static void testGen2StarterFamiliesAndDexCompletion() {
   EXPECT_TRUE(pet.isRegistered(152));
   EXPECT_TRUE(!pet.isRegistered(160));
 
-  for (int16_t dex = 1; dex <= DEX_COUNT; dex++) pet.registerCaught(dex);
-  EXPECT_EQ(pet.knownDexCount(), DEX_COUNT);
+  for (int16_t dex = 1; dex <= PET_COUNT; dex++) pet.registerCaught(dex);
+  EXPECT_EQ(pet.knownDexCount(), PET_COUNT);
   EXPECT_EQ(pet.collectionRank(), 10);
   EXPECT_EQ(pet.nextDexGoal(), 386);  // last collection goal stays at the Gen 3 dex; Gen 6 entries are extras
   EXPECT_EQ(pet.unlockedCollectionFrameCount(), 11);

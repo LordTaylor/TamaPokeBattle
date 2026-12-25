@@ -17,7 +17,11 @@ W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w s
 - **Walki męczą stworka.** Dzika walka i pojedynek East Blue kosztują 15 energii, a każdy rzut kulą 10. Ucieczka niczego nie zwraca. Poniżej 25 energii stworek jest zbyt zmęczony i musi się przespać. Pusty pasek odnawia się we śnie w około 17 minut. Jedzenie podnosi energię najwyżej do 24, a cała drużyna ma jeden wspólny pasek. Liga i rajdy nic nie kosztują.
 - **Legendarne są rzadkie.** Trafiają się mniej więcej raz na sto dzikich spotkań.
 - **Ciosy widać w każdej walce.** Stworki atakują, obrywają i robią uniki.
+- **East Blue na wolności.** Luffy i pozostali trafiają się na wyprawach i mają swoją stronę w Pokédexie. W krainie East Blue, za Paldeą, spotkasz tylko ich.
+- **Łatwiejsze menu i minigry.** Gra wybacza mniej dokładne dotknięcia, każda minigra tak samo się zaczyna, zatrzymuje i kończy, a gry mają obrazki.
 - **East Blue przez radio.** Luffy i pozostali mogą walczyć, chodzić na rajdy, wymieniać się i grać w szachy z drugą płytką. Do walk trenerów, rajdów i prezentów zaktualizuj obie płytki.
+
+Tych nowości nikt jeszcze nie sprawdził na prawdziwej płytce.
 
 ## Nowość w 1.48.0: szachy „Bardzo łatwe”
 

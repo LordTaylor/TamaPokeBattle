@@ -397,7 +397,7 @@ bool Pet::importBackup(const uint8_t *data, size_t length) {
   prefs.putBool("init", true);
   fullness=b.fullness;joy=b.joy;energy=b.energy;hygiene=b.hygiene;poops=b.poops;weight=b.weight;geneAtk=b.geneAtk;geneDef=b.geneDef;geneSpe=b.geneSpe;trAtk=b.trAtk;trDef=b.trDef;trSpe=b.trSpe;berryKnown=b.berryKnown;shiny=b.shiny;eggShiny=b.eggShiny;starterPick=b.starterPick;eggTaps=b.eggTaps;careMistakes=b.careMistakes;lastEnd=b.lastEnd;bond=b.bond;collectionFrame=b.collectionFrame;dailyGoalDone=b.dailyGoalDone;expeditionRewardItem=b.expeditionRewardItem;expeditionSite=b.expeditionSite;hoennSealMask=b.hoennSealMask & 7;stepDailyRewardMask=b.stepDailyRewardMask;stepMilestoneMask=b.stepMilestoneMask;pendingStepRewardMask=b.pendingStepRewardMask;shakeCountToday=b.shakeCountToday;walkJoyToday=b.walkJoyToday;walkJoyHour=b.walkJoyHour;walkBondToday=b.walkBondToday;evoDeclinedLv=b.evoDeclinedLv;
   speciesId=b.speciesId;eggTarget=b.eggTarget;ageMinutes=b.ageMinutes;lastSeenEpoch=b.lastSeenEpoch;lastCareDay=b.lastCareDay;lastPetInteractMinute=b.lastPetInteractMinute;dailyGoalDay=b.dailyGoalDay;expeditionEndEpoch=b.expeditionEndEpoch;stepDay=b.stepDay;stepsToday=b.stepsToday;stepsTotal=b.stepsTotal;lastMorningDay=b.lastMorningDay;shakeDay=b.shakeDay;walkDay=b.walkDay;walkHour=b.walkHour;evoDeclinedAge=b.evoDeclinedAge;streak=b.streak;bestStreak=b.bestStreak;medals=b.medals;totalMedals=b.totalMedals;lastMilestone=b.lastMilestone;gameHi=b.gameHi;strHi=b.strHi;catchHi=b.catchHi;memoHi=b.memoHi;cleanHi=b.cleanHi;typeHi=b.typeHi;battleWins=b.battleWins;battleLosses=b.battleLosses;battleStreak=b.battleStreak;bestBattleStreak=b.bestBattleStreak;dexRewardMask=b.dexRewardMask;
-  memcpy(dailyGoalType,b.dailyGoalType,sizeof(dailyGoalType));memcpy(dailyGoalProgress,b.dailyGoalProgress,sizeof(dailyGoalProgress));memcpy(itemCounts,b.itemCounts,sizeof(itemCounts));memcpy(dexReg,b.dexReg,sizeof(dexReg));memcpy(dexShinyReg,b.dexShinyReg,sizeof(dexShinyReg));memcpy(dexCaught,b.dexCaught,sizeof(dexCaught));memcpy(nick,b.nick,sizeof(nick));nick[sizeof(nick)-1]=0;ceremony=CER_NONE;if (collectionFrame >= unlockedCollectionFrameCount()) collectionFrame=0;uid=(speciesId>=1)?makeUid():0;caughtOrigin=false;hat=HAT_NONE;favorite=false;clearBattleFlag();save();return true;
+  memcpy(dailyGoalType,b.dailyGoalType,sizeof(dailyGoalType));memcpy(dailyGoalProgress,b.dailyGoalProgress,sizeof(dailyGoalProgress));memcpy(itemCounts,b.itemCounts,sizeof(itemCounts));memset(eastDex,0,sizeof(eastDex));memcpy(dexReg,b.dexReg,sizeof(dexReg));memcpy(dexShinyReg,b.dexShinyReg,sizeof(dexShinyReg));memcpy(dexCaught,b.dexCaught,sizeof(dexCaught));memcpy(nick,b.nick,sizeof(nick));nick[sizeof(nick)-1]=0;ceremony=CER_NONE;if (collectionFrame >= unlockedCollectionFrameCount()) collectionFrame=0;uid=(speciesId>=1)?makeUid():0;caughtOrigin=false;hat=HAT_NONE;favorite=false;clearBattleFlag();save();return true;
 }
 
 bool Pet::hasEvolutionPath(int16_t dex) const {
@@ -467,11 +467,23 @@ int16_t Pet::pickEggSpecies() {
   return CLASSIC_DEX[random(NUM_CLASSIC_DEX)];  // inalcanzable, por si acaso
 }
 
+bool Pet::dexMarked(DexMark mark, int16_t dex) const {
+  if (eastPet(dex)) return eastDex[mark] & (1u << (dex - EAST_FIRST));
+  const uint8_t *map = mark == DEX_RAISED ? dexReg : mark == DEX_SHINY ? dexShinyReg : dexCaught;
+  return dex >= 1 && dex <= DEX_COUNT && (map[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
+}
+
+void Pet::markDex(DexMark mark, int16_t dex) {
+  if (eastPet(dex)) { eastDex[mark] |= (uint16_t)(1u << (dex - EAST_FIRST)); return; }
+  uint8_t *map = mark == DEX_RAISED ? dexReg : mark == DEX_SHINY ? dexShinyReg : dexCaught;
+  if (dex >= 1 && dex <= DEX_COUNT) map[(dex - 1) >> 3] |= (uint8_t)(1 << ((dex - 1) & 7));
+}
+
 void Pet::registerSpecies(int16_t dex) {
-  if (dex < 1 || dex > DEX_COUNT) return;
+  if (dex < 1 || dex > PET_COUNT) return;
   bool wasKnown = isRegistered(dex) || isCaught(dex);
-  dexReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
-  if (shiny) dexShinyReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
+  markDex(DEX_RAISED, dex);
+  if (shiny) markDex(DEX_SHINY, dex);
   if (!wasKnown) applyDexRewards();
 }
 
@@ -707,21 +719,21 @@ uint16_t Pet::naturalSpe() const {
 
 uint16_t Pet::registeredCount() const {
   uint16_t n = 0;
-  for (int i = 1; i <= DEX_COUNT; i++)
+  for (int i = 1; i <= PET_COUNT; i++)
     if (isRegistered(i)) n++;
   return n;
 }
 
 uint16_t Pet::caughtCount() const {
   uint16_t n = 0;
-  for (int i = 1; i <= DEX_COUNT; i++)
+  for (int i = 1; i <= PET_COUNT; i++)
     if (isCaught(i)) n++;
   return n;
 }
 
 uint16_t Pet::knownDexCount() const {
   uint16_t n = 0;
-  for (int i = 1; i <= DEX_COUNT; i++)
+  for (int i = 1; i <= PET_COUNT; i++)
     if (isRegistered(i) || isCaught(i)) n++;
   return n;
 }
@@ -825,10 +837,10 @@ uint16_t Pet::applyDexRewards() {
 }
 
 void Pet::registerCaught(int16_t dex, bool shinyVariant) {
-  if (dex < 1 || dex > DEX_COUNT) return;
+  if (dex < 1 || dex > PET_COUNT) return;
   bool wasKnown = isRegistered(dex) || isCaught(dex);
-  dexCaught[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
-  if (shinyVariant) dexShinyReg[(dex - 1) >> 3] |= (1 << ((dex - 1) & 7));
+  markDex(DEX_CAUGHT, dex);
+  if (shinyVariant) markDex(DEX_SHINY, dex);
   noteDailyGoal(DAILY_GOAL_CATCH, 1);
   if (!wasKnown) applyDexRewards();
   save();
@@ -1139,7 +1151,7 @@ bool Pet::feedSnack(uint8_t dish) {
   const auto &r = snacks::recipes[dish];
   fullness = clamp100(fullness + r.food);
   joy = clamp100(joy + r.joy);
-  if (energy < SNACK_ENERGY_CAP) energy = min((int)SNACK_ENERGY_CAP, energy + r.energy);
+  energy += snacks::energyGain(energy, r.energy, SNACK_ENERGY_CAP);
   eatUntil = millis() + EAT_ANIM_MS;
   registerCare();
   noteDailyGoal(DAILY_GOAL_CARE, 1);
@@ -1577,7 +1589,7 @@ uint8_t Pet::trainStrength(uint16_t hits) {
 BattleReward Pet::applyBattleWin(int16_t wildDex, bool closeWin) {
   BattleReward reward;
   if (ceremony != CER_NONE || isEgg()) return reward;
-  if (wildDex < 1 || wildDex > DEX_COUNT) wildDex = 1;
+  if (wildDex < 1 || wildDex > PET_COUNT) wildDex = 1;
   const DexEntry &wild = DEX_TBL[wildDex];
   reward.amount = (rarityOf(wildDex) >= R_RARO) ? 2 : 1;
   if (closeWin) reward.amount++;
@@ -1878,6 +1890,7 @@ void Pet::save() {
   if (lastSeenEpoch) prefs.putUInt("seen", lastSeenEpoch);
   prefs.putBytes("dexreg", dexReg, sizeof(dexReg));
   prefs.putBytes("dexcgt", dexCaught, sizeof(dexCaught));
+  saveEastDex();
   // Closing the picker comes after the chosen species: a power cut in between asks again.
   if (!starterPick) prefs.putBool("stpk", false);
   prefs.putUShort("strk", streak);
@@ -2025,6 +2038,7 @@ void Pet::load() {
   uint8_t pendingCeremony = prefs.getUChar("cerp", CER_NONE);
   loadDexBitmap(prefs, "dexreg", dexReg, sizeof(dexReg));
   loadDexBitmap(prefs, "dexcgt", dexCaught, sizeof(dexCaught));
+  loadDexBitmap(prefs, "dexeb", reinterpret_cast<uint8_t *>(eastDex), sizeof(eastDex));
   streak = prefs.getUShort("strk", 0);
   bestStreak = prefs.getUShort("bstrk", 0);
   lastCareDay = prefs.getUInt("cday", 0);

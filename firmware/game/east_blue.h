@@ -30,6 +30,7 @@ enum Mode { Pick, Fight, Result };
 struct Voyage {
   Mode mode = Pick;
   int hero = 0, stage = 0, retries = 0;
+  int paused = -1;  // hero whose voyage waits at the saved stop, -1 = none
   BattleRuntime battle{};
   BattleTurnResult turn{};
   uint32_t started = 0;
@@ -43,12 +44,26 @@ struct Voyage {
   void select(int by) {
     if (mode == Pick) hero = (hero+by+count)%count;
   }
+  bool waiting() const { return mode == Pick && paused == hero; }
+  // Back to the roster after a duel. The next fight with the same hero carries on from here.
+  void pause() {
+    if (mode != Result) return;
+    paused = complete() ? -1 : hero;
+    if (!complete()) nextStop();
+    mode = Pick;
+  }
+  void nextStop() {
+    if (turn.playerWon) { ++stage; retries = 0; }
+    else if (retries < 3) ++retries;
+  }
   void advance() {
     if (mode == Fight) return;
-    if (mode == Pick) stage = retries = 0;
+    if (mode == Pick) {
+      if (paused != hero) stage = retries = 0;
+      paused = -1;
+    }
     else if (complete()) { mode = Pick; return; }
-    else if (turn.playerWon) { ++stage; retries = 0; }
-    else if (retries < 3) ++retries;
+    else nextStop();
     // Short, increasingly challenging stops. Rematches ease this stop only.
     BattleStats opponent = crew[rival()].stats;
     opponent.level = 21 + stage - retries*4;

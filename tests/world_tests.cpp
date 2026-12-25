@@ -34,12 +34,12 @@ static uint32_t roll(uint32_t n) { return rng() % n; }
 // ---------- krainy i pogoda ----------
 
 static void testEveryRegionIsReachable() {
-  for (uint8_t region = 0; region <= REGION_COUNT; region++) {
+  for (uint8_t region = 0; region <= AREA_COUNT; region++) {
     const encounter::Habitat home(region);
     EXPECT_TRUE(!home.has(-1) && !home.has(0));
-    for (int16_t id = EAST_FIRST; id <= PET_COUNT; ++id) EXPECT_TRUE(!home.has(id));
+    for (int16_t id = EAST_FIRST; id <= PET_COUNT; ++id) EXPECT_EQ(home.has(id), !region || region == AREA_COUNT);
     std::set<int16_t> wanted, seen;
-    for (int16_t dex = 1; dex <= DEX_COUNT; dex++)
+    for (int16_t dex = 1; dex <= PET_COUNT; dex++)
       if (wildCatchEligible(dex) && (!region || home.has(dex))) wanted.insert(dex);
     EXPECT_TRUE(!wanted.empty());
     int rare = 0, legendary = 0, legendaryKinds = 0;
@@ -61,7 +61,8 @@ static void testEveryRegionIsReachable() {
     if (region) EXPECT_EQ(seen.size(), wanted.size());
     const char *name = region ? regions[region - 1].name : "wszystkie";
     printf("  %-10s gatunki %3zu/%3zu, rzadkie %4.1f%%\n", name, seen.size(), wanted.size(), rare * 100.0 / N);
-    if (region) EXPECT_TRUE(rare * 100.0 / N > 20 && rare * 100.0 / N < 30);
+    if (region == AREA_COUNT) EXPECT_EQ(rare, N);  // only rare characters live there
+    else if (region) EXPECT_TRUE(rare * 100.0 / N > 20 && rare * 100.0 / N < 30);
     // okolo jednej na sto spotkan, w kazdej krainie, ktora ma swoje legendy
     if (legendaryKinds) EXPECT_TRUE(legendary * 100.0 / N > 0.7 && legendary * 100.0 / N < 1.3);
     else EXPECT_EQ(legendary, 0);
@@ -105,20 +106,21 @@ static void testWeatherAndChainShiftOdds() {
 }
 
 static void testEggsGetRarerWithSteps() {
-  for (uint8_t region = 0; region <= REGION_COUNT; region++) {
+  for (uint8_t region = 0; region <= AREA_COUNT; region++) {
     double score[3] = {};
     int legendary = 0;
     for (uint8_t tier = 0; tier < 3; tier++) {
       for (int i = 0; i < 6000; i++) {
         const int16_t dex = encounter::pickEgg(region, tier, roll(10000000), roll(100));
-        EXPECT_TRUE(dex >= 1 && dex <= DEX_COUNT);
+        EXPECT_TRUE(dex >= 1 && dex <= PET_COUNT);
         if (region) EXPECT_TRUE(encounter::Habitat(region).has(dex));
         if (!tier) EXPECT_TRUE(rarityOf(dex) != R_LEGENDARIO);
         legendary += rarityOf(dex) == R_LEGENDARIO;
         score[tier] += rarityOf(dex) != R_COMUN;
       }
     }
-    EXPECT_TRUE(score[0] < score[1] && score[1] < score[2]);
+    if (region == AREA_COUNT) EXPECT_EQ(score[0], 6000);
+    else EXPECT_TRUE(score[0] < score[1] && score[1] < score[2]);
     EXPECT_TRUE(legendary < 18000 * 2 / 100);  // srednio 1% na trzy dlugosci spaceru
   }
 }
@@ -233,7 +235,7 @@ static void testIncubator() {
   World w;
   w.fresh();
   EXPECT_TRUE(w.adv.travelTo(3));
-  EXPECT_TRUE(!w.adv.travelTo(REGION_COUNT + 1));
+  EXPECT_TRUE(!w.adv.travelTo(AREA_COUNT + 1));
   EXPECT_TRUE(w.adv.startEgg(0, 777, 5, 50, true, GENES));
   EXPECT_TRUE(!w.adv.startEgg(0, 778, 5, 50, true, GENES));
   const int16_t species = w.adv.incubated().species;

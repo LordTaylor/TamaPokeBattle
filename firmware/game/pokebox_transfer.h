@@ -37,4 +37,7 @@ uint32_t freshUid(const PetTeam &team, const Pokebox &box);  // uid nieuzywany p
 // Po petTeam.begin(): usuwa z Pokeboksu osobniki, ktore sa tez aktywne lub w druzynie. Zwraca liczbe.
 uint16_t reconcile(const PetTeam &team, Pokebox &box);
 
+// East Blue trafilo do Pokedexu pozniej niz do gry: wpisuje postacie, ktore gracz juz ma. Zapisuje tylko przy zmianie.
+void noteEastOwned(Pet &pet, const PetTeam &team, const Pokebox &box);
+
 }  // namespace pokebox_transfer

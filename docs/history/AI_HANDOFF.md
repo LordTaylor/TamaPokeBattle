@@ -15,7 +15,7 @@ Seit 1.47.0 gibt es Schach für zwei Boards über Funk (`firmware/game/chess_lin
 Seit 1.46.0 gibt es Schach, das Flussrennen und den Endlosmodus. Belohnungen aus Liga und Raid warten auf Platz im Rucksack (NVS-Schlüssel `owed`), gefangene Kreaturen werden sofort gespeichert.
 Seit 1.45.1 steht die Zeit in der Starterauswahl still. Ein neues Spiel beginnt immer mit dem gewählten Starter auf Level 1.
 Die Box auf dem Startbildschirm öffnet direkt die Pokébox. Das Artenregister bleibt über die Schaltfläche „Gatunki“ erreichbar.
-East Blue steht hinter Paldea. Die IDs 985–994 sind für sieben Begleiter und drei Entwicklungen von Chopper reserviert. Der Pokédex bleibt bei 984 Arten.
+East Blue steht hinter Paldea. Die IDs 985–994 sind für sieben Begleiter und drei Entwicklungen von Chopper reserviert. Der Pokédex zählt sie mit (994 Einträge). Die drei Bitmaps `dexreg`, `dexsh` und `dexcgt` bleiben bei 123 Byte, weil ältere Versionen und Backups diese Größe erwarten; East Blue liegt im eigenen, optionalen Schlüssel `dexeb`. In freier Wildbahn sind die sieben Grundfiguren selten (`rarityOf`), Region 11 (`AREA_COUNT`) enthält nur sie. Eier nach einem Abschied bleiben Pokémon, weil ältere Versionen `eggT2` über 984 ablehnen.
 Seit 1.49.0 kosten Kämpfe und Würfe Energie, und legendäre Pokémon sind selten. Außerdem zeigen alle Kämpfe Angriffe und Treffer (`firmware/battle/battle_anim.h`), und East Blue nimmt an PvP, Raids, Tausch und Funkschach teil. Dafür stiegen das PvP-Protokoll auf 6 und `Party::VERSION` auf 2.
 Die Angaben unten beschreiben die ältere Gen-3-Linie.
 

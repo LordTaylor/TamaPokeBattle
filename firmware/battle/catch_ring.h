@@ -3,7 +3,7 @@
 
 // The wild encounter generator draws from these pools only; evolved forms stay out.
 inline bool wildCatchEligible(int dex) {
-  if (dex<1 || dex>DEX_COUNT) return false;
+  if (dex<1 || dex>PET_COUNT) return false;
   auto rarity=rarityOf(dex);
   return rarity==R_COMUN || rarity==R_RARO || rarity==R_LEGENDARIO;
 }

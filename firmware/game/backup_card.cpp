@@ -21,6 +21,8 @@ BackupCard::Copy describe(const uint8_t *data, size_t n) {
   if (findRecord(info, "nick", r) && r.length < sizeof(c.nick)) memcpy(c.nick, r.data, r.length);
   if (findRecord(info, "dexreg", r))
     for (uint16_t i = 0; i < r.length; i++) c.known += (uint16_t)__builtin_popcount(r.data[i]);
+  if (findRecord(info, "dexeb", r) && r.length == EAST_DEX_BYTES)  // the raised marks come first
+    c.known += (uint16_t)(__builtin_popcount(r.data[0]) + __builtin_popcount(r.data[1]));
   return c;
 }
 }  // namespace

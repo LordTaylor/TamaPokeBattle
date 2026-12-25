@@ -276,13 +276,13 @@ uint8_t wildRarityFor(uint8_t roll) {
 }
 
 int16_t pickWildSpecies(uint32_t roll, uint8_t phase) {
-  int16_t pool[DEX_COUNT];
+  int16_t pool[PET_COUNT];
   int count = 0;
   uint8_t targetRarity = wildRarityFor((uint8_t)(roll % 100));
 
   auto fill = [&](uint8_t rarity, bool prefer) {
     count = 0;
-    for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
+    for (int16_t dex = 1; dex <= PET_COUNT; dex++) {
       const DexEntry &entry = DEX_TBL[dex];
       if (rarityOf(dex) != rarity) continue;
       if (prefer && !wildTypePreferred(entry.type1, entry.type2, phase)) continue;
@@ -300,7 +300,7 @@ int16_t pickWildSpecies(uint32_t roll, uint8_t phase) {
 }
 
 BattleStats wildBattleStats(int16_t dex, uint8_t level) {
-  if (dex < 1 || dex > DEX_COUNT) dex = 1;
+  if (dex < 1 || dex > PET_COUNT) dex = 1;
   const DexEntry &entry = DEX_TBL[dex];
   uint8_t lvl = level ? level : 1;
   BattleStats stats = {};

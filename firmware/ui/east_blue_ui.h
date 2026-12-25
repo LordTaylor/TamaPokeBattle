@@ -89,7 +89,9 @@ inline void draw(View &v,Voyage &s,uint32_t now,bool starter=false,const char *t
     if (starter) v.button(go,pl?"Wybieram":"Choose",gold,24);
     else if (teamLabel) {
       v.button(recruit,teamLabel,mint,19);
-      v.button(duel,pl?"Walka":"Fight",gold,20);
+      if (s.waiting()) snprintf(line,sizeof line,"%s %d/%d",pl?"Walka":"Fight",s.stage+1,count-1);
+      else snprintf(line,sizeof line,"%s",pl?"Walka":"Fight");
+      v.button(duel,line,gold,s.waiting()?18:20);
     } else v.button(go,pl?"Wyrusz":"Set sail",gold,24);
     return;
   }

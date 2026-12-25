@@ -51,6 +51,9 @@ enum DailyGoalType : uint8_t {
 };
 #define DAILY_GOAL_COUNT 3
 
+enum DexMark : uint8_t { DEX_RAISED, DEX_SHINY, DEX_CAUGHT, DEX_MARKS };
+constexpr uint8_t EAST_DEX_BYTES = DEX_MARKS * sizeof(uint16_t);
+
 enum ExpeditionItem : uint8_t {
   EXP_ITEM_SNACK = 0,
   EXP_ITEM_ENERGY,
@@ -153,6 +156,9 @@ public:
   uint8_t dexReg[DEX_BITMAP_BYTES] = { 0 };       // pokedex de criados
   uint8_t dexShinyReg[DEX_BITMAP_BYTES] = { 0 };  // shiny criado o capturado
   uint8_t dexCaught[DEX_BITMAP_BYTES] = { 0 };    // pokedex de salvajes capturados
+  // The three bitmaps are full at DEX_COUNT and their size is fixed in older saves and backups,
+  // so East Blue keeps its own bits (one per character, indexed by DexMark) under a key of its own.
+  uint16_t eastDex[DEX_MARKS] = { 0 };
   // racha de cuidado diario (del jugador: persiste entre crianzas)
   uint16_t streak = 0, bestStreak = 0;
   uint32_t lastCareDay = 0;
@@ -339,14 +345,17 @@ public:
   void factoryReset() { prefs.clear(); }  // borra la NVS (test: comando serie WIPE)
   void dbgRunawayReady() { fullness = joy = energy = hygiene = 0; neglectTicks = RUNAWAY_TICKS; }  // test
   uint8_t level() const { return levelForAgeMinutes(ageMinutes); }
+  bool dexMarked(DexMark mark, int16_t dex) const;
+  void markDex(DexMark mark, int16_t dex);
+  bool saveEastDex() { return prefs.putBytes("dexeb", eastDex, sizeof(eastDex)) == sizeof(eastDex); }
   bool isRegistered(int16_t dex) const {
-    return dex >= 1 && dex <= DEX_COUNT && (dexReg[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
+    return dexMarked(DEX_RAISED, dex);
   }
   bool isCaught(int16_t dex) const {
-    return dex >= 1 && dex <= DEX_COUNT && (dexCaught[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
+    return dexMarked(DEX_CAUGHT, dex);
   }
   bool isShinyRegistered(int16_t dex) const {
-    return dex >= 1 && dex <= DEX_COUNT && (dexShinyReg[(dex - 1) >> 3] & (1 << ((dex - 1) & 7)));
+    return dexMarked(DEX_SHINY, dex);
   }
   uint16_t registeredCount() const;
   uint16_t caughtCount() const;
