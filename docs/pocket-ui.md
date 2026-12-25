@@ -62,6 +62,20 @@ Die Ausflugsseite trennt die Auswahl von Ort und Dauer vom Rucksack. Ein Tipp au
 
 Gemeinsame Tasten, Schriften und Seitenränder stehen in `pocket_pages.h`. Die PvP-Ansichten verwenden die gemeinsame Schrift und die bisherigen Aktionsfelder. Die Darstellung der Spielwelt und die Physik der Minispiele bleiben unabhängig von der Navigation.
 
+## Bedienung für Kinder
+
+![Startseite, Spielemenü, Regeln, Putzen, Pause, Elemente-Quiz, Boxsack und Ergebnis](pocket/Play.png)
+
+Regeln für jede Seite und jedes Minispiel:
+
+- **Tippen verzeiht.** Bis 70 px Verrutschen und bis 4 s Druck bleibt es ein Tipp an der Stelle, an der der Finger aufsetzte. Erst ein klarer Weg ist ein Wischen (`touch_input.h`). Einzelne verlorene Messwerte des Controllers trennen eine Geste nicht.
+- **Knapp daneben zählt.** Raster und Reihen fragen `pages::hit` oder `nearest`: Ein Druck bis 10 px neben einer Taste gehört der nächsten. Die untere Leiste reagiert auf ganzer Fläche. Flucht, Freilassen und andere endgültige Schritte behalten ihre genaue Fläche.
+- **Sofort sichtbar.** Außerhalb der Spiele zeigt ein Ring den Finger, nach dem Loslassen wird sofort neu gezeichnet. Ein Finger, der beim Seitenwechsel noch liegt, drückt auf der neuen Seite nichts.
+- **Gleicher Ablauf.** Alle Minispiele laufen in `training::Round`: Regeln und START, Spiel, Pause, Ergebnis mit Sternen, „Jeszcze raz“, „Wróć“ ins Spielemenü. Die Pausentaste liegt immer unten in der Mitte. Nach der Pause zählt das Spiel von 3 herunter. Wer den Bildschirm ausschaltet, pausiert.
+- **Kein versehentliches Verlassen.** Das Spielemenü schließt nur „Wróć“. Im Entscheidungsdialog zählt ein Druck neben die Tasten nicht als Antwort.
+
+Rekorde und Belohnungen nutzen dieselben Felder wie bisher, alte Spielstände bleiben gültig.
+
 ## Lokaler Katalog
 
 Die internen Nummern 1–395 bleiben erhalten, insbesondere Froakie als 387. Neue Einträge folgen der festen Reihenfolge in `tools/regions.csv`. Die Anzeige und Regionsfilter verwenden die nationale Nummer. Hisui verwendet die drei bereits vorhandenen Grundformen. Fehlende Grafiken und alternative Formen sind keine separaten Arten. Bei fehlender Vorstufe sowie bei Feelinara bleibt die direkte Begegnung möglich.

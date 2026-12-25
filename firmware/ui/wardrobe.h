@@ -47,20 +47,16 @@ struct Picker {
     if (tabs.hit(x,y)) { extras=!extras; return Preview; }
     if (removeHat.hit(x,y)) { (extras?extra:preview)=0; return Preview; }
     if (extras) {
-      for (int i=0;i<COMP_COUNT-1;i++) {
-        if (!tile(i).hit(x,y)) continue;
-        if (unlocked & (1<<(i+1))) extra=(uint8_t)(i+1);
-        else refused=(int8_t)(i+1);
-        return Preview;
-      }
-      return Ignore;
-    }
-    for (int i=0;i<HAT_COUNT-1;i++) {
-      if (!tile(i).hit(x,y)) continue;
-      preview=order[i];
+      const int i=nearest(x,y,COMP_COUNT-1,tile);
+      if (i<0) return Ignore;
+      if (unlocked & (1<<(i+1))) extra=(uint8_t)(i+1);
+      else refused=(int8_t)(i+1);
       return Preview;
     }
-    return Ignore;
+    const int i=nearest(x,y,HAT_COUNT-1,tile);
+    if (i<0) return Ignore;
+    preview=order[i];
+    return Preview;
   }
 };
 

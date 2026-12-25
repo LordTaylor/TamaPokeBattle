@@ -74,9 +74,9 @@ static void testLayout() {
   assert(cell(at("a1")).y > cell(at("a8")).y && cell(at("a1")).x < cell(at("h1")).x);  // White at the bottom
   inside(lowButton);
   assert(lowButton.y > board.y + board.h);
-  for (Rect r : {leaveYes, leaveNo, pages::moreGame(0), pages::moreGame(1), pages::left, pages::right}) inside(r);
+  for (Rect r : std::initializer_list<Rect>{leaveYes, leaveNo, pages::moreGame(0), pages::moreGame(1), pages::moreGame(2), pages::left, pages::right}) inside(r);
   for (int i = 0; i < 4; ++i) inside(promotion(i));
-  assert(pages::hit(pages::left.cx(), pages::left.cy(), 2, pages::moreGame) == -1);
+  assert(pages::hit(pages::left.cx(), pages::left.cy(), pages::MORE, pages::moreGame) == -1);
 }
 
 static void testTapsAndDrags() {
@@ -245,7 +245,11 @@ static void testPaint() {
       tap(g, lowButton);
       drawSummary(view, g, actor, 4, 20);
     }
-    pages::moreGames(view, W(W_CHESS), W(W_BOAT_GAME));
+    const char *names[pages::MORE] = {W(W_CHESS), W(W_BOAT_GAME), W(W_SACK_GAME)};
+    pages::moreGames(view, names, [&](int i, int x, int y) {
+      if (i) training::icon(view, i == 1 ? training::Boat : training::Sack, x, y);
+      else drawPiece(view, chess::piece(chess::White, chess::Knight), x, y, 2 * PIECE_SIZE - 8);
+    });
     intact();
     for (int id = W_CHESS; id <= W_CONTINUE; ++id) {
       int width = 0;

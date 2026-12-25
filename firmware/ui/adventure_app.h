@@ -250,8 +250,8 @@ void adventureTap(int16_t x, int16_t y) {
     case ADV_EAST: eastAdventureTap(x,y); return;
     case ADV_HUB: {
       static const AdvMode target[6] = { ADV_TRAVEL, ADV_EGG, ADV_LEAGUE, ADV_ALBUM, ADV_TOGETHER, ADV_EAST };
-      for (int i = 0; i < 6; i++) {
-        if (!advui::hub[i].hit(x, y)) continue;
+      const int i = pages::hit(x, y, 6, [](int at) { return advui::hub[at]; });
+      if (i >= 0) {
         advMode = target[i];
         if (advMode == ADV_EAST && voyage.mode != east::Result) voyage = {};
         advRegion = adventure.region();
@@ -265,20 +265,22 @@ void adventureTap(int16_t x, int16_t y) {
       return;
     case ADV_EGG:
       if (!adventure.eggPresent()) {
-        for (int i = 0; i < 3; i++) if (advui::egg(i).hit(x, y)) rollEgg((uint8_t)i);
+        const int i = pages::hit(x, y, 3, advui::egg);
+        if (i >= 0) rollEgg((uint8_t)i);
       } else if (adventure.eggReady() && advui::mainButton.hit(x, y)) hatchEgg();
       return;
     case ADV_HATCHED:
       if (advui::mainButton.hit(x, y)) advMode = ADV_EGG;
       return;
-    case ADV_LEAGUE:
-      for (int i = 0; i < league::CHALLENGES; i++) {
-        if (!advui::badge(i).hit(x, y)) continue;
+    case ADV_LEAGUE: {
+      const int i = pages::hit(x, y, league::CHALLENGES, advui::badge);
+      if (i >= 0) {
         advLeader = (uint8_t)i;
         advMode = ADV_LEADER;
         sfxPlay(SFX_TAP);
       }
       return;
+    }
     case ADV_LEADER:
       if (!advui::mainButton.hit(x, y)) return;
       if (league::unlocked(adventure.stats().badges, advLeader)) startLeagueBattle(advLeader);

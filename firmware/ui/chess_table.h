@@ -10,8 +10,7 @@ constexpr chess::Level MENU_LEVELS[] = {chess::VeryEasy, chess::Easy, chess::Nor
 constexpr int TWO_PLAYERS = 4, MENU_ROWS = 5;
 constexpr Rect menuRow(int i) { return {73, 109 + 56 * i, 320, 52}; }
 inline int menuHit(int x, int y) {
-  for (int i = 0; i < MENU_ROWS; ++i) if (menuRow(i).hit(x, y)) return i;
-  return -1;
+  return nearest(x, y, MENU_ROWS, menuRow);
 }
 inline void drawMenu(View v) {
   static const WorldText names[MENU_ROWS] = {W_VERY_EASY, W_EASY, W_NORMAL, W_HARD, W_TWO_PLAYERS};

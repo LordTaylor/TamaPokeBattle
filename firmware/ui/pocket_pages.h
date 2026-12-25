@@ -6,7 +6,9 @@
 namespace pages {
 using namespace pocket;
 constexpr Rect catchNow{113,386,114,49},leave{239,386,114,49},closeResult{146,386,174,49};
-constexpr Rect left{119,398,51,39}, right{296,398,51,39}, back{177,398,112,39};
+// The whole dark bar at the bottom belongs to these three.
+constexpr WideButton left{{119,398,51,39},{0,392,173,74}}, right{{296,398,51,39},{293,392,173,74}};
+constexpr WideButton back{{177,398,112,39},{173,392,120,74}};
 constexpr Rect details{91,329,284,48}, help{116,392,110,45}, save{240,392,110,45};
 constexpr Rect region{83,79,146,42}, filter{237,79,146,42};
 constexpr Rect bag{100,332,266,49}, claim{96,236,274,58};
@@ -20,10 +22,7 @@ constexpr Rect key(int i) {
 }
 constexpr Rect cell(int i) {return {97+i%4*69,130+i/4*65,65,61};}
 constexpr Rect food(int i) {return {70+i*83,272,77,80};}
-inline int hit(int x,int y,int n,Rect (*layout)(int)) {
-  for(int i=0;i<n;++i) if(layout(i).hit(x,y)) return i;
-  return -1;
-}
+template<class Layout> int hit(int x,int y,int n,Layout layout) {return nearest(x,y,n,layout);}
 inline void paper(View &v) {
   v.scene(false);
   v.panel({18,73,430,344},55,0x552c);
@@ -37,7 +36,7 @@ inline void nav(View &v,bool prev=true,bool next=true,const char *label=nullptr)
   v.panel({0,396,466,70},0,ink);
   if(prev) v.button(left,"<",ice,25);
   if(next) v.button(right,">",ice,25);
-  v.button(back,label?label:gLang==LANG_PL?"Wróć":T(S_BACK),mint,18);
+  v.button(back,label?label:backText(),mint,18);
 }
 inline void helpPage(View &v,const char *title,const char *const *lines,int page,int total) {
   paper(v);
@@ -62,23 +61,31 @@ inline void keyboard(View &v,const char *title,const char *name,const char *lett
     v.button(key(i),i==28?"<-":i==29?"OK":c,i==28?gold:i==29?mint:cream,21);
   }
 }
-inline void games(View &v,const char *const *names,const Rect *buttons) {
+// The game menu: a picture and a name for each game. icon(i,x,y) draws one about 40 px high.
+constexpr Rect game(int i) {return {68+173*(i%2),90+94*(i/2),157,86};}
+template<class Icon> void games(View &v,const char *const names[6],Icon icon) {
   v.scene(false);
   heading(v,gLang==LANG_PL?"W co gramy?":T(S_PLAY));
-  const uint16_t colors[]={gold,mint,ice,cream,0xfdb8};
-  const char *pl[]={"Piłka","Łap owoce","Pamięć","Sprzątanie","Żywioły"};
-  for(int i=0;i<5;i++) v.button(buttons[i],gLang==LANG_PL && i>=3?pl[i]:names[i],colors[i],21);
-  v.button(buttons[5],names[5],rgb(255,150,90),21);  // przygoda: podroze, liga, wspolna gra
+  const uint16_t colors[]={gold,mint,ice,cream,0xfdb8,rgb(255,150,90)};
+  for(int i=0;i<6;i++) {
+    const Rect r=game(i);
+    v.button(r,"",colors[i]);
+    icon(i,r.cx(),r.y+31);
+    v.label(r.cx(),r.y+69,r.w-12,19,names[i],ink);
+  }
   nav(v,false,true);
 }
-constexpr Rect moreGame(int i) {return {83,112+118*i,300,92};}
-inline void moreGames(View &v,const char *chess,const char *boat) {
+constexpr int MORE=3;
+constexpr Rect moreGame(int i) {return {83,96+96*i,300,84};}
+template<class Icon> void moreGames(View &v,const char *const names[MORE],Icon icon) {
   v.scene(false);
   heading(v,gLang==LANG_PL?"W co gramy?":T(S_PLAY));
-  v.button(moreGame(0),"",cream);
-  v.button(moreGame(1),"",ice);
-  v.label(262,moreGame(0).cy(),205,26,chess,ink);
-  v.label(262,moreGame(1).cy(),205,26,boat,ink);
+  const uint16_t colors[]={cream,ice,gold};
+  for(int i=0;i<MORE;i++) {
+    v.button(moreGame(i),"",colors[i]);
+    icon(i,130,moreGame(i).cy());
+    v.label(262,moreGame(i).cy(),205,25,names[i],ink);
+  }
   nav(v,true,false);
 }
 

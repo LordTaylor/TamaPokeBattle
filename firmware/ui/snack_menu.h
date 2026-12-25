@@ -67,6 +67,6 @@ void draw(View v,bool berries,bool known,int fav,LegacyIcon icon){
     if(*line)v.label(x,y+122,144,16,line,0x02ee);
   }
   v.button(berries?prev:next,berries?"<":">",gold,24);
-  v.button(close,gLang==LANG_PL?"Wróć":T(S_BACK),mint,18);
+  v.button(close,backText(),mint,18);
 }
 }
