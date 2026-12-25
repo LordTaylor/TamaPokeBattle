@@ -30,11 +30,12 @@ struct WideButton : Rect {
   constexpr WideButton(Rect face, Rect area) : Rect(face), area(area) {}
   bool hit(int px, int py) const { return area.hit(px,py); }
 };
-enum Home { Food, Play, Sleep, Wash, Fight, Team, Box, Profile, HomeCount };
+enum Home { Food, Play, Sleep, Wash, Fight, Team, Box, Profile, Settings, Help, HomeCount };
 constexpr int homeCard(int action) { return action == Box ? 11 : action == Team ? 10 : 0; }
 constexpr Rect home[HomeCount] = {
   {40,262,88,45}, {139,262,89,45}, {238,262,88,45}, {336,262,88,45},
-  {58,324,108,52}, {174,324,118,52}, {300,324,108,52}, {158,387,150,46}
+  {58,324,108,52}, {174,324,118,52}, {300,324,108,52}, {158,387,150,46},
+  {106,387,44,44}, {316,387,44,44}
 };
 constexpr Rect keep{75,300,316,52}, collect{96,365,274,49};
 constexpr Rect menu{185,179,96,44}, escape{171,414,124,39};

@@ -61,23 +61,31 @@ inline void keyboard(View &v,const char *title,const char *name,const char *lett
     v.button(key(i),i==28?"<-":i==29?"OK":c,i==28?gold:i==29?mint:cream,21);
   }
 }
-inline void games(View &v,const char *const *names,const Rect *buttons) {
+// The game menu: a picture and a name for each game. icon(i,x,y) draws one about 40 px high.
+constexpr Rect game(int i) {return {68+173*(i%2),90+94*(i/2),157,86};}
+template<class Icon> void games(View &v,const char *const names[6],Icon icon) {
   v.scene(false);
   heading(v,gLang==LANG_PL?"W co gramy?":T(S_PLAY));
-  const uint16_t colors[]={gold,mint,ice,cream,0xfdb8};
-  const char *pl[]={"Piłka","Łap owoce","Pamięć","Sprzątanie","Żywioły"};
-  for(int i=0;i<5;i++) v.button(buttons[i],gLang==LANG_PL && i>=3?pl[i]:names[i],colors[i],21);
-  v.button(buttons[5],names[5],rgb(255,150,90),21);  // przygoda: podroze, liga, wspolna gra
+  const uint16_t colors[]={gold,mint,ice,cream,0xfdb8,rgb(255,150,90)};
+  for(int i=0;i<6;i++) {
+    const Rect r=game(i);
+    v.button(r,"",colors[i]);
+    icon(i,r.cx(),r.y+31);
+    v.label(r.cx(),r.y+69,r.w-12,19,names[i],ink);
+  }
   nav(v,false,true);
 }
-constexpr Rect moreGame(int i) {return {83,112+118*i,300,92};}
-inline void moreGames(View &v,const char *chess,const char *boat) {
+constexpr int MORE=3;
+constexpr Rect moreGame(int i) {return {83,96+96*i,300,84};}
+template<class Icon> void moreGames(View &v,const char *const names[MORE],Icon icon) {
   v.scene(false);
   heading(v,gLang==LANG_PL?"W co gramy?":T(S_PLAY));
-  v.button(moreGame(0),"",cream);
-  v.button(moreGame(1),"",ice);
-  v.label(262,moreGame(0).cy(),205,26,chess,ink);
-  v.label(262,moreGame(1).cy(),205,26,boat,ink);
+  const uint16_t colors[]={cream,ice,gold};
+  for(int i=0;i<MORE;i++) {
+    v.button(moreGame(i),"",colors[i]);
+    icon(i,130,moreGame(i).cy());
+    v.label(262,moreGame(i).cy(),205,25,names[i],ink);
+  }
   nav(v,true,false);
 }
 

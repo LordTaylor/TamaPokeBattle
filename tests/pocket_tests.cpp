@@ -193,6 +193,8 @@ static void testPages() {
   grid(3,pages::trip);
   grid(4,pages::food);
   grid(4,pages::item);
+  grid(6,pages::game);
+  grid(pages::MORE,pages::moreGame);
   assert(pages::hit(0,100,30,pages::key)==-1);
   const Rect first=pages::item(0),second=pages::item(1);
   assert(pages::hit(first.x-SLACK,first.cy(),4,pages::item)==0);

@@ -37,7 +37,10 @@ inline const char *caption(Caption id) {
   };
   return text[gLang][id];
 }
-inline const char *backText() { return gLang==LANG_PL ? "Wróć" : T(S_BACK); }
+inline const char *backText() {
+  static const char *const text[LANG_COUNT]={"Volver","Back","Retour","Zurueck","Indietro","Voltar","Wróć"};
+  return text[gLang];
+}
 inline const char *moveName(uint8_t type,const char *fallback) {
   static const char *const names[]={"","Normalny","Ogień","Woda","Prąd","Trawa","Lód","Walka",
     "Trucizna","Ziemia","Lot","Psychika","Robak","Skała","Duch","Smok","Mrok","Stal","Bajkowy"};
@@ -231,11 +234,24 @@ struct View {
       if(sleeping && i<=Fight && i!=Sleep) c=0x94f3;
       button(home[i],actions[i],c,i<4?16:19);
     }
-    label(245,410,96,17,caption(Card));
-    panel({190,402,3,18},0,cream);
+    const Rect &gear=home[Settings],&ask=home[Help];
+    for(const Rect &r:{gear,ask}) {
+      oval(r.cx(),r.cy()+3,r.w/2,r.h/2,0x08e6);
+      oval(r.cx(),r.cy(),r.w/2,r.h/2,ice);
+    }
+    for(int i=0;i<8;i++) {
+      const int dx[]={12,8,0,-8,-12,-8,0,8};
+      oval(gear.cx()+dx[i],gear.cy()+dx[(i+6)%8],3,3,ink);
+    }
+    oval(gear.cx(),gear.cy(),10,10,ink);
+    oval(gear.cx(),gear.cy(),4,4,ice);
+    label(ask.cx(),ask.cy(),30,26,"?",ink);
+    button(home[Profile],"",ice);
+    label(245,410,96,17,caption(Card),ink);
+    panel({180,402,3,18},0,ink);
     for(int i=0;i<9;i++) {
-      span(190-i,400+i,3,cream);
-      span(190+i,400+i,3,cream);
+      span(180-i,400+i,3,ink);
+      span(180+i,400+i,3,ink);
     }
   }
   void fighter(int x,const char *name,int level,int hp,int total,const char *types,bool caught) {

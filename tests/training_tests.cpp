@@ -1,4 +1,5 @@
 #include "training_ui.h"
+#include "pocket_pages.h"
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -254,6 +255,21 @@ int main(){
   }
   streams(v,actor);
   touchGames(v,actor);
+  for(int l=0;l<LANG_COUNT;l++){
+    gLang=(Lang)l;
+    const char *names[6];
+    for(int i=0;i<6;i++)names[i]=title(i);
+    pages::games(v,names,[&](int i,int x,int y){icon(v,i,x,y);});
+    for(int id=W_CLEAN_GAME;id<=W_RESUME;id++){
+      int width=0;
+      for(const char *p=W((WorldText)id);*p;){
+        const Glyph &g=nextGlyph(p);
+        assert(g.code!='?' || strchr(W((WorldText)id),'?'));
+        width+=g.width;
+      }
+      assert(width*16/24<=369);  // readable without shrinking much
+    }
+  }
   Round r;r.prepare(Rain,0,0);r.start(0,0,-.4f);
   r.tick(180,0,-.5f);assert(r.player>300);
   r.tick(400,0,.4f);assert(r.player<220);

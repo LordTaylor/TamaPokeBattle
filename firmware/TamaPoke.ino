@@ -157,8 +157,10 @@ bool expeditionTrainChoiceOpen = false;
 ExpeditionSite expeditionSiteChoice = EXP_SITE_COAST;
 bool clockOpen = false;       // pantalla de ajuste de hora (deslizar abajo)
 int clockH = 12, clockM = 0;  // hora en edicion
+bool clockEdited = false;     // OK sets the clock only after a change
 bool powerSave = false;       // ahorro opcional: off por defecto
 bool helpOpen = false;
+bool helpFromHome = false;    // where the help was opened
 uint8_t helpPage = 0;
 bool uiDirty = true;
 bool cardDirty = true;
@@ -1510,6 +1512,7 @@ void handleTouch() {
   } else if (pressed) {  // sigue apoyado
     tXl = x;
     tYl = y;
+    if (!swallowGesture && touchin::classify(tXl - tX0, tYl - tY0, 0) == touchin::Tap && clockHold(now)) holdFired = renderSoon = true;
   } else if (wasPressed) {  // levanta el dedo: resolver gesto
     lastInteract = millis();
     int dx = tXl - tX0, dy = tYl - tY0;
@@ -1563,7 +1566,7 @@ void onSwipeV(int dir) {
     lockTouchBrief();
     return;
   }
-  if (helpOpen) { helpOpen = false; clockOpen = true; clockDirty = true; lockTouchBrief(); sfxPlay(SFX_TAP); return; }
+  if (helpOpen) { closeHelp(); return; }
   if (pet.awaitingStarter()) return;  // bloqueado durante la eleccion de inicial
   if (wildPromptUntil && deadlineActive(millis(), wildPromptUntil)) return;
   if (wildPromptUntil) wildPromptUntil = 0;
@@ -1670,17 +1673,10 @@ void onSwipe(int dir) {
   }
 }
 
-static constexpr pocket::Rect GAME_MENU_TILES[] = {
-  {68,115,157,72},{241,115,157,72},{68,206,157,72},{241,206,157,72},{68,297,157,66},{241,297,157,66}
-};
-
 int8_t gameMenuHit(int16_t x, int16_t y) {
-  if (gameMenuPage) {
-    const int more = pages::hit(x,y,2,pages::moreGame);
-    return more<0 ? -1 : CHESS_CHOICE+more;
-  }
-  for(int i=0;i<6;i++) if(GAME_MENU_TILES[i].hit(x,y)) return i;
-  return -1;
+  if (!gameMenuPage) return pages::hit(x,y,6,pages::game);
+  const int more = pages::hit(x,y,pages::MORE,pages::moreGame);
+  return more<0 ? -1 : CHESS_CHOICE+more;
 }
 
 void turnGameMenu(uint8_t page) {
@@ -1921,15 +1917,17 @@ void arcadeTouch(bool pressed, int16_t x, int16_t y, uint32_t now) {
   }
 }
 
+// Not for chess (6) and the adventure (5).
+training::Mode menuMode(int8_t choice) {
+  static constexpr training::Mode modes[] = { training::Run, training::Rain, training::Guard, training::Clean, training::Matchup };
+  return choice==BOAT_CHOICE ? training::Boat : choice==SACK_CHOICE ? training::Sack : modes[choice];
+}
+
 void startGameMenuChoice(uint8_t idx) {
   switch (idx) {
-    case 0: case 1: case 2: openArcade((training::Mode)idx); break;
-    case 3: openArcade(training::Clean); break;
-    case 4: openArcade(training::Matchup); break;
     case 5: gameMenuOpen = false; openAdventure(); sfxPlay(SFX_MENU); break;
     case CHESS_CHOICE: openChess(); break;
-    case BOAT_CHOICE: openArcade(training::Boat); break;
-    case SACK_CHOICE: openArcade(training::Sack); sfxPlay(SFX_TAP); break;
+    default: openArcade(menuMode(idx)); sfxPlay(SFX_TAP); break;
   }
 }
 
@@ -2178,7 +2176,7 @@ void onTap(int16_t x, int16_t y) {
       return;
     }
     int8_t hit = gameMenuHit(x, y);
-    if (hit>=0 && hit!=5) {
+    if (hit>=0 && hit!=5 && hit!=SACK_CHOICE) {
       pendingGame=hit;
       gameMenuDirty=true;
       lockTouchBrief(180);
@@ -2186,7 +2184,7 @@ void onTap(int16_t x, int16_t y) {
       return;
     }
     if (hit >= 0) { lockTouchBrief(140); startGameMenuChoice((uint8_t)hit); }
-    else { gameMenuOpen = false; markUiDirty(); lockTouchBrief(); sfxPlay(SFX_TAP); }
+    else if (pages::back.hit(x,y)) { gameMenuOpen = false; markUiDirty(); lockTouchBrief(); sfxPlay(SFX_TAP); }
     return;
   }
   if (wildPromptUntil) {
@@ -2248,6 +2246,7 @@ void onTap(int16_t x, int16_t y) {
     }
     bool b1 = (x >= 93 && x <= 373 && y >= 206 && y <= 258);  // accion
     bool b2 = (x >= 93 && x <= 373 && y >= 268 && y <= 320);  // mantener / quedaros
+    if (!b1 && !b2 && x >= 73 && x < 393 && y >= 156 && y < 344) return;  // beside the buttons is not an answer
     if (choiceKind == 1) {                 // evolucion
       if (b1) {
         if (pet.evolutionOptionCount() > 1) {
@@ -2307,6 +2306,8 @@ void onTap(int16_t x, int16_t y) {
       case pocket::Play: gameMenuOpen = gameMenuDirty = true; gameMenuPage = 0; break;
       case pocket::Sleep: pet.toggleLight(); break;
       case pocket::Wash: startBath(); return;
+      case pocket::Settings: openClock(); return;
+      case pocket::Help: openHelp(); helpFromHome = true; return;
       case pocket::Fight: startBattle(); return;
       default:
         teamCardReset();
@@ -2796,16 +2797,22 @@ void render() {
 void drawGameMenu() {
   gameMenuDirty=false;
   pocket::View v{gfx->getFramebuffer()};
-  const char *names[]={W(W_RUN_GAME),W(W_RAIN_GAME),W(W_GUARD_GAME),T(S_GAME_CLEAN),T(S_GAME_TYPE),W(W_ADVENTURE)};
   if(pendingGame==CHESS_CHOICE){chessui::drawMenu(v);return;}
-  if(pendingGame>=0){training::picker(v,pendingGame==BOAT_CHOICE?W(W_BOAT_GAME):names[pendingGame],true,gameLevelRows(pendingGame));return;}
+  if(pendingGame>=0){training::picker(v,training::title(menuMode(pendingGame)),true,gameLevelRows(pendingGame));return;}
   if(gameMenuPage){
-    pages::moreGames(v,W(W_CHESS),W(W_BOAT_GAME));
-    chessui::drawPiece(v,chess::piece(chess::White,chess::Knight),125,pages::moreGame(0).cy(),2*chessui::PIECE_SIZE-8);
-    training::boat::hull(v,125,pages::moreGame(1).cy()+2);
+    const char *names[]={W(W_CHESS),training::title(training::Boat),training::title(training::Sack)};
+    pages::moreGames(v,names,[&](int i,int x,int y){
+      if(i==0)chessui::drawPiece(v,chess::piece(chess::White,chess::Knight),x,y,2*chessui::PIECE_SIZE-8);
+      else training::icon(v,i==1?training::Boat:training::Sack,x,y);
+    });
     return;
   }
-  pages::games(v,names,GAME_MENU_TILES);
+  const char *names[6];
+  for(int i=0;i<6;i++)names[i]=i==5?W(W_ADVENTURE):training::title(menuMode(i));
+  pages::games(v,names,[&](int i,int x,int y){
+    if(i==5)balls::ball(v,x,y,21,balls::heartRed);
+    else training::icon(v,menuMode(i),x,y);
+  });
 }
 
 // fondo de los combates PvP: habitat del bicho (cielo por hora + suelo del bioma)
@@ -3593,6 +3600,7 @@ void openClock() {
   uint32_t e = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
   clockH = (e / 3600) % 24;
   clockM = (e / 60) % 60;
+  clockEdited = false;
   clockOpen = true;
   clockDirty = true;
   lockTouchBrief();
@@ -3600,6 +3608,13 @@ void openClock() {
 }
 
 void applyClock() {
+  if (!clockEdited) {  // the clock keeps its seconds
+    clockOpen = false;
+    markUiDirty();
+    lockTouchBrief();
+    sfxPlay(SFX_TAP);
+    return;
+  }
   uint32_t base = pet.lastSeenEpoch ? pet.lastSeenEpoch : rtcEpoch();
   uint32_t e = nearestTimeOfDay(base, clockH, clockM);
   rtcSetEpoch(e);
@@ -3666,7 +3681,7 @@ static const char *const HELP_LINES[][HELP_PAGE_COUNT][HELP_LINE_COUNT] = {
   {
     { "Comida baja = descuido.", "Jugar sube alegria.", "Bano limpia suciedad.", "Tocar da alegria/vinc.", "Peso alto te frena.", "Dulce alegra, engorda." },
     { "Dormir recupera energia.", "Durmiendo todo baja lento.", "Luz despierta o duerme.", "PWR corto apaga pantalla.", "Ahorro usa light sleep.", "Sin borrar conserva save." },
-    { "Bola: toca la bola.", "Atrapa: toca iconos.", "Memo: repite secuencia.", "Limpia: toca manchas.", "Tipo: elige ventaja.", "Dan records y entreno." },
+    { "Carrera: toca y salta.", "Frutas: inclina.", "Huevo: mueve el escudo.", "Limpieza: toca manchas.", "Elementos: elige el fuerte.", "II: pausa y seguir." },
     { "Rapido: menos dano.", "Rival esquiva poco.", "Recibes algo menos dano.", "Fuerte: mas dano.", "Riesgo y contra mayor.", "No siempre conviene." },
     { "Esquivar evita dano.", "Si sale: Contra listo.", "Prox ataque pega mas.", "Ruhe/Descanso cura 2x.", "Tambien da Guardia.", "Tipos suben/bajan dano." },
     { "Pokedex: desliza lado.", "Criado y atrapado cuentan.", "10/25/50/100/151/160/200/251/300/386: marcos.", "Perfil: elige marco.", "Detalle conocido: chirp.", "SON TODO: toca pet." },
@@ -3676,7 +3691,7 @@ static const char *const HELP_LINES[][HELP_PAGE_COUNT][HELP_LINE_COUNT] = {
   {
     { "Low food = slip-up.", "Play raises joy.", "Bath cleans dirt.", "Petting gives joy/bond.", "High weight slows you.", "Candy cheers but fattens." },
     { "Sleep restores energy.", "Needs decay slower asleep.", "Light toggles sleep.", "Short PWR screen off.", "Power Save light-sleeps.", "No erase keeps saves." },
-    { "Run: tap to jump.", "Tilt to catch berries.", "Move the shield around.", "Clean: tap stains.", "Type: pick advantage.", "Records and training." },
+    { "Run: tap to jump.", "Tilt to catch berries.", "Move the shield around.", "Clean Up: tap the dirt.", "Elements: pick the stronger.", "II: pause and go on." },
     { "Quick: lower damage.", "Enemy dodges less.", "You take less damage.", "Heavy: more damage.", "More risk/counterplay.", "Not always best." },
     { "Dodge avoids damage.", "Success: Counter ready.", "Next attack hits harder.", "Rest heals only 2x.", "Rest also gives Guard.", "Types change damage." },
     { "Pokedex: side swipe.", "Raised and caught count.", "10/25/50/100/151/160/200/251/300/386: frames.", "Profile: choose frame.", "Known detail: species chirp.", "SND ALL: tap pet." },
@@ -3686,7 +3701,7 @@ static const char *const HELP_LINES[][HELP_PAGE_COUNT][HELP_LINE_COUNT] = {
   {
     { "Faim basse = erreur.", "Jouer monte la joie.", "Bain nettoie.", "Caresse donne lien/joie.", "Poids haut ralentit.", "Bonbon rend gros." },
     { "Sommeil rend energie.", "Besoins baissent moins.", "Lumiere dort/reveille.", "PWR court eteint ecran.", "Eco utilise light sleep.", "Sans erase garde save." },
-    { "Balle: touche la balle.", "Attrape: touche icones.", "Memo: repete sequence.", "Nettoie: touche taches.", "Type: choisis avantage.", "Records et entrainement." },
+    { "Course: touche et saute.", "Baies: incline.", "Oeuf: bouge le bouclier.", "Nettoyage: touche taches.", "Elements: prends le fort.", "II: pause et reprise." },
     { "Rapide: degats bas.", "Ennemi esquive moins.", "Tu subis moins.", "Fort: degats hauts.", "Risque plus grand.", "Pas toujours meilleur." },
     { "Esquive evite degats.", "Succes: Contre pret.", "Prochaine attaque plus.", "Repos soigne 2 fois.", "Repos donne Garde.", "Types changent degats." },
     { "Pokedex: glisse cote.", "Eleve et capture comptent.", "10/25/50/100/151/160/200/251/300/386: cadres.", "Profil: choisis cadre.", "Detail connu: chirp.", "SON TOUT: touche pet." },
@@ -3696,7 +3711,7 @@ static const char *const HELP_LINES[][HELP_PAGE_COUNT][HELP_LINE_COUNT] = {
   {
     { "Food 0 = Patzer.", "Spielen hebt Freude.", "Bad reinigt Hygiene.", "Streicheln gibt Bond.", "Hohes Gewicht bremst.", "Candy freut, macht dick." },
     { "Schlaf gibt Energie.", "Needs sinken langsamer.", "Licht: schlafen/wach.", "PWR kurz: Screen aus.", "Sparen nutzt Light Sleep.", "Ohne Erase bleibt Save." },
-    { "Ball: Ball antippen.", "Fangen: Icons treffen.", "Memo: Folge merken.", "Putzen: Flecken tippen.", "Typ: Vorteil waehlen.", "Gibt Rekorde/Training." },
+    { "Lauf: tippen und springen.", "Beeren: kippen.", "Ei: Schild bewegen.", "Putzen: Flecken tippen.", "Elemente: Staerkeres nehmen.", "II: Pause und weiter." },
     { "Schnell: weniger Schaden.", "Gegner weicht selten aus.", "Du kassierst weniger.", "Stark: mehr Schaden.", "Mehr Risiko/Gegendruck.", "Nicht immer beste Wahl." },
     { "Ausweichen meidet Schaden.", "Klappt es: Konter bereit.", "Naechster Angriff staerker.", "Ruhen heilt nur 2x.", "Ruhen gibt auch Schutz.", "Typen aendern Schaden." },
     { "Pokedex: seitlich wischen.", "Aufz./gefangen zaehlen.", "10/25/50/100/151/160/200/251/300/386: Rahmen.", "Profil: Rahmen waehlen.", "Bekanntes Detail: Chirp.", "TON VIEL: Pet tippen." },
@@ -3706,7 +3721,7 @@ static const char *const HELP_LINES[][HELP_PAGE_COUNT][HELP_LINE_COUNT] = {
   {
     { "Cibo 0 = errore.", "Gioca aumenta gioia.", "Bagno pulisce.", "Carezza da legame.", "Peso alto rallenta.", "Dolce rallegra, ingrassa." },
     { "Sonno da energia.", "Bisogni calano meno.", "Luce dorme/sveglia.", "PWR corto spegne schermo.", "Risparmio usa light sleep.", "Senza erase salva." },
-    { "Palla: tocca palla.", "Prendi: tocca icone.", "Memo: ripeti sequenza.", "Pulisci: tocca macchie.", "Tipo: scegli vantaggio.", "Record e allenamento." },
+    { "Corsa: tocca e salta.", "Bacche: inclina.", "Uovo: muovi lo scudo.", "Pulizia: tocca macchie.", "Elementi: scegli il forte.", "II: pausa e riprendi." },
     { "Rapido: meno danni.", "Nemico schiva meno.", "Subisci meno danni.", "Forte: piu danni.", "Piu rischio.", "Non sempre migliore." },
     { "Schiva evita danni.", "Successo: contro pronto.", "Prox attacco piu forte.", "Riposo cura solo 2x.", "Riposo da Guardia.", "Tipi cambiano danni." },
     { "Pokedex: scorri lato.", "Allevato e preso contano.", "10/25/50/100/151/160/200/251/300/386: cornici.", "Profilo: scegli cornice.", "Dettaglio noto: chirp.", "SON TUTTO: tocca pet." },
@@ -3716,7 +3731,7 @@ static const char *const HELP_LINES[][HELP_PAGE_COUNT][HELP_LINE_COUNT] = {
   {
     { "Comida 0 = falha.", "Jogar sobe alegria.", "Banho limpa.", "Carinho da vinculo.", "Peso alto atrasa.", "Doce alegra, engorda." },
     { "Sono da energia.", "Necessidades caem menos.", "Luz dorme/acorda.", "PWR curto apaga tela.", "Poupanca usa light sleep.", "Sem erase guarda save." },
-    { "Bola: toque na bola.", "Pegar: toque icones.", "Memo: repita sequencia.", "Limpa: toque manchas.", "Tipo: escolha vantagem.", "Recordes e treino." },
+    { "Corrida: toca e salta.", "Frutos: inclina.", "Ovo: move o escudo.", "Limpeza: toca manchas.", "Elementos: escolhe o forte.", "II: pausa e continuar." },
     { "Rapido: dano menor.", "Rival desvia menos.", "Voce recebe menos.", "Forte: dano maior.", "Mais risco.", "Nem sempre melhor." },
     { "Desviar evita dano.", "Sucesso: contra pronto.", "Prox ataque mais forte.", "Descanso cura so 2x.", "Descanso da Guarda.", "Tipos mudam dano." },
     { "Pokedex: deslize lado.", "Criado e apanhado contam.", "10/25/50/100/151/160/200/251/300/386: molduras.", "Perfil: escolha moldura.", "Detalhe conhecido: chirp.", "SOM TODO: toque pet." },
@@ -3744,8 +3759,17 @@ void renderHelp() {
   flushStampedFrame();
 }
 
+void closeHelp() {
+  helpOpen = false;
+  clockOpen = !helpFromHome;  // back to where it was opened
+  markUiDirty();
+  lockTouchBrief();
+  sfxPlay(SFX_TAP);
+}
+
 void openHelp() {
   helpPage = 0;
+  helpFromHome = false;
   helpOpen = true;
   clockOpen = false;
   helpDirty = true;
@@ -3755,13 +3779,29 @@ void openHelp() {
 
 void helpTap(int16_t x, int16_t y) {
   if(pages::back.hit(x,y)) {
-    helpOpen=false;
-    clockOpen=true;
-    clockDirty=true;
-    lockTouchBrief();
-    sfxPlay(SFX_TAP);
+    closeHelp();
   } else if(pages::left.hit(x,y) || (y<396 && x<CX)) onSwipe(1);
   else if(pages::right.hit(x,y) || (y<396 && x>CX)) onSwipe(-1);
+}
+
+constexpr pocket::Rect clockButton(int i) { return {104+i*66+(i>=2?16:0),190,58,56}; }
+
+bool clockStep(int16_t x, int16_t y) {
+  const int i = pages::hit(x, y, 4, clockButton);
+  if (i < 0) return false;
+  if (i < 2) clockH = (clockH + (i ? 1 : 23)) % 24;
+  else clockM = (clockM + (i == 3 ? 1 : 59)) % 60;
+  clockEdited = clockDirty = true;
+  return true;
+}
+
+// A finger resting on + or - keeps counting.
+bool clockHold(uint32_t now) {
+  if (!clockOpen || deviceDetails || copyPage >= 0) return false;
+  static uint32_t last = 0;
+  if (now - tStart < 500 || (holdFired && now - last < 110)) return false;
+  last = now;
+  return clockStep(tX0, tY0);
 }
 
 constexpr pocket::Rect COPIES_BUTTON{66,202,334,43};
@@ -3784,7 +3824,7 @@ void renderClock() {
     v.label(CX,119,256,57,t,pocket::gold);
     v.label(166,165,120,18,T(S_HOUR));
     v.label(314,165,120,18,T(S_MIN));
-    for(int i=0;i<4;i++) v.button({104+i*66+(i>=2?16:0),190,58,56},i%2?"+":"-",pocket::cream,27);
+    for(int i=0;i<4;i++) v.button(clockButton(i),i%2?"+":"-",pocket::cream,27);
     v.button({SOUND_PILL_X,LANG_PILL_Y,SOUND_PILL_W,LANG_PILL_H},soundModeLabel(),audioMode()?pocket::mint:pocket::cream,17);
     v.button({PSAVE_PILL_X,LANG_PILL_Y,PSAVE_PILL_W,LANG_PILL_H},powerSaveLabel(),powerSave?pocket::gold:pocket::cream,17);
     v.button({LANG_PILL_X,LANG_PILL_Y,LANG_PILL_W,LANG_PILL_H},LANG_CODES[gLang],pocket::ice);
@@ -3832,14 +3872,7 @@ void clockTap(int16_t x, int16_t y) {
     }
     return;
   }
-  if (y >= 190 && y <= 248) {  // fila de botones +/-
-    if (x >= 104 && x < 162) clockH = (clockH + 23) % 24;
-    else if (x >= 170 && x < 228) clockH = (clockH + 1) % 24;
-    else if (x >= 252 && x < 310) clockM = (clockM + 59) % 60;
-    else if (x >= 318 && x < 376) clockM = (clockM + 1) % 60;
-    clockDirty = true;
-    return;
-  }
+  if (clockStep(x, y)) { sfxPlay(SFX_TAP); return; }
   if (y >= LANG_PILL_Y && y <= LANG_PILL_Y + LANG_PILL_H) {
     if (x >= SOUND_PILL_X && x < SOUND_PILL_X + SOUND_PILL_W) {
       audioSetMode(nextSoundMode());

@@ -45,7 +45,7 @@ inline void icon(View v,int m,int x,int y){
     case Rain: fruit(v,x,y+2,false);break;
     case Guard: egg(v,x,y,62);break;
     case Boat: boat::hull(v,x,y+2);break;
-    case Clean: dirt(v,x-8,y+3,18);pop(v,x+17,y-6,10,cream);v.oval(x+17,y-6,4,4,ice);break;
+    case Clean: dirt(v,x-8,y+3,18);pop(v,x+17,y-6,10,0x7dff);v.oval(x+17,y-6,4,4,cream);break;
     case Matchup: v.oval(x-15,y+7,14,14,ink);v.oval(x-15,y+7,11,11,0xf2e8);v.oval(x+15,y+7,14,14,ink);v.oval(x+15,y+7,11,11,0x3cdb);
       v.oval(x,y-8,14,14,ink);v.oval(x,y-8,11,11,0x4568);break;
     case Sack: v.panel({x-2,y-24,4,12},0,ink);punchBag(v,x,y-13,26,34);break;

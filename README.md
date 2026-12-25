@@ -178,7 +178,9 @@ the cadence filter confirms real rhythmic steps. Single bumps are rejected.
 - Swipe sideways: Pokédex/gallery.
 - Swipe up: Profile, Personality, Daily, Species, Battle, Medals, Progress,
   Expedition and Steps/Trail cards.
-- Swipe down: clock, language, sound, power saving and help.
+- Swipe down, or tap the gear at the bottom: clock, language, sound, power saving. Hold **+** or **-** to change the time faster.
+- Tap **?** at the bottom: help.
+- **Play**: every game has a picture. It starts with the rules and **START**. The button with two bars at the bottom pauses it: **Keep playing** counts down from 3, **Back** returns to the game menu. **Punch Bag**, on the second page, trains attack for 10 seconds.
 - Open the profile: tap the name to rename, or tap **Release** to let the companion go (a confirmation follows).
 - Short PWR press: display on/off. Long PWR press: full power-off.
 

@@ -437,9 +437,9 @@ training-test: build/training_tests
 build/training_tests: training_tests.cpp training_round.h training_ui.h pocket_ui.h ball_picker.h world_text.h clean_spots.h type_quiz.h build/battle.o build/battle_moves.o build/i18n.o | build
 	$(CXX) $(CXXFLAGS) training_tests.cpp build/battle.o build/battle_moves.o build/i18n.o -o $@
 
-build/training_tests build/chess_ui_tests: obstacle_course.h training_props.h boat_ui.h
+build/training_tests build/chess_ui_tests: obstacle_course.h training_props.h boat_ui.h pocket_pages.h pocket_layout.h clean_spots.h type_quiz.h
 build/pet.o build/pet_tests.o: snacks.h
-build/pocket_tests: snacks.h snack_menu.h
+build/pocket_tests: snacks.h snack_menu.h touch_input.h pocket_pages.h
 
 # --- Chess: rules, engine and game flow. Optimised, because it plays whole games ---
 CHESS_OBJS = $(addprefix build/chess_,position.o moves.o eval.o search.o match.o)
