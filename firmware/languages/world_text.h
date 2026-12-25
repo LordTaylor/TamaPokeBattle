@@ -129,7 +129,6 @@
   X(W_FUN, "Alegria", "Joy", "Joie", "Freude", "Gioia", "Alegria", "Radość") \
   X(W_POWER_FOOD, "Energia", "Energy", "Energie", "Energie", "Energia", "Energia", "Energia") \
   X(W_ASLEEP, "Duerme. Despiertalo antes", "Asleep. Wake it up first", "Il dort. Reveille-le", "Schlaeft. Erst wecken", "Dorme. Prima sveglialo", "Dorme. Acorda-o primeiro", "Śpi. Najpierw go obudź") \
-  X(W_TRADE_ALONE, "Sin amigo? Manten para salir", "No friend? Hold to leave", "Sans ami ? Maintiens", "Kein Freund da? Halten", "Senza amico? Tieni premuto", "Sem amigo? Mantem premido", "Nie ma kolegi? Przytrzymaj") \
   X(W_TOO_TIRED, "Poca energia. A dormir!", "Low energy. Time to sleep!", "Peu d'energie. Au dodo !", "Wenig Energie. Ab ins Bett!", "Poca energia. A nanna!", "Pouca energia. Vai dormir!", "Mało energii. Czas na sen!") \
   X(W_THROW_COST_FMT, "Lanzar: energia -%u", "Throw: energy -%u", "Lancer : energie -%u", "Wurf: Energie -%u", "Lancio: energia -%u", "Lancar: energia -%u", "Rzut: energia -%u") \
   X(W_MASS, "Peso", "Weight", "Poids", "Gewicht", "Peso", "Peso", "Waga") \

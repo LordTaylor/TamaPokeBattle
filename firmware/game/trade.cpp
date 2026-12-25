@@ -33,20 +33,11 @@ void sendFrame(PvpLink &link,const uint8_t *mac,Frame &f) {
 }
 }
 
-bool Trade::readJournal() {
-  return team.store().getBytes("trade",&j,sizeof j)==sizeof j &&
-    j.crc==petSlotCrc(&j,offsetof(Journal,crc)) && valid(j.mine) && valid(j.other) &&
-    j.vote>=Vote && j.vote<=Done && (j.index==FROM_BOX || j.index<TEAM_SIZE);
-}
-
 bool Trade::resume() {
-  if(!readJournal()) {
-    // Nobody can finish this trade and the creature is still in its slot. Do not lock the team for good.
-    j={};
-    team.store().remove("trade");
-    return false;
-  }
-  if(j.index==FROM_BOX && (!box || !box->writable())) return false;
+  if(team.store().getBytes("trade",&j,sizeof j)!=sizeof j ||
+     j.crc!=petSlotCrc(&j,offsetof(Journal,crc)) || !valid(j.mine) || !valid(j.other) ||
+     j.vote<Vote || j.vote>Done) return false;
+  if(j.index==FROM_BOX ? !box || !box->writable() : j.index>=TEAM_SIZE) return false;
   phase=j.vote;
   return true;
 }
@@ -218,16 +209,6 @@ void Trade::close() {
   if(phase==Offer || phase==Ready) { transmit(Cancel); phase=Cancel; }
   radio.stop();
   opened=false;
-}
-
-// The way out when the partner never comes back. Offered only after a full search for them, because a partner
-// who has already stored the exchange keeps the creature from here. Nothing on this side is changed.
-bool Trade::abandon() {
-  if(!stuck() || !team.store().remove("trade")) return false;
-  phase=Cancel;
-  radio.stop();
-  opened=false;
-  return true;
 }
 
 void Trade::tick(uint32_t now) {
