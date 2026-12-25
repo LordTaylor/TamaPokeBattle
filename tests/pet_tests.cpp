@@ -692,13 +692,14 @@ static void testCatchRing() {
   int common=0, rare=0;
   for (int i=1;i<=DEX_COUNT;++i) {
     CatchRing g;
-    uint8_t r=DEX_TBL[i].rarity;
-    EXPECT_EQ(g.begin(i,0,0),r==R_COMUN || r==R_RARO);
+    uint8_t r=rarityOf(i);
+    EXPECT_EQ(g.begin(i,0,0),r!=R_EVO);
+    if (r==R_LEGENDARIO) EXPECT_EQ(g.halfWidth,8);
     if (r==R_COMUN) ++common;
     if (r==R_RARO) ++rare;
   }
   EXPECT_EQ(common,283);
-  EXPECT_EQ(rare,168);
+  EXPECT_EQ(rare,154);
   for (int dex : {66,95}) for (int bonus : {0,7}) {
     const uint32_t start=0xffffff00U;
     CatchRing g;
@@ -755,8 +756,10 @@ static void testCatchRing() {
     EXPECT_EQ(g.poll(end+1,true),CatchRing::Waiting);
   }
   Pet p=hatchedPet(4);
-  EXPECT_TRUE(!p.resolveWildCatch(144,true,false,false));
-  EXPECT_TRUE(!p.isCaught(144));
+  EXPECT_TRUE(p.resolveWildCatch(144,true,false,false));  // legendary
+  EXPECT_TRUE(p.isCaught(144));
+  EXPECT_TRUE(!p.resolveWildCatch(5,true,false,false));   // evolved form
+  EXPECT_TRUE(!p.isCaught(5));
   EXPECT_TRUE(!wildCatchEligible(0) && !wildCatchEligible(DEX_COUNT+1));
 }
 
@@ -810,7 +813,7 @@ static void testBattleRewardsAndProgression() {
   EXPECT_EQ(common.amount, 1);
   EXPECT_EQ(pet.trDef, 100);
   EXPECT_EQ(pet.joy, 58);
-  EXPECT_EQ(pet.energy, 20);
+  EXPECT_EQ(pet.energy, 25);  // the fight was paid for when it started
   EXPECT_EQ(pet.fullness, 10);
   EXPECT_TRUE(pet.bond >= 6);
   EXPECT_EQ(pet.battleWins, 1);
@@ -844,6 +847,50 @@ static void testBattleRewardsAndProgression() {
   EXPECT_EQ(pet.joy, 20);
   EXPECT_EQ(pet.energy, 20);
   EXPECT_EQ(pet.fullness, 10);
+}
+
+static void testWildBattlesAndThrowsCostEnergy() {
+  Pet pet;
+  pet.begin();
+  pet.chooseStarter(4);
+  pet.eggTap(); pet.eggTap(); pet.eggTap();
+  pet.energy = 100;
+  int catches = 0;
+  while (pet.spendWildBattleEnergy()) { pet.spendCatchEnergy(); ++catches; }
+  EXPECT_EQ(catches, 4);
+  EXPECT_EQ(pet.energy, 0);
+  pet.energy = 100;
+  int fights = 0;
+  while (pet.spendWildBattleEnergy()) ++fights;
+  EXPECT_EQ(fights, 6);
+
+  pet.energy = 24;
+  EXPECT_TRUE(!pet.restedForWildBattle() && !pet.spendWildBattleEnergy());
+  EXPECT_EQ(pet.energy, 24);
+  pet.energy = 25;
+  EXPECT_TRUE(pet.spendWildBattleEnergy());
+  EXPECT_EQ(pet.energy, 10);
+  Pet loaded;
+  PetTestAccess::prefs(loaded) = PetTestAccess::prefs(pet);
+  loaded.begin();
+  EXPECT_EQ(loaded.energy, 10);  // switching off does not refund a fight
+  pet.energy = 4;                // a throw after a win is never refused
+  pet.spendCatchEnergy();
+  EXPECT_EQ(pet.energy, 0);
+
+  pet.energy = 100;
+  pet.sleeping = true;
+  EXPECT_TRUE(!pet.spendWildBattleEnergy());
+  pet.energy = 0;
+  int minutes = 0;
+  pet.update(PET_TICK_MS);
+  pet.energy = 0;
+  while (pet.energy < 100) { ++minutes; pet.update((minutes + 1) * PET_TICK_MS); }
+  EXPECT_EQ(minutes, 17);
+  Pet egg;
+  egg.energy = 100;
+  EXPECT_TRUE(!egg.spendWildBattleEnergy());
+  EXPECT_EQ(egg.energy, 100);
 }
 
 static void testExpeditionStartAndClaim() {
@@ -1943,7 +1990,7 @@ static void testFixedPet() {
 }
 
 static void testSnackMenu() {
-  const int food[]={24,40,14,0}, fun[]={12,0,20,0}, power[]={0,10,0,25};
+  const int food[]={24,40,14,0}, fun[]={12,0,20,0}, power[]={0,10,0,14};  // water stops at the cap
   for (int i=0;i<snacks::Count;i++){
     Pet pet; pet.begin(); pet.chooseStarter(133);
     pet.eggTap(); pet.eggTap(); pet.eggTap();
@@ -1961,8 +2008,11 @@ static void testSnackMenu() {
     EXPECT_EQ(loaded.fullness,pet.fullness);
     EXPECT_EQ(loaded.joy,pet.joy);
     EXPECT_EQ(loaded.energy,pet.energy);
+    for(int again=0;again<20;++again) pet.feedSnack(i);
+    EXPECT_TRUE(!pet.restedForWildBattle());  // no amount of food replaces sleep
     pet.fullness=pet.energy=pet.joy=99;
     EXPECT_TRUE(pet.feedSnack(i));
+    EXPECT_EQ(pet.energy,99);
     EXPECT_TRUE(pet.fullness<=100 && pet.energy<=100 && pet.joy<=100);
     EXPECT_TRUE(!pet.feedSnack(255));
     pet.sleeping=true;
@@ -2027,6 +2077,7 @@ int main() {
   testCareBonusCapsStreakContribution();
   testFarewellAndRunawayReadiness();
   testBattleRewardsAndProgression();
+  testWildBattlesAndThrowsCostEnergy();
   testExpeditionStartAndClaim();
   testTrainRewardAfterFullTraining();
   testHoennExpeditionSitesSealsAndMedal();

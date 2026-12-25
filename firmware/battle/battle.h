@@ -82,6 +82,10 @@ uint16_t stepEncounterGoal(uint8_t roll);
 // Subtracts walked steps from remaining; returns true once the goal is reached.
 bool stepEncounterAdvance(uint16_t &remaining, uint16_t steps);
 uint8_t wildLevelFor(uint8_t petLevel, uint8_t luckRoll);
+// Share of wild encounters, in percent. The two rarity bands sit at opposite ends of a 0..99 roll.
+constexpr uint8_t WILD_RARE_PCT = 25;
+constexpr uint8_t WILD_LEGENDARY_PCT = 1;
+uint8_t wildRarityFor(uint8_t roll);
 int16_t pickWildSpecies(uint32_t roll, uint8_t phase = 1);
 BattleStats wildBattleStats(int16_t dex, uint8_t level);
 uint8_t battleTypeEffectPct(uint8_t attackType, uint8_t defendType1, uint8_t defendType2);

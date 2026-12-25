@@ -1,7 +1,7 @@
 #include "battle.h"
 #include "battle_core.h"
 #include "battle_moves.h"
-#include "dex.h"
+#include "rarity.h"
 
 namespace {
 constexpr uint8_t MAX_BATTLE_ROUNDS = 50;
@@ -270,24 +270,29 @@ static bool wildTypePreferred(uint8_t type1, uint8_t type2, uint8_t phase) {
   }
 }
 
+uint8_t wildRarityFor(uint8_t roll) {
+  if (roll < WILD_RARE_PCT) return R_RARO;
+  return roll >= 100 - WILD_LEGENDARY_PCT ? R_LEGENDARIO : R_COMUN;
+}
+
 int16_t pickWildSpecies(uint32_t roll, uint8_t phase) {
   int16_t pool[DEX_COUNT];
   int count = 0;
-  uint8_t targetRarity = (roll % 100) < 25 ? R_RARO : R_COMUN;
+  uint8_t targetRarity = wildRarityFor((uint8_t)(roll % 100));
 
   auto fill = [&](uint8_t rarity, bool prefer) {
     count = 0;
     for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
       const DexEntry &entry = DEX_TBL[dex];
-      if (entry.rarity != rarity) continue;
+      if (rarityOf(dex) != rarity) continue;
       if (prefer && !wildTypePreferred(entry.type1, entry.type2, phase)) continue;
       pool[count++] = dex;
     }
   };
 
-  fill(targetRarity, true);
+  fill(targetRarity, targetRarity != R_LEGENDARIO);  // any legendary can turn up at any hour
   if (count == 0) fill(targetRarity, false);
-  if (count == 0 && targetRarity == R_RARO) {
+  if (count == 0 && targetRarity != R_COMUN) {
     fill(R_COMUN, true);
     if (count == 0) fill(R_COMUN, false);
   }

@@ -126,6 +126,15 @@ static const char *eastTeamLabel() {
   if (petTeam.firstFree()<0) return pl?"Brak miejsca":"Team full";
   return pl?"Do drużyny":"Add to team";
 }
+// Every duel costs the active pet the same energy as a wild battle.
+static bool eastDuelPaid() {
+  if (pet.isEgg()) return true;  // nobody to tire yet
+  if (pet.sleeping && pet.restedForWildBattle()) pet.toggleLight();  // a rested pet wakes up for it
+  if (pet.spendWildBattleEnergy()) return true;
+  advNotice = W_TOO_TIRED;
+  sfxPlay(SFX_DENY);
+  return false;
+}
 static void eastAdventureTap(int x,int y) {
   if (voyage.mode==east::Pick) {
     if (east::recruit.hit(x,y)) {
@@ -136,15 +145,23 @@ static void eastAdventureTap(int x,int y) {
       sfxPlay(petTeam.put(freeSlot,slot)?SFX_HATCH:SFX_DENY);
       return;
     }
-    if (east::duel.hit(x,y)) { voyage.advance(); return; }
+    if (east::duel.hit(x,y)) { if (eastDuelPaid()) voyage.advance(); return; }
     if (y>=east::go.y) return;
   }
+  const bool nextDuel = voyage.mode==east::Result && !voyage.complete() && east::go.hit(x,y);
+  if (nextDuel && !eastDuelPaid()) return;
   east::tap(voyage,x,y,random(100),millis());
 }
 void renderCardAdventure() {
   pocket::View v{gfx->getFramebuffer()};
   switch (advMode) {
-    case ADV_EAST: east::draw(v, voyage, millis(), false, eastTeamLabel()); break;
+    case ADV_EAST:
+      east::draw(v, voyage, millis(), false, eastTeamLabel());
+      if (advNotice != W_COUNT) {
+        v.panel({73, 134, 320, 32}, 15, pocket::ink);
+        v.label(CX, 150, 300, 18, W(advNotice), pocket::gold);
+      }
+      break;
     case ADV_TRAVEL: renderTravel(v); break;
     case ADV_EGG:
       if (!adventure.eggPresent()) advui::drawEggPick(v);
@@ -193,7 +210,9 @@ bool adventureStep(int by) {
 
 bool adventureBack() {
   if (advMode == ADV_HUB) return false;
-  if (advMode == ADV_EAST && voyage.mode != east::Pick) { voyage = {}; return true; }
+  // A tired pet can leave between duels, sleep and carry on from the same stop.
+  const bool resting = voyage.mode == east::Result && !pet.restedForWildBattle();
+  if (advMode == ADV_EAST && voyage.mode != east::Pick && !resting) { voyage = {}; return true; }
   advMode = advMode == ADV_LEADER ? ADV_LEAGUE : advMode == ADV_HATCHED ? ADV_EGG : ADV_HUB;
   advNotice = W_COUNT;
   cardDirty = true;
@@ -234,7 +253,7 @@ void adventureTap(int16_t x, int16_t y) {
       for (int i = 0; i < 6; i++) {
         if (!advui::hub[i].hit(x, y)) continue;
         advMode = target[i];
-        if (advMode == ADV_EAST) voyage = {};
+        if (advMode == ADV_EAST && voyage.mode != east::Result) voyage = {};
         advRegion = adventure.region();
         advPage = 0;
         sfxPlay(SFX_MENU);

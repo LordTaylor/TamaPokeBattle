@@ -128,6 +128,8 @@
   X(W_SATIETY, "Comida", "Food", "Repas", "Futter", "Cibo", "Comida", "Sytość") \
   X(W_FUN, "Alegria", "Joy", "Joie", "Freude", "Gioia", "Alegria", "Radość") \
   X(W_POWER_FOOD, "Energia", "Energy", "Energie", "Energie", "Energia", "Energia", "Energia") \
+  X(W_TOO_TIRED, "Poca energia. A dormir!", "Low energy. Time to sleep!", "Peu d'energie. Au dodo !", "Wenig Energie. Ab ins Bett!", "Poca energia. A nanna!", "Pouca energia. Vai dormir!", "Mało energii. Czas na sen!") \
+  X(W_THROW_COST_FMT, "Lanzar: energia -%u", "Throw: energy -%u", "Lancer : energie -%u", "Wurf: Energie -%u", "Lancio: energia -%u", "Lancar: energia -%u", "Rzut: energia -%u") \
   X(W_MASS, "Peso", "Weight", "Poids", "Gewicht", "Peso", "Peso", "Waga") \
   X(W_DIFFICULTY, "Dificultad", "Difficulty", "Difficulté", "Schwierigkeit", "Difficoltà", "Dificuldade", "Poziom trudności") \
   X(W_VERY_EASY, "Muy facil", "Very easy", "Tres facile", "Sehr leicht", "Molto facile", "Muito facil", "Bardzo łatwy") \
