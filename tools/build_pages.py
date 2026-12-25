@@ -34,12 +34,14 @@ shutil.copyfile(manifest, out / manifest.name)
 shutil.copyfile(root / "docs/pocket/pocket-screens.png", out / "screens.png")
 shutil.copyfile(root / "docs/pocket/east-blue.png", out / "east-blue.png")
 shutil.copyfile(root / "docs/pocket/Hearts.png", out / "hearts.png")
-# one hash for both scripts: a browser never mixes an old one with a new one
-scripts = {name: (web / "pages" / name).read_text() for name in ("backup.js", "backup-ui.js")}
+# one hash for all scripts: a browser never mixes an old one with a new one
+scripts = {name: (web / "pages" / name).read_text() for name in ("backup.js", "update.js", "backup-ui.js")}
 stamp = hashlib.sha256("".join(scripts.values()).encode()).hexdigest()[:12]
-if scripts["backup-ui.js"].count("'./backup.js'") != 1:
-    raise SystemExit("backup-ui.js must import backup.js once")
-scripts["backup-ui.js"] = scripts["backup-ui.js"].replace("'./backup.js'", f"'./backup.js?v={stamp}'")
+for name, imports in {"update.js": ["backup.js"], "backup-ui.js": ["backup.js", "update.js"]}.items():
+    for used in imports:
+        if scripts[name].count(f"'./{used}'") != 1:
+            raise SystemExit(f"{name} must import {used} once")
+        scripts[name] = scripts[name].replace(f"'./{used}'", f"'./{used}?v={stamp}'")
 for name, text in scripts.items():
     (out / name).write_text(text)
 html = (web / "pages/index.html").read_text()

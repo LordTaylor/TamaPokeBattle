@@ -6,13 +6,24 @@ uint32_t Match::lastTicket = 0;
 
 void Match::start(Level level, uint32_t seed) {
   pos.reset();
+  mine = White;
+  human = false;
   begin(level, seed);
+}
+
+void Match::startVersus(Color player) {
+  pos.reset();
+  mine = player;
+  human = true;
+  begin(Normal, 1);
 }
 
 bool Match::restore(const char *fen, Level level, uint32_t seed) {
   Position from;
   if (!from.fromFen(fen)) return false;
   pos = from;
+  mine = White;
+  human = false;
   begin(level, seed);
   return true;
 }
@@ -24,6 +35,7 @@ void Match::begin(Level level, uint32_t seed) {
   result = Outcome::None;
   last = Move{};
   played = 0;
+  moves = 0;
   remember();
   nextTurn();
 }
@@ -44,7 +56,7 @@ void Match::nextTurn() {
   number = ++lastTicket;
   picked = pending = NO_SQUARE;
   legalCount = legalMoves(pos, legal);
-  const bool playerMoves = pos.side() == PLAYER;
+  const bool playerMoves = pos.side() == mine;
   // Mate comes first: it wins even on the move that would complete a draw.
   if (!legalCount) {
     if (pos.inCheck()) finish(Ending::Checkmate, playerMoves ? Outcome::Loss : Outcome::Win);
@@ -65,6 +77,7 @@ void Match::commit(const Move &m) {
   Undo undo;
   pos.make(m, undo);
   last = m;
+  ++moves;
   random += 0x9e3779b9u;
   remember();
   nextTurn();
@@ -119,14 +132,34 @@ bool Match::cancelPromotion() {
 
 bool Match::resign() {
   if (state == Phase::Finished) return false;
+  resignFor(Outcome::Loss);
+  return true;
+}
+
+bool Match::opponentResigned() {
+  if (!human || state == Phase::Finished) return false;
+  resignFor(Outcome::Win);
+  return true;
+}
+
+void Match::resignFor(Outcome who) {
   number = ++lastTicket;  // an answer still on its way is now void
   picked = pending = NO_SQUARE;
-  finish(Ending::Resigned, Outcome::Loss);
+  finish(Ending::Resigned, who);
+}
+
+bool Match::opponentMove(const Move &m, uint32_t board) {
+  if (!human || state != Phase::Thinking || !findLegal(m)) return false;
+  Position after = pos;
+  Undo undo;
+  after.make(m, undo);
+  if (uint32_t(after.hash()) != board) return false;
+  commit(m);
   return true;
 }
 
 bool Match::request(SearchRequest &out) {
-  if (state != Phase::Thinking) return false;
+  if (human || state != Phase::Thinking) return false;
   out.position = pos;
   out.historyCount = uint8_t(played - 1);  // the engine adds the current position itself
   memcpy(out.history, searchKeys, out.historyCount * sizeof searchKeys[0]);
@@ -137,7 +170,7 @@ bool Match::request(SearchRequest &out) {
 }
 
 bool Match::answer(uint32_t ticketOfAnswer, const Move &m) {
-  if (state != Phase::Thinking || ticketOfAnswer != number || !findLegal(m)) return false;
+  if (human || state != Phase::Thinking || ticketOfAnswer != number || !findLegal(m)) return false;
   commit(m);
   return true;
 }

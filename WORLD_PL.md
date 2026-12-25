@@ -1,4 +1,4 @@
-# TamaPoke East Blue 1.46.0
+# TamaPoke East Blue 1.47.0
 
 Wybierz **Baw się → minigra → Łatwy, Średni lub Trudny**. W każdej z pięciu gier masz trzy życia. Poziom zmienia tempo i wymaganą precyzję. Rekordy są wspólne.
 
@@ -11,6 +11,12 @@ Wybierz **Baw się → minigra → Łatwy, Średni lub Trudny**. W każdej z pi�
 W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w sprzątaniu i quizie typów. W menu jedzenia znajdziesz Buddy-Buddy Poffin, onigiri, muffinkę i wodę. Przesuń w lewo, żeby wybrać jagody.
 
 ![Poziomy](docs/pocket/Hearts.png) ![Jedzenie](docs/pocket/Snacks.png)
+
+## Nowość w 1.47.0: szachy we dwoje
+
+**Szachy we dwoje:** na dwóch płytkach leżących blisko siebie wybierz w menu szachów **2 graczy**. Porównajcie kody i dotknijcie **Gotowe** na obu. Kolory są losowane, a grający czarnymi widzi szachownicę od swojej strony. Każdy rusza się na swojej płytce. Gdy płytki stracą łączność, partia czeka do dwóch minut. Po 20 ruchach (licząc obie strony) ten, kto wyjdzie, przegrywa. Wcześniej partia jest po prostu odwołana. Obie płytki muszą mieć wersję z tym trybem.
+
+![Kody, gra czarnymi i wygrana (stworki zastępuje tu rysunek poglądowy)](docs/pocket/Chess-two.png)
 
 ## Nowość: szachy
 
@@ -120,12 +126,12 @@ ulubionych, Shiny i krainy, a Pokédex według brakujących gatunków.
 ## Instalacja i język
 
 Otwórz [instalator USB](https://lordtaylor.github.io/TamaPokeBattle/) w Chrome lub Edge na komputerze.
-Kliknij **Polski**. Zrób kopię gry, podłącz płytkę kablem danych i kliknij **Połącz i zainstaluj**.
-Wybierz port, pozostaw „Erase device” wyłączone i poczekaj na restart.
+Kliknij **Polski** i podłącz płytkę kablem danych. Jeśli ma już grę, kliknij **Aktualizuj**: strona zrobi kopię i nie skasuje zapisu.
+Na nowej płytce kliknij **Zainstaluj na nowej płytce**. Wybierz port i poczekaj na restart.
 
 ### Instalacja z pobranego archiwum
 
-Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.46.0-east-blue/TamaPoke-East-Blue-1.46.0.zip).
+Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.47.0-east-blue/TamaPoke-East-Blue-1.47.0.zip).
 Rozpakuj ZIP. W folderze z plikiem `index.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).
 Otwórz [instalator](http://127.0.0.1:8000/index.html) w Chrome lub Edge.

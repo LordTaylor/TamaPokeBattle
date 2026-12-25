@@ -1,10 +1,12 @@
 // Buttons and messages for backup.js. Texts are [English, Polish].
 import { BackupError, Board, describe } from './backup.js';
+import { flash, loadImages, newer } from './update.js';
 
 const $ = id => document.getElementById(id);
 const say = (en, pl) => (document.documentElement.lang === 'pl' ? pl : en);
-const buttons = ['backup-save', 'backup-restore', 'backup-undo'].map($);
-let message = null;
+const buttons = ['backup-save', 'backup-restore', 'backup-undo', 'update'].map($);
+const messages = {};       // the last text of each place
+let place = 'backup';      // where show() writes: next to the buttons that were clicked
 
 const REASONS = {
   silent: ['The board does not answer. Wake it, finish any trade and close other programs using the port.',
@@ -46,21 +48,31 @@ const REASONS = {
   unsure: ['The connection dropped at the last step. Check the game to see whether it changed. Undo works if it did.',
     'Połączenie zerwało się w ostatnim kroku. Sprawdź w grze, czy zapis się zmienił. Jeśli tak, możesz go cofnąć.'],
   refused: ['The board refused this backup. Nothing was changed.', 'Płytka odrzuciła tę kopię. Nic się nie zmieniło.'],
+  download: ['The new game could not be downloaded. Nothing was changed. Check your internet connection and try again.',
+    'Nie udało się pobrać nowej gry. Nic się nie zmieniło. Sprawdź internet i spróbuj ponownie.'],
+  'bad-image': ['The game files on this page are not right, so nothing was changed.', 'Pliki gry na tej stronie są nieprawidłowe, więc nic nie zmieniłem.'],
+  bootloader: ['The board did not switch to update mode. Nothing was changed. Hold BOOT while you plug in the cable, then try again.',
+    'Płytka nie przeszła w tryb aktualizacji. Nic się nie zmieniło. Przytrzymaj BOOT podczas podłączania kabla i spróbuj ponownie.'],
+  'wrong-chip': ['This is a different board. Nothing was changed.', 'To jest inna płytka. Nic się nie zmieniło.'],
+  layout: ['This board has no TamaPoke with a matching memory layout, so an update could damage its data. Nothing was changed.',
+    'Na tej płytce nie ma TamaPoke ze zgodnym układem pamięci, więc aktualizacja mogłaby uszkodzić dane. Nic się nie zmieniło.'],
+  write: ['The update was interrupted. Your save was not erased, but the game may not start until you finish. Reconnect the board and click Update again.',
+    'Aktualizacja została przerwana. Zapis nie został skasowany, ale gra może nie działać, dopóki nie dokończysz. Podłącz płytkę ponownie i jeszcze raz kliknij „Aktualizuj”.'],
   port: ['The port is in use. Close the installer window and other serial programs.',
     'Port jest zajęty. Zamknij okno instalatora i inne programy, które go używają.'],
 };
 
 // Progress goes to <progress>, so a screen reader is not told every percent
 function show(en, pl, part = null) {
-  const bar = $('backup-progress');
+  const bar = $(`${place}-progress`);
   bar.hidden = part === null;
   if (part !== null) bar.value = part;
-  if (message?.[0] === en) return;
-  message = [en, pl];
-  $('backup-status').textContent = say(en, pl);
+  if (messages[place]?.[0] === en) return;
+  messages[place] = [en, pl];
+  $(`${place}-status`).textContent = say(en, pl);
 }
 export function relabel() {
-  if (message) $('backup-status').textContent = say(...message);
+  for (const [where, text] of Object.entries(messages)) $(`${where}-status`).textContent = say(...text);
 }
 
 const percent = (en, pl) => part => show(en, pl, part);
@@ -169,7 +181,8 @@ function explain(error) {
   return [`Something went wrong (${error.message}).`, `Coś poszło nie tak (${error.message}).`];
 }
 
-async function withBoard(work) {
+async function withBoard(work, where = 'backup') {
+  place = where;
   buttons.forEach(b => { b.disabled = true; });
   lockInstaller(true);
   let board;
@@ -193,14 +206,23 @@ async function withBoard(work) {
       throw new BackupError('port');
     }
     known = await navigator.serial.getPorts();
-    const { info, old } = await board.identify();
+    const { info, old } = await board.identify().catch(error => {
+      // a game cut off by an interrupted update cannot answer, and only another update can fix it
+      if (where === 'update' && error.code === 'silent') return {};
+      throw error;
+    });
     if (info?.state === 'restore-failed') await rescue(board);
     else await work(board, info, old);
   } catch (error) {
-    show(...explain(error));
+    console.warn(error);  // the texts below leave out the technical reason
+    const text = explain(error);
+    // a game cut off by an interrupted update keeps restarting, and BOOT keeps it still
+    const stuck = where === 'update' && ['disconnected', 'port'].includes(error.code);
+    show(...(stuck ? [`${text[0]} If the game does not start, hold BOOT while you plug in the cable, then click Update again.`,
+      `${text[1]} Jeśli gra się nie uruchamia, przytrzymaj BOOT podczas podłączania kabla i jeszcze raz kliknij „Aktualizuj”.`] : text));
   } finally {
     await board?.close();
-    $('backup-progress').hidden = true;
+    $(`${place}-progress`).hidden = true;
     lockInstaller(false);
     buttons.forEach(b => { b.disabled = false; });
   }
@@ -222,6 +244,7 @@ const save = () => withBoard(async (board, info, old) => {
 });
 
 async function restore() {
+  place = 'backup';
   const file = await pickFile();
   if (!file) return;
   if (file.size > 64 * 1024) return show(...REASONS['not-backup']);
@@ -289,12 +312,59 @@ const undo = () => withBoard(async (board, info) => {
   show(`Done. Team ${after.team}, Pokébox ${after.box}.`, `Gotowe. Drużyna ${after.team}, Pokébox ${after.box}.`);
 });
 
+// Backup first, then the new game over the old one. The save stays where it is.
+const update = () => withBoard(async (board, info, old) => {
+  if (info?.state === 'pending') throw new BackupError('busy', 'pending');
+  show('Downloading the new game…', 'Pobieram nową grę…');
+  const [{ version, images }, lib] = await Promise.all([
+    loadImages(manifest), loadTool().catch(() => { throw new BackupError('download'); }),
+  ]);
+  if (info?.fw && newer(info.fw, version)) return show(`The board already has a newer game (${info.fw}). Nothing was changed.`, `Na płytce jest już nowsza gra (${info.fw}). Nic się nie zmieniło.`);
+  const notes = [];
+  if (info) {
+    const data = await board.download(percent('Saving a backup…', 'Zapisuję kopię…'));
+    store(data, 'tbk');
+    const [en, pl] = contents(describe(data));
+    notes.push(say(`A backup was just sent to the Downloads folder (${en}). Check that the file is there.`, `Kopia właśnie trafiła do folderu Pobrane (${pl}). Sprawdź, czy plik tam jest.`));
+  } else if (old) {
+    store(old, 'tamapoke-save');
+    notes.push(say('A backup was just sent to the Downloads folder, but this old game copies only the active creature and progress. Check that the file is there.',
+      'Kopia właśnie trafiła do folderu Pobrane, ale ta stara gra kopiuje tylko aktywnego stworka i postęp. Sprawdź, czy plik tam jest.'));
+  } else {
+    notes.push(say('The game does not answer, so there is no backup. If it works, cancel, wake the board and try again. Continue only if an update was interrupted.',
+      'Gra nie odpowiada, więc nie ma kopii. Jeśli gra działa, anuluj, wybudź płytkę i spróbuj ponownie. Kontynuuj tylko wtedy, gdy aktualizacja została przerwana.'));
+  }
+  notes.push(say('The update does not erase your save, team or Pokébox. Keep the board connected until it is done.',
+    'Aktualizacja nie kasuje zapisu, drużyny ani Pokéboxa. Nie odłączaj płytki do końca.'));
+  if (!await confirm(say('Update the game?', 'Zaktualizować grę?'), [
+    ['', say('Now', 'Teraz'), say('After', 'Po zmianie')], [say('Game', 'Gra'), info?.fw ?? '?', version],
+  ], notes, say('Update', 'Aktualizuj'))) return show('Cancelled. Nothing changed.', 'Anulowano. Nic się nie zmieniło.');
+  await board.close();
+  show('Updating. Keep the board connected.', 'Aktualizuję. Nie odłączaj płytki.');
+  await flash(board.port, images, lib, percent('Updating. Keep the board connected.', 'Aktualizuję. Nie odłączaj płytki.'));
+  show('Starting the new game…', 'Uruchamiam nową grę…');
+  const after = await board.greet();
+  if (!after) return show(`Version ${version} is installed. The board does not answer yet. Reconnect it and check the game.`,
+    `Wersja ${version} jest wgrana. Płytka jeszcze nie odpowiada. Podłącz ją ponownie i sprawdź grę.`);
+  if (after.state === 'restore-failed') throw new BackupError('restore-failed');
+  if (after.fw !== version) return show(`The board still reports version ${after.fw}. Try the update again.`, `Płytka nadal zgłasza wersję ${after.fw}. Spróbuj zaktualizować ponownie.`);
+  if (info && (after.team !== info.team || after.box !== info.box)) return show(
+    `Version ${version} is installed, but the board now reports team ${after.team} and Pokébox ${after.box} (before: ${info.team} and ${info.box}). Check the game and keep the backup file.`,
+    `Wersja ${version} jest wgrana, ale płytka zgłasza teraz drużynę ${after.team} i Pokébox ${after.box} (wcześniej ${info.team} i ${info.box}). Sprawdź grę i zachowaj plik kopii.`);
+  show(`Done. Version ${after.fw}. Team ${after.team}, Pokébox ${after.box}.`, `Gotowe. Wersja ${after.fw}. Drużyna ${after.team}, Pokébox ${after.box}.`);
+}, 'update');
+
+let manifest;
+const loadTool = () => import('https://unpkg.com/esptool-js@0.7.0/bundle.js');
 let lockInstaller = () => {};
 // lock: called with true while this section uses the port
-export function start({ lock } = {}) {
+export function start({ lock, manifest: path } = {}) {
+  manifest = new URL(path, location.href);
   if (lock) lockInstaller = lock;
   $('backup').hidden = false;
   $('backup-save').onclick = save;
   $('backup-restore').onclick = restore;
   $('backup-undo').onclick = undo;
+  $('update').onclick = update;
+  $('update-box').hidden = false;
 }

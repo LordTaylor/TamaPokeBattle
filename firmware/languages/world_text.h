@@ -148,6 +148,10 @@
   X(W_LEAVE_CHESS, "Dejar la partida?", "Leave this game?", "Quitter la partie ?", "Partie verlassen?", "Lasciare la partita?", "Deixar a partida?", "Zakończyć partię?") \
   X(W_NOT_SAVED, "No se guarda", "It is not saved", "Elle sera perdue", "Sie wird nicht gespeichert", "Non viene salvata", "Nao fica guardada", "Gra jej nie zapisze") \
   X(W_CONTINUE, "Seguir", "Continue", "Continuer", "Weiter", "Avanti", "Continuar", "Dalej") \
+  X(W_TWO_PLAYERS, "2 jugadores", "2 players", "2 joueurs", "2 Spieler", "2 giocatori", "2 jogadores", "2 graczy") \
+  X(W_THEIR_MOVE, "Turno del rival", "Their move", "Tour de l'autre", "Gegner am Zug", "Mossa rivale", "Vez do rival", "Ruch rywala") \
+  X(W_GAVE_UP, "El rival se ha rendido", "The other side gave up", "L'autre a abandonne", "Gegner gibt auf", "L'altro ha abbandonato", "O rival desistiu", "Rywal się poddał") \
+  X(W_LEAVER_LOSES, "Pierdes la partida", "You will lose it", "Tu perdras la partie", "Du verlierst sie dann", "Perderai la partita", "Vais perder a partida", "To będzie twoja przegrana") \
   X(W_ENDLESS, "Sin fin", "Endless", "Sans fin", "Endlos", "Infinita", "Sem fim", "Bez końca") \
   X(W_ENDLESS_HINT, "Cada vez mas rapido", "Faster and faster", "De plus en plus vite", "Immer schneller", "Sempre piu veloce", "Cada vez mais rapido", "Coraz szybciej i trudniej") \
   X(W_BOAT_GAME, "Barco", "River Rush", "Bateau", "Flussfahrt", "Barca", "Barco", "Rejs") \

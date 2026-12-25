@@ -1,8 +1,18 @@
-# TamaPoke East Blue 1.46.0
+# TamaPoke East Blue 1.47.0
 
-**[Download the East Blue installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.46.0-east-blue/TamaPoke-East-Blue-1.46.0.zip)** · [Release and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.46.0-east-blue)
+**[Download the East Blue installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.47.0-east-blue/TamaPoke-East-Blue-1.47.0.zip)** · [Release and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.47.0-east-blue)
 
 [Install from your browser](https://lordtaylor.github.io/TamaPokeBattle/) or use the ZIP above. Back up your game and leave **Erase device** unchecked. Unzip the download, run `python3 -m http.server 8000 --bind 127.0.0.1` in the extracted folder and open `http://127.0.0.1:8000/` in desktop Chrome or Edge with internet access.
+
+## New in 1.47.0
+
+**Chess for two** — Choose **2 players** in the chess menu on two boards that lie close together. Compare the codes and tap **Ready** on both. Colours are drawn, and Black sees the board turned round. Each player moves on their own board. If the boards lose each other, the game waits up to two minutes. After 20 moves in total, whoever leaves loses; before that the game is just called off. Both boards need a version with this mode.
+
+![Comparing codes, playing Black and a win, rendered in Polish (a ball stands in for each companion)](docs/pocket/Chess-two.png)
+
+Two-player chess was tested with simulated radio, not yet on two real boards.
+
+**Update button** — The browser page now has **Update**. It saves a backup, keeps your save, team and Pokébox, and never erases the board.
 
 ## New in 1.46.0
 
@@ -60,7 +70,7 @@ Build with `bash tools/build_world.sh`. The indexed graphics are already in the 
 
 
 [![Install over USB](https://img.shields.io/badge/Install_over_USB-GitHub_Pages-07584a)](https://lordtaylor.github.io/TamaPokeBattle/)
-[![Get the release](https://img.shields.io/badge/download-1.46.0--east--blue-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.46.0-east-blue)
+[![Get the release](https://img.shields.io/badge/download-1.47.0--east--blue-087f71)](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.47.0-east-blue)
 ![Pokédex](https://img.shields.io/badge/species-984-e45242)
 ![Regions](https://img.shields.io/badge/regions-10-4857a5)
 
@@ -68,7 +78,7 @@ Raise a companion on the **Waveshare ESP32-S3-Touch-AMOLED-1.75**. Walk through 
 
 > **Thank you, [ShadowEnemyx](https://github.com/ShadowEnemyx/TamaPoke), for sharing the expanded TamaPoke project that we forked to build World.** Your work on the round display, care and exploration gave us a game we could pick up and play together. Thank you to [socquique](https://github.com/socquique/TamaPoke) for creating the original TamaPoke, and to the SpriteCollab artists for bringing these companions to life.
 
-**[Install in your browser](https://lordtaylor.github.io/TamaPokeBattle/)** · [Download the installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.46.0-east-blue/TamaPoke-East-Blue-1.46.0.zip) · [All files and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.46.0-east-blue) · [Instrukcja po polsku](WORLD_PL.md)
+**[Install in your browser](https://lordtaylor.github.io/TamaPokeBattle/)** · [Download the installer](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.47.0-east-blue/TamaPoke-East-Blue-1.47.0.zip) · [All files and checksums](https://github.com/LordTaylor/TamaPokeBattle/releases/tag/v1.47.0-east-blue) · [Instrukcja po polsku](WORLD_PL.md)
 
 ![Three pages of the region picker captured on a 466 × 466 board](docs/pocket/Regiony.png)
 
@@ -76,14 +86,14 @@ These earlier captures show the ten Pokémon regions in Polish. The new picker a
 
 ## Install East Blue
 
-Open the **[East Blue USB installer](https://lordtaylor.github.io/TamaPokeBattle/)** in desktop Chrome or Edge. Back up your game, connect the board with a USB data cable, click **Connect & install** and choose the board’s port. Leave **Erase device** unchecked. Wait for the board to restart. You can play without a microSD card.
+Open the **[East Blue USB installer](https://lordtaylor.github.io/TamaPokeBattle/)** in desktop Chrome or Edge. Connect the board with a USB data cable. If it already has the game, click **Update** and choose the board’s port: the page saves a backup and never erases your save. For a new board, click **Install on a new board**. Wait for the board to restart. You can play without a microSD card.
 
 ### Alternative local installer
 
-1. Download and extract **TamaPoke-East-Blue-1.46.0.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
+1. Download and extract **TamaPoke-East-Blue-1.47.0.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
 2. Open a terminal in the extracted folder containing `index.html`. Run `python3 -m http.server 8000 --bind 127.0.0.1` (Windows: `py -m http.server 8000 --bind 127.0.0.1`).
-3. Open [the local installer](http://127.0.0.1:8000/index.html), click **Install 1.46.0-east-blue**, and select the board. Wait for the restart, then stop the server with Ctrl+C.
-4. The built-in graphics work without a card. For more animations, extract [optional Pokémon animation pack](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.46.0-east-blue/TamaPoke-East-Blue-1.46.0-microSD.zip) to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
+3. Open [the local installer](http://127.0.0.1:8000/index.html), click **Install 1.47.0-east-blue**, and select the board. Wait for the restart, then stop the server with Ctrl+C.
+4. The built-in graphics work without a card. For more animations, extract [optional Pokémon animation pack](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.47.0-east-blue/TamaPoke-East-Blue-1.47.0-microSD.zip) to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
 
 > **Updating?** Back up your game first. Keep **Erase device** unchecked and use the same 16 MB partition layout. On versions before 1.38 the backup holds only the active companion and progress, without the reserve team or trainer name. Save again after updating to get the full file. The older Gen 3 installer in `web/index.html` serves 1.36.2. Use **index.html** for this release.
 

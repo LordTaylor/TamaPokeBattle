@@ -11,12 +11,15 @@ constexpr Rect leaveYes{83, 244, 142, 54}, leaveNo{241, 244, 142, 54};
 constexpr chess::PieceType PROMOTIONS[] = {chess::Queen, chess::Rook, chess::Bishop, chess::Knight};
 constexpr Rect promotion(int i) { return {77 + 80 * i, 193, 72, 80}; }
 
-constexpr Rect cell(chess::Square s) {
-  return {board.x + chess::fileOf(s) * CELL, board.y + (7 - chess::rankOf(s)) * CELL, CELL, CELL};
+// The player's own side is at the bottom, so Black sees the board turned round.
+constexpr Rect cell(chess::Square s, chess::Color player = chess::White) {
+  return {board.x + (player == chess::White ? chess::fileOf(s) : 7 - chess::fileOf(s)) * CELL,
+          board.y + (player == chess::White ? 7 - chess::rankOf(s) : chess::rankOf(s)) * CELL, CELL, CELL};
 }
-inline chess::Square squareAt(int x, int y) {
+inline chess::Square squareAt(int x, int y, chess::Color player = chess::White) {
   if (!board.hit(x, y)) return chess::NO_SQUARE;
-  return chess::square((x - board.x) / CELL, 7 - (y - board.y) / CELL);
+  const int column = (x - board.x) / CELL, row = (y - board.y) / CELL;
+  return player == chess::White ? chess::square(column, 7 - row) : chess::square(7 - column, row);
 }
 
 // Touch and turns of one game, without drawing or the engine task.
@@ -32,14 +35,25 @@ public:
     match.start(level, seed);
     fresh();
   }
+  void startVersus(chess::Color player) {
+    match.startVersus(player);
+    fresh();
+  }
   bool restore(const char *fen, chess::Level level, uint32_t seed) {
     if (!match.restore(fen, level, seed)) return false;
     fresh();
     return true;
   }
 
-  bool thinking() const { return match.phase() == chess::Phase::Thinking; }
+  bool thinking() const { return !match.versus() && othersTurn(); }
+  bool othersTurn() const { return match.phase() == chess::Phase::Thinking; }
+  bool partnerSilent() const { return silent; }
+  void setPartnerSilent(bool s) {
+    if (s != silent) dirty = true;
+    silent = s;
+  }
   bool leaving() const { return asksToLeave; }
+  bool leavingLoses() const { return match.versus() && match.plies() >= chess::Match::RESIGN_PLIES; }
   bool summary() const { return showsResult; }
   const chess::SearchResult &lastReply() const { return reply; }
   chess::Square hover() const { return aimed; }
@@ -49,7 +63,7 @@ public:
     onBoard = grabbed = false;
     if (held != None || asksToLeave || match.phase() != chess::Phase::PlayerTurn) return Nothing;
     onBoard = true;
-    const chess::Square own = squareAt(x, y);
+    const chess::Square own = squareAt(x, y, match.player());
     if (!match.canReach(own) && own != match.selected() && match.select(own)) {
       grabbed = true;
       pressX = x;
@@ -109,20 +123,27 @@ public:
     return match.phase() == chess::Phase::Finished ? finished() : Replied;
   }
 
+  // The second player moved or gave up.
+  Event opponentActed() {
+    dirty = true;
+    return match.phase() == chess::Phase::Finished ? finished() : Replied;
+  }
+
   // The square a finger at x, y means: an exact legal target, then another own piece,
   // then the closest legal target.
   chess::Square aim(int x, int y) const {
-    const chess::Square exact = squareAt(x, y);
+    const chess::Square exact = squareAt(x, y, match.player());
     if (match.canReach(exact)) return exact;
     if (exact != chess::NO_SQUARE) {
       const chess::Piece p = match.position().at(exact);
-      if (p && chess::colorOf(p) == chess::Match::PLAYER) return exact;
+      if (p && chess::colorOf(p) == match.player()) return exact;
     }
     chess::Square best = chess::NO_SQUARE;
     int closest = SNAP * SNAP + 1;
     for (int rank = 0; rank < 8; ++rank) for (int file = 0; file < 8; ++file) {
       const chess::Square s = chess::square(file, rank);
-      const int dx = cell(s).cx() - x, dy = cell(s).cy() - y, d = dx * dx + dy * dy;
+      const Rect r = cell(s, match.player());
+      const int dx = r.cx() - x, dy = r.cy() - y, d = dx * dx + dy * dy;
       if (d < closest && match.canReach(s)) { closest = d; best = s; }
     }
     return best;
@@ -130,7 +151,7 @@ public:
 
 private:
   enum Button : uint8_t { None, Low, Yes, No, Retry, Exit, Promote };  // Promote + index
-  bool asksToLeave = false, showsResult = false;
+  bool asksToLeave = false, showsResult = false, silent = false;
   bool onBoard = false, grabbed = false;  // finger on the board, still on a piece it has just selected
   int pressX = 0, pressY = 0;
   bool waiting = false, replied = false;
@@ -140,7 +161,7 @@ private:
   chess::SearchResult reply;
 
   void fresh() {
-    asksToLeave = showsResult = waiting = replied = false;
+    asksToLeave = showsResult = silent = waiting = replied = false;
     cancelTouch();
     dirty = true;
   }
@@ -175,7 +196,7 @@ private:
       case Low:
         if (match.phase() == chess::Phase::Finished) showsResult = true;
         else if (match.cancelPromotion()) return Tapped;
-        else if (!match.lastMove().valid()) return Leave;  // nothing to lose yet
+        else if (!match.plies() && !match.versus()) return Leave;  // nothing to lose yet
         else asksToLeave = true;
         return Tapped;
       default:
