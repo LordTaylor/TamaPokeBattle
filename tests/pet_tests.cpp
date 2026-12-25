@@ -333,8 +333,8 @@ static void testRaceRewardStaysModestAndKeepsRecord() {
 }
 
 static void testChessRewardByResultAndLevel() {
-  const uint8_t gains[] = {1, 2, 4};
-  for (uint8_t level = 0; level < 3; level++) {
+  const uint8_t gains[] = {1, 2, 4, 1};
+  for (uint8_t level = 0; level < 4; level++) {
     Pet pet = hatchedPet(7);
     pet.trDef = 50;
     pet.joy = 30;

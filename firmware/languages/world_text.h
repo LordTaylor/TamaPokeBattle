@@ -130,6 +130,7 @@
   X(W_POWER_FOOD, "Energia", "Energy", "Energie", "Energie", "Energia", "Energia", "Energia") \
   X(W_MASS, "Peso", "Weight", "Poids", "Gewicht", "Peso", "Peso", "Waga") \
   X(W_DIFFICULTY, "Dificultad", "Difficulty", "Difficulté", "Schwierigkeit", "Difficoltà", "Dificuldade", "Poziom trudności") \
+  X(W_VERY_EASY, "Muy facil", "Very easy", "Tres facile", "Sehr leicht", "Molto facile", "Muito facil", "Bardzo łatwy") \
   X(W_EASY, "Fácil", "Easy", "Facile", "Leicht", "Facile", "Fácil", "Łatwy") \
   X(W_NORMAL, "Normal", "Normal", "Normal", "Normal", "Normale", "Normal", "Średni") \
   X(W_HARD, "Difícil", "Hard", "Difficile", "Schwer", "Difficile", "Difícil", "Trudny") \

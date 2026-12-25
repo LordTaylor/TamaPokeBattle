@@ -245,7 +245,6 @@ static void testPaint() {
       tap(g, lowButton);
       drawSummary(view, g, actor, 4, 20);
     }
-    training::picker(view, W(W_CHESS), false);
     pages::moreGames(view, W(W_CHESS), W(W_BOAT_GAME));
     intact();
     for (int id = W_CHESS; id <= W_CONTINUE; ++id) {

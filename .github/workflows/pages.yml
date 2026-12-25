@@ -7,6 +7,8 @@ on:
       - 'web/pages/**'
       - 'web/manifest-world.json'
       - 'web/firmware/tamapoke-*.bin'
+      - 'docs/pocket/Chess.png'
+      - 'docs/pocket/Chess-two.png'
       - 'docs/pocket/Hearts.png'
       - 'docs/pocket/east-blue.png'
       - 'docs/pocket/pocket-screens.png'

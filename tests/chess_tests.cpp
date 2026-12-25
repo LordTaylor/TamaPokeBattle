@@ -226,6 +226,65 @@ static void testEasySlips() {
     EXPECT_TRUE(think(fen("4k3/pp6/8/3q4/8/2N5/PP6/4K3 w - - 0 1"), Easy, seed * 7919).move == move("c3d5"));
 }
 
+static void testVeryEasy() {
+  // Usually overlooks a mate in one and a free rook, but never a free queen.
+  int mates = 0, rooks = 0;
+  for (uint32_t seed = 1; seed <= 200; ++seed) {
+    mates += think(fen("6k1/5ppp/8/8/8/8/8/R6K w - - 0 1"), VeryEasy, seed * 7919).move == move("a1a8");
+    rooks += think(fen("4k3/pp6/8/3r4/8/2N5/PP6/4K3 w - - 0 1"), VeryEasy, seed * 7919).move == move("c3d5");
+    EXPECT_TRUE(think(fen("4k3/pp6/8/3q4/8/2N5/PP6/4K3 w - - 0 1"), VeryEasy, seed * 7919).move == move("c3d5"));
+    EXPECT_TRUE(think(fen("6k1/5ppp/8/8/8/8/8/R6K w - - 0 1"), Easy, seed * 7919).move == move("a1a8"));
+  }
+  std::cout << "  Very easy finds " << mates << "/200 mates, takes " << rooks << "/200 rooks\n";
+  EXPECT_TRUE(mates > 10 && mates < 100);
+  EXPECT_TRUE(rooks > 20 && rooks < 180);
+}
+
+// Someone who has just learnt the moves: care is how often they look at what can be taken, in percent.
+static Move beginnerMove(Position pos, int care, uint32_t &random) {
+  static const int worth[] = {0, 1, 3, 3, 5, 9, 0};
+  const auto roll = [&](uint32_t n) { random = random * 1103515245 + 12345; return int((random >> 8) % n); };
+  Move moves[MAX_MOVES];
+  const int count = legalMoves(pos, moves), from = roll(count);
+  if (roll(100) >= care) return moves[from];
+  Move best;
+  int bestScore = -1000;
+  for (int i = 0; i < count; ++i) {
+    const Move m = moves[(from + i) % count];
+    const int own = worth[typeOf(pos.at(m.from))];
+    int score = 2 * worth[typeOf(pos.at(m.to))] + (m.promotion == Queen ? 16 : 0) + (pos.attacked(m.from, Black) ? own / 2 : 0);
+    Undo undo;
+    pos.make(m, undo);
+    if (pos.attacked(m.to, Black)) score -= 2 * own;
+    if (pos.inCheck() && !hasLegalMove(pos)) score = 1000;
+    pos.unmake(m, undo);
+    if (score > bestScore) { bestScore = score; best = m; }
+  }
+  return best;
+}
+
+static void testBeginner() {
+  const int games = 40;
+  auto request = std::make_unique<SearchRequest>();
+  int half[2] = {};
+  for (Level level : {Easy, VeryEasy}) for (int game = 0; game < games; ++game) {
+    Match m;
+    m.start(level, 1000 + game * 77);
+    uint32_t random = game + 1;
+    for (int plies = 0; m.phase() != Phase::Finished && plies < 300; ++plies) {
+      if (m.phase() == Phase::Thinking) {
+        EXPECT_TRUE(m.request(*request) && m.answer(request->ticket, engine->run(*request, {}).move));
+        continue;
+      }
+      const Move pick = beginnerMove(m.position(), 60, random);
+      EXPECT_TRUE(m.select(pick.from) && m.play(pick.to) && (!pick.promotion || m.promote(pick.promotion)));
+    }
+    half[level == VeryEasy] += m.outcome() == Outcome::Win ? 2 : m.outcome() == Outcome::Loss ? 0 : 1;
+  }
+  std::cout << "  Beginner vs Easy " << half[0] / 2.0 << "/" << games << ", vs Very easy " << half[1] / 2.0 << "/" << games << "\n";
+  EXPECT_TRUE(half[0] < games / 2 && half[1] >= games);
+}
+
 static void testTrades() {
   // Bxd4 costs a bishop for a knight and keeps the pressure, so Easy must see the knight is in danger.
   int moved = 0;
@@ -412,6 +471,8 @@ int main() {
   testJudgement();
   testDraws();
   testEasySlips();
+  testVeryEasy();
+  testBeginner();
   testTrades();
   testStopping();
   testMatchInput();
