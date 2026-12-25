@@ -483,5 +483,5 @@ test: battle-anim-test
 battle-anim-test: build/battle_anim_tests
 	./build/battle_anim_tests
 
-build/battle_anim_tests: battle_anim_tests.cpp battle_anim.h pocket_ui.h accessory.h build/battle.o build/battle_moves.o build/i18n.o | build
+build/battle_anim_tests: battle_anim_tests.cpp battle_anim.h pet_motion.h pocket_ui.h accessory.h build/battle.o build/battle_moves.o build/i18n.o | build
 	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) battle_anim_tests.cpp build/battle.o build/battle_moves.o build/i18n.o -o $@
