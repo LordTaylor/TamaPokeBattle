@@ -17,10 +17,10 @@ constexpr Strength STRENGTH[] = {
 };
 constexpr int INFINITE = 32000;
 constexpr int JITTER = 8;  // keeps equal games from repeating move for move
+constexpr int EVEN_TRADE = 50;  // a bishop for a knight is no loss
 constexpr uint32_t POLL_MASK = 255;
 
 constexpr bool isMate(int score) { return score > MATE_BOUND || score < -MATE_BOUND; }
-constexpr int index64(Square s) { return rankOf(s) * 8 + fileOf(s); }
 }
 
 uint32_t Search::roll(uint32_t n) {
@@ -36,7 +36,7 @@ bool Search::outOfTime() {
     if (hooks.pause) hooks.pause();
     if (hooks.millis && hooks.millis() - startedAt >= timeLimit) expired = true;
   }
-  if (stopped.load(std::memory_order_relaxed) || (hooks.nodeLimit && nodes >= hooks.nodeLimit)) expired = true;
+  if (dropped() || (hooks.nodeLimit && nodes >= hooks.nodeLimit)) expired = true;
   return expired;
 }
 
@@ -95,7 +95,7 @@ bool Search::hopeless(const Move &m, int standing, int alpha) const {
   const int gain = PIECE_VALUE[target ? target : Pawn];
   if (standing + gain + 200 <= alpha) return true;
   const PieceType mover = typeOf(position.at(m.from));
-  return mover != King && PIECE_VALUE[mover] > gain && position.attacked(m.to, other(position.side()));
+  return mover != King && PIECE_VALUE[mover] > gain + EVEN_TRADE && position.attacked(m.to, other(position.side()));
 }
 
 int Search::quiesce(int alpha, int beta, int ply) {
@@ -202,6 +202,7 @@ SearchResult Search::run(const SearchRequest &request, const SearchHooks &with) 
   const Strength &strength = STRENGTH[request.level];
   position = request.position;
   hooks = with;
+  ticket = request.ticket;
   expired = false;
   nodes = 0;
   arenaUsed = 0;
@@ -215,6 +216,7 @@ SearchResult Search::run(const SearchRequest &request, const SearchHooks &with) 
   keys[keyCount++] = position.hash();
 
   SearchResult result;
+  result.ticket = ticket;
   const int count = legalMoves(position, arena);
   if (!count) return result;
   for (int i = 0; i < count; ++i) {
@@ -225,8 +227,9 @@ SearchResult Search::run(const SearchRequest &request, const SearchHooks &with) 
   }
   const bool slips = strength.slipPercent && roll(100) < strength.slipPercent;
   result.move = root[0].move;
+  const int deepest = count == 1 ? 1 : strength.depth;  // nothing to choose
 
-  for (int depth = 1; depth <= strength.depth; ++depth) {
+  for (int depth = 1; depth <= deepest; ++depth) {
     int alpha = -INFINITE, best = -1;
     for (int i = 0; i < count; ++i) {
       RootMove &r = root[i];
@@ -264,7 +267,7 @@ SearchResult Search::run(const SearchRequest &request, const SearchHooks &with) 
     result.score = pick.score;
   }
   result.nodes = nodes;
-  if (stopped) result.move = Move{};
+  if (dropped()) result.move = Move{};
   return result;
 }
 }

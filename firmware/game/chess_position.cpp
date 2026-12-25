@@ -23,8 +23,6 @@ struct Keys {
 };
 constexpr Keys KEYS;
 
-constexpr int index64(Square s) { return rankOf(s) * 8 + fileOf(s); }
-
 // Rights lost when a piece leaves or lands on this square.
 uint8_t rightsAt(Square s) {
   switch (s) {

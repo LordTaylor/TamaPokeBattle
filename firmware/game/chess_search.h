@@ -14,6 +14,7 @@ struct SearchRequest {
   uint8_t historyCount = 0;
   Level level = Normal;
   uint32_t seed = 1;
+  uint32_t ticket = 1;  // identifies this request, later requests have higher numbers
 };
 
 // The board supplies the clock and gives other tasks a turn; native tests can leave both out.
@@ -24,7 +25,8 @@ struct SearchHooks {
 };
 
 struct SearchResult {
-  Move move;             // invalid when stopped by the caller or when no legal move exists
+  Move move;             // invalid when cancelled or when no legal move exists
+  uint32_t ticket = 0;   // of the request it answers
   int score = 0;         // centipawns for the side to move
   uint8_t depth = 0;     // last depth searched completely
   uint32_t nodes = 0;
@@ -38,8 +40,9 @@ constexpr int MATE_BOUND = MATE - 1000;
 class Search {
 public:
   SearchResult run(const SearchRequest &request, const SearchHooks &hooks);
-  void stop() { stopped = true; }      // from any task; run() then returns an invalid move
-  void clearStop() { stopped = false; }  // before handing over a new request
+  // From any task: drops this request and all earlier ones, whether running or still waiting.
+  // run() then returns an invalid move. Later requests are not affected.
+  void cancel(uint32_t ticket) { cancelled = ticket; }
 
 private:
   static constexpr int MAX_PLY = 40;
@@ -49,7 +52,8 @@ private:
 
   Position position;
   SearchHooks hooks;
-  std::atomic<bool> stopped{false};
+  std::atomic<uint32_t> cancelled{0};
+  uint32_t ticket;
   bool expired;
   uint32_t nodes, startedAt, timeLimit;
   Move arena[ARENA];       // move lists of all open plies, one after another
@@ -63,6 +67,7 @@ private:
   uint32_t random;
 
   uint32_t roll(uint32_t n);
+  bool dropped() const { return int32_t(ticket - cancelled.load(std::memory_order_relaxed)) <= 0; }
   bool outOfTime();
   bool repeated() const;
   void rank(int first, int count, int ply);

@@ -10,6 +10,7 @@ constexpr Square NO_SQUARE = 0xff;
 constexpr Square square(int file, int rank) { return Square(rank * 16 + file); }
 constexpr int fileOf(Square s) { return s & 7; }
 constexpr int rankOf(Square s) { return s >> 4; }
+constexpr int index64(Square s) { return rankOf(s) * 8 + fileOf(s); }  // for 64 entry tables
 constexpr bool onBoard(int s) { return (s & 0x88) == 0; }
 
 enum Color : uint8_t { White, Black };

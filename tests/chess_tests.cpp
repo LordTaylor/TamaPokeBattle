@@ -141,11 +141,14 @@ static std::unique_ptr<Search> engine(new Search);
 static uint32_t fakeTime = 0;
 static int pauses = 0;
 
+static uint32_t nextTicket = 1;
+
 static SearchResult think(const Position &p, Level level, uint32_t seed = 1, SearchHooks hooks = {}) {
   auto request = std::make_unique<SearchRequest>();
   request->position = p;
   request->level = level;
   request->seed = seed;
+  request->ticket = nextTicket;
   if (!hooks.millis && !hooks.nodeLimit) hooks.nodeLimit = 30000;
   return engine->run(*request, hooks);
 }
@@ -180,6 +183,49 @@ static void testJudgement() {
   }
 }
 
+static uint64_t hashAfter(Position p, const Move &m) {
+  Undo undo;
+  p.make(m, undo);
+  return p.hash();
+}
+
+static void testDraws() {
+  SearchHooks hooks;
+  hooks.nodeLimit = 30000;
+  auto request = std::make_unique<SearchRequest>();
+  request->historyCount = 2;
+  request->history[0] = 1;
+  // Winning: the best move is refused once it would repeat an earlier position.
+  request->position = fen("4k3/8/8/8/8/8/3Q4/4K3 w - - 10 40");
+  request->history[1] = 2;
+  const Move best = engine->run(*request, hooks).move;
+  request->history[1] = hashAfter(request->position, best);
+  const SearchResult other = engine->run(*request, hooks);
+  EXPECT_TRUE(!(other.move == best) && other.score > 500);
+  // Losing: the repetition is welcome.
+  request->position = fen("4k3/3q4/8/8/8/8/P7/4K3 w - - 10 40");
+  request->history[1] = hashAfter(request->position, move("e1f1"));
+  EXPECT_TRUE(engine->run(*request, hooks).move == move("e1f1"));
+
+  // Only a pawn move avoids the 50 move draw, and taking the last pawn gives the win away.
+  EXPECT_TRUE(think(fen("4k3/8/8/8/8/8/P2Q4/4K3 w - - 99 80"), Normal).move.from == at("a2"));
+  EXPECT_TRUE(!(think(fen("4k3/8/8/8/1p6/3N4/8/4K3 w - - 0 1"), Normal).move == move("d3b4")));
+}
+
+static void testEasySlips() {
+  // A free pawn. Easy leaves it now and then, Normal never does.
+  const Position p = fen("4k3/pp6/8/3p4/8/2N5/PP6/4K3 w - - 0 1");
+  int missed = 0;
+  for (uint32_t seed = 1; seed <= 200; ++seed) {
+    missed += !(think(p, Easy, seed * 7919).move == move("c3d5"));
+    if (seed <= 20) EXPECT_TRUE(think(p, Normal, seed).move == move("c3d5"));
+  }
+  EXPECT_TRUE(missed > 30 && missed < 90);
+  // A queen is too much to overlook.
+  for (uint32_t seed = 1; seed <= 100; ++seed)
+    EXPECT_TRUE(think(fen("4k3/pp6/8/3q4/8/2N5/PP6/4K3 w - - 0 1"), Easy, seed * 7919).move == move("c3d5"));
+}
+
 static void testStopping() {
   const Position start;
   SearchHooks hooks;
@@ -191,11 +237,25 @@ static void testStopping() {
   EXPECT_TRUE(timed.move.valid() && timed.depth >= 1);
   EXPECT_EQ(pauses, 25);  // 2.5 s
 
-  hooks.pause = [] { engine->stop(); };
+  hooks.pause = [] { fakeTime += 1; };
+  EXPECT_EQ(think(start, Normal, 1, hooks).depth, 3);
+  // Nothing to choose from: no time spent on it.
+  EXPECT_EQ(think(fen("k7/8/8/8/8/8/1q6/K7 w - - 0 1"), Hard).depth, 1);
+
+  hooks.pause = [] { engine->cancel(nextTicket); };
   EXPECT_TRUE(!think(start, Hard, 1, hooks).move.valid());
-  EXPECT_TRUE(!think(start, Easy).move.valid());  // a stop stays until it is cleared
-  engine->clearStop();
+  EXPECT_TRUE(!think(start, Easy).move.valid());  // cancelled before it started
+  ++nextTicket;
+  const SearchResult later = think(start, Easy);
+  EXPECT_TRUE(later.move.valid() && later.ticket == nextTicket);
+  // Tickets may wrap.
+  nextTicket = 0x7fffffffu; engine->cancel(nextTicket - 1);
   EXPECT_TRUE(think(start, Easy).move.valid());
+  nextTicket = 0xffffffffu; engine->cancel(nextTicket);
+  EXPECT_TRUE(!think(start, Easy).move.valid());
+  nextTicket = 1;
+  EXPECT_TRUE(think(start, Easy).move.valid());
+  engine->cancel(0);
 
   // Out of time before the first move was judged: still a legal move.
   hooks = {};
@@ -274,6 +334,12 @@ static void testMatchInput() {
   m.start(Normal, 2);
   step(m, "d2d4");
   EXPECT_TRUE(!m.answer(ticket, move("e7e5")));  // answer of the game before
+  {
+    Match fresh;
+    fresh.start(Normal, 1);
+    step(fresh, "e2e4");
+    EXPECT_TRUE(!fresh.answer(ticket, move("e7e5")) && fresh.phase() == Phase::Thinking);
+  }
   EXPECT_TRUE(m.resign() && !m.resign() && m.ending() == Ending::Resigned && m.outcome() == Outcome::Loss);
 }
 
@@ -306,6 +372,11 @@ static void testEndings() {
   for (int i = 0; i < 8; ++i) {
     EXPECT_TRUE(m.phase() != Phase::Finished);
     EXPECT_TRUE(step(m, dance[i % 4]));
+    auto request = std::make_unique<SearchRequest>();
+    if (m.request(*request)) {
+      EXPECT_EQ(request->historyCount, i + 1);
+      EXPECT_EQ(request->history[0], Position().hash());
+    }
   }
   EXPECT_TRUE(m.ending() == Ending::Repetition && m.outcome() == Outcome::Draw);
 
@@ -327,6 +398,8 @@ int main() {
   testEvaluation();
   testMates();
   testJudgement();
+  testDraws();
+  testEasySlips();
   testStopping();
   testMatchInput();
   testPromotion();

@@ -2,6 +2,8 @@
 #include <string.h>
 
 namespace chess {
+uint32_t Match::lastTicket = 0;
+
 void Match::start(Level level, uint32_t seed) {
   pos.reset();
   begin(level, seed);
@@ -39,7 +41,7 @@ bool Match::threefold() const {
 }
 
 void Match::nextTurn() {
-  ++number;
+  number = ++lastTicket;
   picked = pending = NO_SQUARE;
   legalCount = legalMoves(pos, legal);
   const bool playerMoves = pos.side() == PLAYER;
@@ -63,6 +65,7 @@ void Match::commit(const Move &m) {
   Undo undo;
   pos.make(m, undo);
   last = m;
+  random += 0x9e3779b9u;
   remember();
   nextTurn();
 }
@@ -116,7 +119,7 @@ bool Match::cancelPromotion() {
 
 bool Match::resign() {
   if (state == Phase::Finished) return false;
-  ++number;  // an answer still on its way is now void
+  number = ++lastTicket;  // an answer still on its way is now void
   picked = pending = NO_SQUARE;
   finish(Ending::Resigned, Outcome::Loss);
   return true;
@@ -128,7 +131,8 @@ bool Match::request(SearchRequest &out) {
   out.historyCount = uint8_t(played - 1);  // the engine adds the current position itself
   memcpy(out.history, searchKeys, out.historyCount * sizeof searchKeys[0]);
   out.level = strength;
-  out.seed = random + number * 0x9e3779b9u;
+  out.seed = random;
+  out.ticket = number;
   return true;
 }
 

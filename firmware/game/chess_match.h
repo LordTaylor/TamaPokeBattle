@@ -51,6 +51,7 @@ private:
   uint64_t searchKeys[HISTORY_MAX], drawKeys[HISTORY_MAX];
   int played = 0;  // positions since the last capture or pawn move, the current one included
   uint32_t number = 0, random = 1;
+  static uint32_t lastTicket;  // shared, so an answer can never fit a later game
 
   void begin(Level level, uint32_t seed);
   void remember();
