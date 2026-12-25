@@ -18,6 +18,14 @@ Wybierz **Baw się → strzałka w prawo → Szachy** i poziom. Grasz białymi. 
 
 ![Ruchy, promocja i wyjście z partii](docs/pocket/Chess.png)
 
+## Rejs i tryb „Bez końca” (na `main`, jeszcze bez wydania)
+
+**Rejs** jest na drugiej stronie gier, pod szachami. Dotknij lewej lub prawej połowy ekranu, żeby przesunąć statek o jeden tor i ominąć skały.
+
+**Bez końca** to czwarty poziom w **Dzikim biegu** i **Rejsie**. Nie ma limitu czasu: robi się coraz szybciej, przeszkód przybywa, a runda kończy się po utracie trzech żyć. Rejs i oba tryby „Bez końca” mają własne rekordy. Trafiają do zapisu i kopii zapasowej.
+
+![Poziomy, Rejs i bieg bez końca (stworka zastępuje tu rysunek poglądowy)](docs/pocket/River.png)
+
 ## East Blue
 
 Na ostatniej stronie wyboru krain, za Paldeą, dotknij żółtego wiersza **East Blue**. Dotknij portretu i potwierdź przyciskiem **Wybieram**, żeby rozpocząć opiekę. W trwającej grze użyj **Baw się → Przygoda → East Blue → Do drużyny**, potem przełącz postać w drużynie. Przy dobrej opiece Chopper może ewoluować na poziomach 5, 12 i 20. Bohaterów East Blue nie można wymieniać.

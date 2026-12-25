@@ -12,6 +12,12 @@
 
 ![Moves, promotion and leaving a chess game, rendered in Polish](docs/pocket/Chess.png)
 
+**River Rush** — A river seen from above, like an old handheld racing game. Tap the left or right half of the screen to move your boat one lane and steer around the rocks. It is on the second page of **Play**, below Chess.
+
+**Endless** — A fourth level in **Wild Run** and **River Rush**. There is no time limit: the round gets faster, brings more obstacles and ends when you lose all three lives. Each Endless mode and River Rush keep their own record, saved with the game and included in backups.
+
+![Level picker with Endless, River Rush and an Endless run (a placeholder stands in for the companion)](docs/pocket/River.png)
+
 ## New in 1.45.0
 
 Open **Play**, pick a game and choose **Easy**, **Normal** or **Hard**. All five games start with three lives. Difficulty changes the pace and how precise you need to be. Records are shared across levels.
