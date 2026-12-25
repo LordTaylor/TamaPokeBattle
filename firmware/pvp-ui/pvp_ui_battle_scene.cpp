@@ -108,7 +108,7 @@ void pvpBattleDrawSides(const PvpApp &app, uint32_t now, uint16_t ink) {
 
 // No SD (no animation, no thumbnail): a species-colored disc with the Pokedex number keeps both fighters visible.
 static void drawSpriteStandIn(int16_t dex, int cx) {
-  if (dex < 0 || dex > DEX_COUNT) dex = 0;
+  if (dex < 0 || dex > PET_COUNT) dex = 0;
   gfx->fillCircle(cx, BATTLE_STANDIN_Y, BATTLE_STANDIN_R, DEX_TBL[dex].accent);
   gfx->drawCircle(cx, BATTLE_STANDIN_Y, BATTLE_STANDIN_R, COL_INK);
   char num[8];

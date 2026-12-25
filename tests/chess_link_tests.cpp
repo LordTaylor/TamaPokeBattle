@@ -1,5 +1,6 @@
 // Chess between two boards over a radio that loses, doubles and reorders packets.
 #include "chess_link.h"
+#include "dex.h"
 #include "chess_table.h"
 #include <cassert>
 #include <cstdio>
@@ -120,6 +121,14 @@ static void testMeeting() {
     whites += p.a.link.color() == chess::White;
   }
   assert(whites > 8 && whites < 32);  // colours are drawn, not fixed
+}
+
+static void testEastBlueAtTheTable() {
+  Pair p;
+  assert(!p.a.link.begin(PET_COUNT + 1, "ANNA", 1, p.t));
+  assert(p.a.link.begin(EAST_FIRST, "ANNA", 1001, p.t) && p.b.link.begin(PET_COUNT, "OLEK", 2002, p.t));
+  p.run(1000);
+  assert(p.a.link.partnerSpecies() == PET_COUNT && p.b.link.partnerSpecies() == EAST_FIRST);
 }
 
 static void testMateAndRematch() {
@@ -388,6 +397,7 @@ static void testPaint() {
 
 int main() {
   testMeeting();
+  testEastBlueAtTheTable();
   testMateAndRematch();
   testWholeGamesOverBadRadio();
   testLeaving();

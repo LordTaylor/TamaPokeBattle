@@ -48,7 +48,7 @@ Wybierz **Baw się → strzałka w prawo → Szachy** i poziom. Grasz białymi. 
 
 ## East Blue
 
-Na ostatniej stronie wyboru krain, za Paldeą, dotknij żółtego wiersza **East Blue**. Dotknij portretu i potwierdź przyciskiem **Wybieram**, żeby rozpocząć opiekę. W trwającej grze użyj **Baw się → Przygoda → East Blue → Do drużyny**, potem przełącz postać w drużynie. Przy dobrej opiece Chopper może ewoluować na poziomach 5, 12 i 20. Bohaterów East Blue nie można wymieniać.
+Na ostatniej stronie wyboru krain, za Paldeą, dotknij żółtego wiersza **East Blue**. Dotknij portretu i potwierdź przyciskiem **Wybieram**, żeby rozpocząć opiekę. W trwającej grze użyj **Baw się → Przygoda → East Blue → Do drużyny**, potem przełącz postać w drużynie. Przy dobrej opiece Chopper może ewoluować na poziomach 5, 12 i 20. W wersji po 1.48.0 bohaterowie East Blue walczą, chodzą na rajdy, grają w szachy i wymieniają się przez radio tak jak Pokémony. Obie płytki muszą mieć tę samą wersję.
 
 ![Wybór i opieka nad Chopperem](docs/pocket/East-Care.png)
 

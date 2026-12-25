@@ -588,6 +588,37 @@ static void tradeTests() {
   }
 }
 
+// East Blue changes hands like any other creature, but has no Pokedex bit to set.
+static void tradeEastBlue() {
+  for(int id : {EAST_FIRST, PET_COUNT}) {
+    Pet a,b; makeActive(a); makeActive(b);
+    PetTeam ta(a),tb(b);
+    auto s=pickedSlot();
+    EXPECT_TRUE(ta.put(1,s));
+    const int16_t given=s.speciesId;
+    s.speciesId=(int16_t)id; s.uid++; s.flags|=SLOT_FLAG_SHINY;
+    EXPECT_TRUE(tb.put(2,s));
+    const int known=a.caughtCount();
+    uint8_t guard[sizeof(Pet)];
+    memcpy(guard,&a,sizeof a);
+    Wire x,y; x.other=&y; y.other=&x;
+    Trade left(ta,x),right(tb,y);
+    uint32_t t=0;
+    auto run=[&](int n) { while(n-->0) { left.tick(t); right.tick(t); t+=210; } };
+    EXPECT_TRUE(left.begin(1,123,t));
+    EXPECT_TRUE(right.begin(2,456,t));
+    run(6); left.confirm(); right.confirm(); run(9);
+    EXPECT_EQ(left.state(),Trade::Success);
+    EXPECT_EQ(right.state(),Trade::Success);
+    EXPECT_EQ(ta.slot(1).speciesId,id);
+    EXPECT_EQ(tb.slot(2).speciesId,given);
+    const int after=a.caughtCount();
+    EXPECT_EQ(after,known);
+    EXPECT_TRUE(!memcmp(guard,&a,sizeof a));  // the byte after the Pokedex belongs to something else
+    EXPECT_TRUE(b.isCaught(given));
+  }
+}
+
 static void tradeTimeStartsWithPartner() {
   Pet a,b; makeActive(a); makeActive(b);
   PetTeam ta(a),tb(b);
@@ -661,6 +692,7 @@ static void eastCare() {
 int main() {
   eastCare();
   tradeTests();
+  tradeEastBlue();
   tradeTimeStartsWithPartner();
   testWardrobePersistence();
   testSnapshotRestoreRoundTrip();

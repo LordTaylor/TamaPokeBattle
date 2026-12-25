@@ -3,7 +3,7 @@
 #include "dex.h"
 #include "pvp_battle.h"
 
-static_assert(PVP_DEX_MAX == DEX_COUNT, "wire dex limit must match the Pokedex");
+static_assert(PVP_DEX_MAX == PET_COUNT, "wire dex limit must match the species table");
 
 PvpStatRange pvpStatRange(uint8_t base, uint8_t level) {
   PvpStatRange r;

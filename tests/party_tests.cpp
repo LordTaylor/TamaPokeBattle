@@ -93,7 +93,7 @@ static void testRaidOverBadRadio() {
     Node x(air, 1), y(air, 2), z(air, 3);
     Party a(x), b(y), third(z);
     const uint32_t na = 1000 + rng() % 9999, nb = 20000 + rng() % 9999;
-    EXPECT_TRUE(a.beginRaid(member(6, 40), "ANNA", mode % 2 ? na : nb, 0));
+    EXPECT_TRUE(a.beginRaid(member(mode % 4 == 3 ? EAST_FIRST : 6, 40), "ANNA", mode % 2 ? na : nb, 0));
     EXPECT_TRUE(b.beginRaid(member(9, 42), "OLEK", mode % 2 ? nb : na, 0));
     uint32_t t = 0;
     bool joined = false;
