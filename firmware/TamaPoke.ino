@@ -718,7 +718,8 @@ bool lightSleepAllowed(uint32_t now) {
   if (!screenOff && now - lastInteract < 1500UL) return false;
   if (wasPressed || gTouchIrq || deadlineActive(now, ignoreTouchUntil)) return false;
   const bool chessWaits = chessOpen() && !chessGame->thinking();  // an idle game may sleep between touches
-  if ((gameOpen && !chessWaits) || battleOpen || bathUntil) return false;
+  const bool gameWaits = gameOpen && !chessOpen() && arcade.phase != training::Playing;
+  if ((gameOpen && !chessWaits && !gameWaits) || battleOpen || bathUntil) return false;
   if (pet.awaitingStarter() || feedMenuUntil || confirmUntil || choiceKind || wildPromptUntil || petEventUntil) return false;
   if (pet.evolving() || pet.ceremony || pet.eating() || pet.showHeart()) return false;
   if (galleryOpen || cardOpen || (kbOpen && !screenOff) || clockOpen || helpOpen || gameMenuOpen) return false;  // zgaszony ekran z otwarta klawiatura (nick) tez spi
@@ -2861,22 +2862,29 @@ void drawPetClip(pocket::View v, uint8_t act, const uint8_t *frame, int x, int g
   }
   const pocket::Rect standing=pocket::View::opaque(idle.data,idle.w,idle.h);
   if (!standing.w) return;
-  int w=1,h=1;
+  int left=a.w,right=0,h=1;  // the room the whole clip takes
   for (int i=0;i<a.frames;i++) {
     const pocket::Rect in=pocket::View::opaque(a.data+i*a.w*a.h,a.w,a.h);
-    w=max(w,in.w);
-    h=max(h,in.h);
+    if (!in.w) continue;
+    left=min(left,(int)in.x);
+    right=max(right,(int)(in.x+in.w));
+    h=max(h,(int)in.h);
   }
+  if (right<=left) return;
   const int tall=pocket::View::fitHeight(standing,maxW,maxH);
-  const int fit=min(tall,min(maxW*5/4*standing.h/w,maxH*5/4*standing.h/h));
-  v.clip(frame,pmd.pal,a.w,a.h,standing,x,ground,maxW*fit/tall,maxH*fit/tall,pet.look(),78,false,false);
+  const int fit=min(tall,min(maxW*standing.h/(right-left),maxH*5/4*standing.h/h));
+  maxW=maxW*fit/tall;
+  maxH=maxH*fit/tall;
+  // The middle of that room goes to x, so a long body does not slide under the panels.
+  x-=(left+right-a.w)*pocket::View::fitHeight(standing,maxW,maxH)/(2*standing.h);
+  v.clip(frame,pmd.pal,a.w,a.h,standing,x,ground,maxW,maxH,pet.look(),78,false,false);
 }
 
 // Draws the companion at x with its feet on y, for the shared game screens.
 auto companionActor(pocket::View v, uint32_t now) {
   return [v,now](int x,int y,int size,int dir) mutable {
     int id=dir>0?PMD_WALKR:dir<0?PMD_WALKL:PMD_IDLE;
-    if(!pmd.has(id)){id=PMD_IDLE;y-=pet_motion::hop(now*2,size/10);}
+    if(!pmd.has(id)){id=PMD_IDLE;if(dir)y-=pet_motion::hop(now*2,size/10);}
     if(!pmd.has(id)){balls::portrait(v,thumbs.get(pet.speciesId),x,y-size/2,size);return;}
     const PmdAct &a=pmd.acts[id];
     const uint8_t *frame=a.data+pmdFrameAt(a,dir?now*2:now,true)*a.w*a.h;
@@ -2992,6 +3000,7 @@ void offerWildPrompt(uint32_t now, int16_t cand) {
   wildPromptShiny = rollShiny();
   wildPromptUntil = now + WILD_PROMPT_MS;
   scheduleNextWild(now);
+  lockTouchBrief();  // a finger already resting there must not start a fight
   sfxPlay(SFX_MENU);
 }
 
@@ -3692,7 +3701,7 @@ void openClock() {
 }
 
 void applyClock() {
-  if (!clockEdited) {  // the clock keeps its seconds
+  if (!clockEdited && rtcEpoch()) {  // the clock keeps its seconds
     clockOpen = false;
     markUiDirty();
     lockTouchBrief();
@@ -5986,6 +5995,9 @@ void drawPetPMD() {
     beh.t0 = 0;
   } else if (m == MOOD_SAD && pmd.has(PMD_HURT)) {
     act = PMD_HURT;
+  } else if (m == MOOD_EATING || m == MOOD_SAD) {  // no such clip without a card: stay put
+    act = PMD_IDLE;
+    beh.mode = 0;
   } else {
     // contento: el planificador decide (idle / paseo / gesto)
     if (deadlineReached(now, beh.until)) behNext();
