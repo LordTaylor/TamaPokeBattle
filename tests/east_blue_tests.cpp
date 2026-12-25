@@ -128,7 +128,21 @@ int main(int argc,char **argv) {
         won=s.turn.playerWon;
         assert(s.evolving()==(id==chopper && won && n%2==0));
         if (s.evolving()) render(s,1100,argc>1?argv[1]:nullptr,130+n);
+        // Resting on the roster keeps the stop; another hero starts from the beginning.
+        auto rested=s, other=s;
+        const bool last=s.complete();
+        rested.pause(); other.pause();
+        assert(rested.mode==Pick && rested.waiting()==!last);
+        render(rested,0,argc>1 && n==1 && won?argv[1]:nullptr,160+id);
+        other.select(1);
+        assert(!other.waiting());
+        other.advance();
+        assert(other.stage==0 && other.retries==0);
         s.advance();
+        rested.advance();
+        if (last) assert(rested.stage==0);
+        else assert(rested.mode==east::Fight && rested.stage==s.stage && rested.retries==s.retries &&
+                    rested.battle.enemy.level==s.battle.enemy.level && !rested.waiting());
         if (!won) assert(s.stage==n && s.mode==east::Fight);
       }
       if (!won) fprintf(stderr,"Unwinnable %d vs %d\n",id,s.rival());

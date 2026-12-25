@@ -212,9 +212,14 @@ bool adventureStep(int by) {
 
 bool adventureBack() {
   if (advMode == ADV_HUB) return false;
-  // A tired pet can leave between duels, sleep and carry on from the same stop.
-  const bool resting = voyage.mode == east::Result && !pet.restedForWildBattle();
-  if (advMode == ADV_EAST && voyage.mode != east::Pick && !resting) { voyage = {}; return true; }
+  if (advMode == ADV_EAST && voyage.mode != east::Pick) {
+    // Between duels the voyage waits on the roster: the pet can sleep, or a character can join the team.
+    if (voyage.mode == east::Result) voyage.pause();
+    else voyage = {};
+    advNotice = W_COUNT;
+    cardDirty = true;
+    return true;
+  }
   advMode = advMode == ADV_LEADER ? ADV_LEAGUE : advMode == ADV_HATCHED ? ADV_EGG : ADV_HUB;
   advNotice = W_COUNT;
   cardDirty = true;
@@ -255,7 +260,7 @@ void adventureTap(int16_t x, int16_t y) {
       for (int i = 0; i < 6; i++) {
         if (!advui::hub[i].hit(x, y)) continue;
         advMode = target[i];
-        if (advMode == ADV_EAST && voyage.mode != east::Result) voyage = {};
+        if (advMode == ADV_EAST && voyage.mode == east::Fight) voyage = {};
         advRegion = adventure.region();
         advPage = 0;
         sfxPlay(SFX_MENU);

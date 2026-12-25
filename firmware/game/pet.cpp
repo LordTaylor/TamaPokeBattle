@@ -1151,7 +1151,7 @@ bool Pet::feedSnack(uint8_t dish) {
   const auto &r = snacks::recipes[dish];
   fullness = clamp100(fullness + r.food);
   joy = clamp100(joy + r.joy);
-  if (energy < SNACK_ENERGY_CAP) energy = min((int)SNACK_ENERGY_CAP, energy + r.energy);
+  energy += snacks::energyGain(energy, r.energy, SNACK_ENERGY_CAP);
   eatUntil = millis() + EAT_ANIM_MS;
   registerCare();
   noteDailyGoal(DAILY_GOAL_CARE, 1);

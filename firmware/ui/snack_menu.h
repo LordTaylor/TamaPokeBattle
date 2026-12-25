@@ -46,7 +46,7 @@ inline void dish(View v,int id,int x,int y) {
   }
 }
 template<class LegacyIcon>
-void draw(View v,bool berries,bool known,int fav,LegacyIcon icon){
+void draw(View v,bool berries,bool known,int fav,uint8_t energy,uint8_t cap,LegacyIcon icon){
   v.scene(false,true);
   pages::heading(v,berries?W(W_BERRIES):W(W_SNACKS));
   const char *names[]={"Buddy-Buddy Poffin","Onigiri",W(W_MUFFIN),W(W_WATER_DRINK)};
@@ -58,6 +58,7 @@ void draw(View v,bool berries,bool known,int fav,LegacyIcon icon){
     if(berries)icon(i,x,y+39);else dish(v,i,x,y+39);
     v.label(x,y+79,148,21,berries?old[i]:names[i],ink);
     Recipe a=berries?(i==3?Recipe{10,12,0}:loved?Recipe{35,10,0}:Recipe{25,0,0}):recipes[i];
+    a.energy=energyGain(energy,a.energy,cap);  // the tile promises only what the pet will get
     char line[52];
     snprintf(line,sizeof line,"%s +%d",a.food?W(W_SATIETY):W(W_POWER_FOOD),a.food?a.food:a.energy);
     v.label(x,y+102,145,16,line,ink);

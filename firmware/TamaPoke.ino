@@ -2618,7 +2618,7 @@ void render() {
     if (deadlineReached(millis(),feedMenuUntil) || pet.sleeping || pet.isEgg() || pet.ceremony || choiceKind || confirmUntil) feedMenuUntil=0;
     else {
       pocket::View v{gfx->getFramebuffer()};
-      snacks::draw(v,berryPage,pet.berryKnown,pet.speciesId%3,[](int i,int x,int y){
+      snacks::draw(v,berryPage,pet.berryKnown,pet.speciesId%3,pet.energy,Pet::SNACK_ENERGY_CAP,[](int i,int x,int y){
         drawMap(i==0?SPR_ICON_FOOD:i==1?SPR_ICON_BERRY_B:i==2?SPR_ICON_BERRY_G:SPR_ICON_CANDY,16,x-24,y-24,3,false);
       });
       flushStampedFrame();
