@@ -215,7 +215,11 @@ async function withBoard(work, where = 'backup') {
     else await work(board, info, old);
   } catch (error) {
     console.warn(error);  // the texts below leave out the technical reason
-    show(...explain(error));
+    const text = explain(error);
+    // a game cut off by an interrupted update keeps restarting, and BOOT keeps it still
+    const stuck = where === 'update' && ['disconnected', 'port'].includes(error.code);
+    show(...(stuck ? [`${text[0]} If the game does not start, hold BOOT while you plug in the cable, then click Update again.`,
+      `${text[1]} Jeśli gra się nie uruchamia, przytrzymaj BOOT podczas podłączania kabla i jeszcze raz kliknij „Aktualizuj”.`] : text));
   } finally {
     await board?.close();
     $(`${place}-progress`).hidden = true;

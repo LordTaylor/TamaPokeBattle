@@ -1,5 +1,6 @@
 // node --test tests/update_page_test.mjs
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { Board } from '../web/pages/backup.js';
@@ -25,7 +26,7 @@ function fakeTool({ chip = 'ESP32-S3', table, failWrite = false, noBoot = false 
   class ESPLoader {
     chip = { CHIP_NAME: chip };
     async main() { if (noBoot) throw new Error('no sync'); }
-    async readFlash(at, size) { return memory.slice(at, at + size); }
+    async flashMd5sum(at, size) { return createHash('md5').update(memory.subarray(at, at + size)).digest('hex'); }
     async eraseFlash() { log.push('ERASED'); memory.fill(0xFF); }
     async writeFlash(options) {
       if (options.eraseAll) await this.eraseFlash();

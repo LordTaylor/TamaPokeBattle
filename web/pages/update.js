@@ -4,6 +4,8 @@ import { BackupError } from './backup.js';
 
 const PARTITIONS = 0x8000;
 const SECTOR = 4096;
+// MD5 of the released partition table; a test compares it with the image
+const LAYOUT = { size: 3072, md5: 'ba686c6c6fdf2b963448683d5bbd8380' };
 // [start, end) of what belongs to the player: the save (nvs), then the Pokebox with the backup slots
 const SAVED = [[0x9000, 0xE000], [0x610000, 0x710000]];
 const pause = ms => new Promise(done => setTimeout(done, ms));
@@ -44,7 +46,6 @@ export async function loadImages(url, get = fetch) {
 export async function flash(port, images, lib, progress = () => {}) {
   const transport = new lib.Transport(port);
   const loader = new lib.ESPLoader({ transport, baudrate: 115200, enableTracing: false });
-  const layout = images.find(i => i.address === PARTITIONS).data;
   let connected = false;
   try {
     try {
@@ -56,13 +57,12 @@ export async function flash(port, images, lib, progress = () => {}) {
     if (loader.chip.CHIP_NAME !== 'ESP32-S3') throw new BackupError('wrong-chip', loader.chip.CHIP_NAME);
     let present;
     try {
-      present = await loader.readFlash(PARTITIONS, layout.length);
+      present = await loader.flashMd5sum(PARTITIONS, LAYOUT.size);  // reading the flash itself can hang on some computers
     } catch (error) {
       throw new BackupError('bootloader', error?.message);
     }
-    await pause(200);  // the checksum that ends a read must arrive before the next command, which clears the input
     // another layout keeps its data elsewhere, so writing could hit it
-    if (present.length !== layout.length || !present.every((b, i) => b === layout[i])) throw new BackupError('layout');
+    if (present !== LAYOUT.md5) throw new BackupError('layout');
     const files = images.filter(i => i.address !== PARTITIONS);  // the same table is there already
     const total = files.reduce((sum, f) => sum + f.data.length, 0);
     try {
