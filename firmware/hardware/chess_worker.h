@@ -20,6 +20,7 @@ private:
   struct Shared;
   Shared *shared = nullptr;
   uint32_t ticket = 0;
+  bool beginIn(uint32_t memory);
   static void destroy(Shared *s);
   static void task(void *arg);
 };

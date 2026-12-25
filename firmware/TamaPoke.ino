@@ -289,6 +289,7 @@ bool rollShiny();
 void lockTouchBrief(uint16_t ms = 160);
 void handleTouch();
 void closeChess();
+void renderChess();
 void chessTouch(bool pressed, int16_t x, int16_t y, uint32_t now);
 void turnGameMenu(uint8_t page);
 void typeText(char *buf, size_t len, const DexEntry &d);
@@ -1731,7 +1732,10 @@ void chessEvent(chessui::Game::Event event) {
     case Game::Tapped: case Game::Picked: sfxPlay(SFX_TAP); break;
     case Game::Moved: sfxPlay(SFX_MENU); break;
     case Game::Replied: sfxPlay(chessGame->match.check() ? SFX_DENY : SFX_MENU); break;
-    case Game::Finished: rewardChess(); break;
+    case Game::Finished:
+      renderChess();  // show the last move first, saving the reward can take a moment
+      rewardChess();
+      break;
     case Game::Again:
       chessGame->start((chess::Level)gameLevel, esp_random() | 1);
       lockTouchBrief(220);
@@ -1749,8 +1753,10 @@ void chessTouch(bool pressed, int16_t x, int16_t y, uint32_t now) {
   wasPressed = pressed;
   if (began) {
     swallowGesture = dimStage > 0;  // the first touch only wakes the screen
-    tXl = x;
-    tYl = y;
+    tX0 = tXl = x;
+    tY0 = tYl = y;
+    tStart = now;  // the hold that wakes a dark screen measures from here
+    holdFired = false;
   }
   if (pressed || ended) lastInteract = now;
   if (swallowGesture) return;

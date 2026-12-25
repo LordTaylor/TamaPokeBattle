@@ -4,7 +4,7 @@
 
 namespace chessui {
 using pocket::Rect;
-constexpr int CELL = 40, SNAP = 30;
+constexpr int CELL = 40, SNAP = 30, DRAG = 14;
 constexpr Rect board{73, 73, 8 * CELL, 8 * CELL};
 constexpr Rect lowButton{163, 402, 140, 42};
 constexpr Rect leaveYes{83, 244, 142, 54}, leaveNo{241, 244, 142, 54};
@@ -52,6 +52,8 @@ public:
     const chess::Square own = squareAt(x, y);
     if (!match.canReach(own) && own != match.selected() && match.select(own)) {
       grabbed = true;
+      pressX = x;
+      pressY = y;
       setAim(own);
       dirty = true;
       return Picked;
@@ -59,20 +61,25 @@ public:
     setAim(aim(x, y));
     return Nothing;
   }
-  void drag(int x, int y) { if (onBoard) setAim(aim(x, y)); }
+  void drag(int x, int y) {
+    if (!onBoard || resting(x, y)) return;
+    grabbed = false;  // a real drag from here on, even when it comes back
+    setAim(aim(x, y));
+  }
   Event release(int x, int y) {
     const uint8_t pressed = held;
     held = None;
     if (pressed != None) return pressed == buttonAt(x, y) ? click(pressed) : Nothing;
     if (!onBoard) return Nothing;
+    drag(x, y);
     const chess::Square target = aim(x, y);
-    const bool lifted = grabbed;
+    const bool pickedUp = grabbed;
     cancelTouch();
     dirty = true;
+    if (pickedUp) return Nothing;
     if (match.play(target)) return match.phase() == chess::Phase::Finished ? finished() : Moved;
     if (target != match.selected() && match.select(target)) return Picked;
-    // Letting go of a piece that was just picked up keeps it selected.
-    if (!lifted) match.deselect();
+    match.deselect();
     return Nothing;
   }
   void cancelTouch() {
@@ -124,7 +131,8 @@ public:
 private:
   enum Button : uint8_t { None, Low, Yes, No, Retry, Exit, Promote };  // Promote + index
   bool asksToLeave = false, showsResult = false;
-  bool onBoard = false, grabbed = false;  // finger on the board, on a piece it has just selected
+  bool onBoard = false, grabbed = false;  // finger on the board, still on a piece it has just selected
+  int pressX = 0, pressY = 0;
   bool waiting = false, replied = false;
   uint8_t held = None;
   chess::Square aimed = chess::NO_SQUARE;
@@ -140,6 +148,11 @@ private:
     asksToLeave = false;
     cancelTouch();
     return Finished;
+  }
+  // A tap that only wobbles must select the piece, not move it.
+  bool resting(int x, int y) const {
+    const int dx = x - pressX, dy = y - pressY;
+    return grabbed && dx * dx + dy * dy < DRAG * DRAG;
   }
   void setAim(chess::Square s) {
     if (s != aimed) dirty = true;
