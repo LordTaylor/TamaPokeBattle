@@ -46,6 +46,7 @@
 #include "audio.h"
 #include "battle.h"
 #include "battle_anim.h"
+#include "pet_motion.h"
 #include "pocket_ui.h"
 #include "ball_picker.h"
 #include "pocket_pages.h"
@@ -80,7 +81,7 @@ chess::Level chessLevel=chess::Normal;
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.48.0-east-blue"
+#define FW_VERSION "1.49.0-east-blue"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -717,7 +718,8 @@ bool lightSleepAllowed(uint32_t now) {
   if (!screenOff && now - lastInteract < 1500UL) return false;
   if (wasPressed || gTouchIrq || deadlineActive(now, ignoreTouchUntil)) return false;
   const bool chessWaits = chessOpen() && !chessGame->thinking();  // an idle game may sleep between touches
-  if ((gameOpen && !chessWaits) || battleOpen || bathUntil) return false;
+  const bool gameWaits = gameOpen && !chessOpen() && arcade.phase != training::Playing;
+  if ((gameOpen && !chessWaits && !gameWaits) || battleOpen || bathUntil) return false;
   if (pet.awaitingStarter() || feedMenuUntil || confirmUntil || choiceKind || wildPromptUntil || petEventUntil) return false;
   if (pet.evolving() || pet.ceremony || pet.eating() || pet.showHeart()) return false;
   if (galleryOpen || cardOpen || (kbOpen && !screenOff) || clockOpen || helpOpen || gameMenuOpen) return false;  // zgaszony ekran z otwarta klawiatura (nick) tez spi
@@ -2850,15 +2852,43 @@ void drawGameScene() {
   gfx->fillRect(0, hor, 466, 466 - hor, soil);
 }
 
+// Every clip keeps the size of the standing pose, so a creature does not grow when it walks or lies down.
+// Only a clip much longer or taller than that pose is made smaller, the same for all its frames.
+void drawPetClip(pocket::View v, uint8_t act, const uint8_t *frame, int x, int ground, int maxW, int maxH) {
+  const PmdAct &a=pmd.acts[act],&idle=pmd.acts[PMD_IDLE];
+  if (act==PMD_IDLE || !idle.frames) {
+    v.sprite(frame,pmd.pal,a.w,a.h,x,ground,maxW,maxH,pet.look());
+    return;
+  }
+  const pocket::Rect standing=pocket::View::opaque(idle.data,idle.w,idle.h);
+  if (!standing.w) return;
+  int left=a.w,right=0,h=1;  // the room the whole clip takes
+  for (int i=0;i<a.frames;i++) {
+    const pocket::Rect in=pocket::View::opaque(a.data+i*a.w*a.h,a.w,a.h);
+    if (!in.w) continue;
+    left=min(left,(int)in.x);
+    right=max(right,(int)(in.x+in.w));
+    h=max(h,(int)in.h);
+  }
+  if (right<=left) return;
+  const int tall=pocket::View::fitHeight(standing,maxW,maxH);
+  const int fit=min(tall,min(maxW*standing.h/(right-left),maxH*5/4*standing.h/h));
+  maxW=maxW*fit/tall;
+  maxH=maxH*fit/tall;
+  // The middle of that room goes to x, so a long body does not slide under the panels.
+  x-=(left+right-a.w)*pocket::View::fitHeight(standing,maxW,maxH)/(2*standing.h);
+  v.clip(frame,pmd.pal,a.w,a.h,standing,x,ground,maxW,maxH,pet.look(),78,false,false);
+}
+
 // Draws the companion at x with its feet on y, for the shared game screens.
 auto companionActor(pocket::View v, uint32_t now) {
   return [v,now](int x,int y,int size,int dir) mutable {
     int id=dir>0?PMD_WALKR:dir<0?PMD_WALKL:PMD_IDLE;
-    if(!pmd.has(id))id=PMD_IDLE;
+    if(!pmd.has(id)){id=PMD_IDLE;if(dir)y-=pet_motion::hop(now*2,size/10);}
     if(!pmd.has(id)){balls::portrait(v,thumbs.get(pet.speciesId),x,y-size/2,size);return;}
     const PmdAct &a=pmd.acts[id];
     const uint8_t *frame=a.data+pmdFrameAt(a,dir?now*2:now,true)*a.w*a.h;
-    v.sprite(frame,pmd.pal,a.w,a.h,x,y,size,size,pet.look());
+    drawPetClip(v,id,frame,x,y,size,size);
   };
 }
 
@@ -2970,6 +3000,7 @@ void offerWildPrompt(uint32_t now, int16_t cand) {
   wildPromptShiny = rollShiny();
   wildPromptUntil = now + WILD_PROMPT_MS;
   scheduleNextWild(now);
+  lockTouchBrief();  // a finger already resting there must not start a fight
   sfxPlay(SFX_MENU);
 }
 
@@ -3670,7 +3701,7 @@ void openClock() {
 }
 
 void applyClock() {
-  if (!clockEdited) {  // the clock keeps its seconds
+  if (!clockEdited && rtcEpoch()) {  // the clock keeps its seconds
     clockOpen = false;
     markUiDirty();
     lockTouchBrief();
@@ -5575,6 +5606,7 @@ void drawCeremony() {
       x = CX + (int)(4 * sinf(now * 0.04f));
     } else {                               // se aleja despacio y se desvanece
       act = pmd.has(PMD_WALKL) ? PMD_WALKL : PMD_IDLE;
+      if (act == PMD_IDLE) y -= pet_motion::hop(now, 14);
       x = CX - (int)(((t - 0.30f) / 0.70f) * (CX + 120));
       fade = (t > 0.6f) && ((now / 160) % 2 == 0);  // parpadea hacia la silueta
     }
@@ -5605,6 +5637,7 @@ void drawCeremony() {
     act = pmd.has(PMD_POSE) ? PMD_POSE : (pmd.has(PMD_NOD) ? PMD_NOD : PMD_IDLE);
   } else {                                 // se aleja por la derecha
     act = pmd.has(PMD_WALKR) ? PMD_WALKR : PMD_IDLE;
+    if (act == PMD_IDLE) y -= pet_motion::hop(now, 14);
     x = CX + (int)(((t - 0.45f) / 0.55f) * (CX + 140));
   }
   drawPmdAct(act, x, y, now, true, false, 5);
@@ -5915,7 +5948,7 @@ void behNext() {
   beh.t0 = now;
   int r = random(100);
   uint8_t walkChance = (currentDayPhase() == 3) ? 10 : 35;
-  if (r < walkChance && (pmd.has(PMD_WALKL) || pmd.has(PMD_WALKR))) {
+  if (r < walkChance) {
     beh.mode = 1;  // paseo
     beh.targetX = 150 + random(176);
     beh.until = now + 15000;
@@ -5952,14 +5985,20 @@ void drawPetPMD() {
   PetMood m = pet.mood();
   uint8_t act;
   bool loop = true;
-  if (m == MOOD_SLEEPING && pmd.has(PMD_SLEEP)) {
-    act = PMD_SLEEP;
+  int lift = 0, shrink = 0;
+  if (m == MOOD_SLEEPING) {
+    act = pmd.has(PMD_SLEEP) ? PMD_SLEEP : PMD_IDLE;
     beh.mode = 0;
+    if (act == PMD_IDLE) shrink = pet_motion::breath(now);
   } else if (m == MOOD_EATING && pmd.has(PMD_EAT)) {
     act = PMD_EAT;
     beh.t0 = 0;
   } else if (m == MOOD_SAD && pmd.has(PMD_HURT)) {
     act = PMD_HURT;
+  } else if (m == MOOD_EATING || m == MOOD_SAD) {  // no such clip without a card: stay put
+    act = PMD_IDLE;
+    beh.mode = 0;
+    beh.until = now;
   } else {
     // contento: el planificador decide (idle / paseo / gesto)
     if (deadlineReached(now, beh.until)) behNext();
@@ -5971,6 +6010,7 @@ void drawPetPMD() {
       } else {
         beh.x += (d > 0 ? 3.0f : -3.0f);
         act = (d > 0) ? PMD_WALKR : PMD_WALKL;
+        if (!pmd.has(act)) lift = pet_motion::hop(now - beh.t0, 12);
       }
     } else {
       act = (beh.mode == 2) ? beh.act : PMD_IDLE;
@@ -5981,9 +6021,10 @@ void drawPetPMD() {
 
   const PmdAct &a=pmd.acts[act];
   if (!a.frames) return;
-  const uint8_t *frame=a.data+pmdFrameAt(a,now-beh.t0,loop || act==PMD_IDLE)*a.w*a.h;
+  const bool still = m == MOOD_SLEEPING && act == PMD_IDLE;
+  const uint8_t *frame=a.data+(still?0:pmdFrameAt(a,now-beh.t0,loop || act==PMD_IDLE))*a.w*a.h;
   int x=CX+((int)beh.x-CX)/6;
-  pocket::View{gfx->getFramebuffer()}.sprite(frame,pmd.pal,a.w,a.h,x,246,132,120,pet.look());
+  drawPetClip(pocket::View{gfx->getFramebuffer()},act,frame,x,246-lift,132-shrink,120-shrink);
 
   if (pet.showHeart()) drawMap(SPR_HEART, 32, x+25, 99, 1, false);
 }

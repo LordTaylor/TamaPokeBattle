@@ -922,7 +922,10 @@ bool Pet::chooseEastStarter(int id) {
   dropUnchosenHatch();
   // Initialize one fresh individual, without resetting player progress.
   starterPick=false;
-  return restore(makeFreshSlot(id,false,false,makeUid(),random(21),random(21),random(21)));
+  if (!restore(makeFreshSlot(id,false,false,makeUid(),random(21),random(21),random(21)))) return false;
+  registerSpecies(id);
+  save();
+  return true;
 }
 
 void Pet::hatch() {

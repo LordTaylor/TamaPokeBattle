@@ -1,4 +1,4 @@
-# TamaPoke East Blue 1.48.0
+# TamaPoke East Blue 1.49.0
 
 Wybierz **Baw się → minigra → Łatwy, Średni lub Trudny**. W każdej z pięciu gier masz trzy życia. Poziom zmienia tempo i wymaganą precyzję. Rekordy są wspólne.
 
@@ -11,6 +11,18 @@ Wybierz **Baw się → minigra → Łatwy, Średni lub Trudny**. W każdej z pi�
 W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w sprzątaniu i quizie typów. W menu jedzenia znajdziesz Buddy-Buddy Poffin, onigiri, muffinkę i wodę. Przesuń w lewo, żeby wybrać jagody.
 
 ![Poziomy](docs/pocket/Hearts.png) ![Jedzenie](docs/pocket/Snacks.png)
+
+## Nowość w 1.49.0
+
+- **Walki męczą stworka.** Dzika walka i pojedynek East Blue kosztują 15 energii, a każdy rzut kulą 10. Ucieczka niczego nie zwraca. Poniżej 25 energii stworek jest zbyt zmęczony i musi się przespać. Pusty pasek odnawia się we śnie w około 17 minut. Jedzenie podnosi energię najwyżej do 24, a cała drużyna ma jeden wspólny pasek. Liga i rajdy nic nie kosztują.
+- **Legendarne są rzadkie.** Trafiają się mniej więcej raz na sto dzikich spotkań.
+- **Ciosy widać w każdej walce.** Stworki atakują, obrywają i robią uniki.
+- **East Blue na wolności.** Luffy i pozostali trafiają się na wyprawach i mają swoją stronę w Pokédexie. W krainie East Blue, za Paldeą, spotkasz tylko ich.
+- **Chodzenie i spanie bez karty.** Każdy Pokémon, który ma takie rysunki, chodzi i śpi bez karty microSD. Pozostałe podskakują w ruchu i oddychają we śnie.
+- **Łatwiejsze menu i minigry.** Gra wybacza mniej dokładne dotknięcia, każda minigra tak samo się zaczyna, zatrzymuje i kończy, a gry mają obrazki.
+- **East Blue przez radio.** Luffy i pozostali mogą walczyć, chodzić na rajdy, wymieniać się i grać w szachy z drugą płytką. Do walk trenerów, rajdów i prezentów zaktualizuj obie płytki.
+
+Tych nowości nikt jeszcze nie sprawdził na prawdziwej płytce.
 
 ## Nowość w 1.48.0: szachy „Bardzo łatwe”
 
@@ -48,7 +60,7 @@ Wybierz **Baw się → strzałka w prawo → Szachy** i poziom. Grasz białymi. 
 
 ## East Blue
 
-Na ostatniej stronie wyboru krain, za Paldeą, dotknij żółtego wiersza **East Blue**. Dotknij portretu i potwierdź przyciskiem **Wybieram**, żeby rozpocząć opiekę. W trwającej grze użyj **Baw się → Przygoda → East Blue → Do drużyny**, potem przełącz postać w drużynie. Przy dobrej opiece Chopper może ewoluować na poziomach 5, 12 i 20. W wersji po 1.48.0 bohaterowie East Blue walczą, chodzą na rajdy, grają w szachy i wymieniają się przez radio tak jak Pokémony. Obie płytki muszą mieć tę samą wersję.
+Na ostatniej stronie wyboru krain, za Paldeą, dotknij żółtego wiersza **East Blue**. Dotknij portretu i potwierdź przyciskiem **Wybieram**, żeby rozpocząć opiekę. W trwającej grze użyj **Baw się → Przygoda → East Blue → Do drużyny**, potem przełącz postać w drużynie. Przy dobrej opiece Chopper może ewoluować na poziomach 5, 12 i 20. Od wersji 1.49.0 bohaterowie East Blue walczą, chodzą na rajdy, grają w szachy i wymieniają się przez radio tak jak Pokémony. Obie płytki muszą mieć tę samą wersję.
 
 ![Wybór i opieka nad Chopperem](docs/pocket/East-Care.png)
 
@@ -135,7 +147,7 @@ Na nowej płytce kliknij **Zainstaluj na nowej płytce**. Wybierz port i poczeka
 
 ### Instalacja z pobranego archiwum
 
-Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.48.0-east-blue/TamaPoke-East-Blue-1.48.0.zip).
+Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.49.0-east-blue/TamaPoke-East-Blue-1.49.0.zip).
 Rozpakuj ZIP. W folderze z plikiem `index.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).
 Otwórz [instalator](http://127.0.0.1:8000/index.html) w Chrome lub Edge.
@@ -143,7 +155,8 @@ Zrób kopię zapisu i pozostaw opcję „Erase device” wyłączoną.
 Nowa gra zaczyna się po angielsku. Po wyborze startera i wpisaniu imienia
 przesuń ekran główny w dół i przełącz język na polski.
 
-Miniatury i podstawowe animacje działają bez karty. Opcjonalny pakiet microSD
+Miniatury, stanie, chodzenie i spanie działają bez karty. Opcjonalny pakiet microSD
+dodaje ataki, obrażenia, jedzenie i gesty. Pakiet
 z wydania na GitHubie rozpakuj do katalogu głównego karty po zabezpieczeniu
 dotychczasowych plików. Pliki mają leżeć bezpośrednio w folderze `mons`.
 
