@@ -141,7 +141,7 @@ int16_t galleryDetail = 0;  // dex en vista detalle, 0 = rejilla
 uint8_t galleryFilter = DEXF_ALL;  // DexFilter
 DexIndex galleryIndex;             // widoczne gatunki, przebudowa w renderGallery()
 uint8_t galleryRegion = 0;  // 0 = all, otherwise one-based region
-constexpr int GALLERY_REGION_COUNT=REGION_COUNT+1;
+constexpr int GALLERY_REGION_COUNT=AREA_COUNT+1;
 
 bool screenOff = false;       // pulsacion corta del boton PWR
 bool cardOpen = false;        // ficha del bicho (deslizar vertical)
@@ -646,6 +646,7 @@ void setup() {
   pokebox.begin();  // po petTeam.begin(): druzyna i aktywny sa zrodlem prawdy przy duplikatach
   adventure.begin();
   unsigned pbxDup = pokebox_transfer::reconcile(petTeam, pokebox);
+  pokebox_transfer::noteEastOwned(pet, petTeam, pokebox);  // saves from before East Blue joined the Pokedex
   Serial.printf("POKEBOX state=%u count=%u dup=%u\n", (unsigned)pokebox.state(), (unsigned)pokebox.count(), pbxDup);
   Serial.printf("SAVE %s spec=%d lv=%u wins=%u losses=%u streak=%u\n",
                 pet.saveLoadedFromNvs ? "loaded" : "created",
@@ -1153,7 +1154,7 @@ void handleSerial() {
     Serial.println("DONE");
   } else if (line.startsWith("SPEC ")) {
     int n = line.substring(5).toInt();
-    if (n >= 1 && n <= DEX_COUNT) {
+    if (n >= 1 && n <= PET_COUNT) {
       pet.prevSpeciesId = pet.speciesId;
       pet.speciesId = n;
       Serial.printf("especie #%d %s\n", n, DEX_TBL[n].name);
@@ -1218,8 +1219,8 @@ void handleSerial() {
   } else if (line == "WIPE") {
     wipeEverything();  // zapis gry na koncu: zanik zasilania nie zostawi starego Pokeboksu przy nowej grze
   } else if (line == "REG") {
-    Serial.printf("pokedex %u/%u:", pet.registeredCount(), DEX_COUNT);
-    for (int i = 1; i <= DEX_COUNT; i++)
+    Serial.printf("pokedex %u/%u:", pet.registeredCount(), PET_COUNT);
+    for (int i = 1; i <= PET_COUNT; i++)
       if (pet.isRegistered(i)) Serial.printf(" %d", i);
     Serial.println();
     Serial.println("DONE");
@@ -1228,7 +1229,7 @@ void handleSerial() {
     int split = line.indexOf(' ', 8);
     int n = line.substring(8, split < 0 ? line.length() : split).toInt();
     int shinyFlag = split < 0 ? 0 : line.substring(split + 1).toInt();
-    if (n >= 1 && n <= DEX_COUNT) {
+    if (n >= 1 && n <= PET_COUNT) {
       pet.prevSpeciesId = pet.speciesId;
       pet.speciesId = n;
       pet.shiny = shinyFlag != 0;
@@ -1242,7 +1243,7 @@ void handleSerial() {
     int split = line.indexOf(' ', 8);
     int source = line.substring(8, split < 0 ? line.length() : split).toInt();
     int target = split < 0 ? 0 : line.substring(split + 1).toInt();
-    if (source >= 1 && source <= DEX_COUNT) {
+    if (source >= 1 && source <= PET_COUNT) {
       pet.speciesId = source;
       pet.prevSpeciesId = -1;
       pet.sleeping = false;
@@ -1268,15 +1269,15 @@ void handleSerial() {
     }
     Serial.println("DONE");
   } else if (line == "CAUGHT") {
-    Serial.printf("caught %u/%u:", pet.caughtCount(), DEX_COUNT);
-    for (int i = 1; i <= DEX_COUNT; i++)
+    Serial.printf("caught %u/%u:", pet.caughtCount(), PET_COUNT);
+    for (int i = 1; i <= PET_COUNT; i++)
       if (pet.isCaught(i)) Serial.printf(" %d", i);
     Serial.println();
     Serial.println("DONE");
   } else if (line.startsWith("CAUGHT ")) {
     int n = line.substring(7).toInt();
-    if (n < 1 || n > DEX_COUNT) n = pet.speciesId;
-    if (n >= 1 && n <= DEX_COUNT) {
+    if (n < 1 || n > PET_COUNT) n = pet.speciesId;
+    if (n >= 1 && n <= PET_COUNT) {
       pet.registerCaught((int16_t)n);
       Serial.printf("caught #%d %s\n", n, DEX_TBL[n].name);
     }
@@ -1288,13 +1289,13 @@ void handleSerial() {
     if (split >= 0) shinyOverride = line.substring(split + 1).toInt() ? 1 : 0;
     startBattleWith((int16_t)n, pet.level(), shinyOverride);
     Serial.printf("battle #%d %s shiny=%d caught=%d\n", battleDex,
-                  (battleDex >= 1 && battleDex <= DEX_COUNT) ? DEX_TBL[battleDex].name : "?",
+                  (battleDex >= 1 && battleDex <= PET_COUNT) ? DEX_TBL[battleDex].name : "?",
                   battleShiny, pet.isCaught(battleDex));
     Serial.println("DONE");
   } else if (line == "BATTLE") {
     startBattleWith(0, 0, -1);
     Serial.printf("battle #%d %s caught=%d\n", battleDex,
-                  (battleDex >= 1 && battleDex <= DEX_COUNT) ? DEX_TBL[battleDex].name : "?",
+                  (battleDex >= 1 && battleDex <= PET_COUNT) ? DEX_TBL[battleDex].name : "?",
                   pet.isCaught(battleDex));
     Serial.println("DONE");
 #endif
@@ -1307,7 +1308,7 @@ void handleSerial() {
                   pet.fullness, pet.joy, pet.energy, pet.hygiene, pet.bond, pet.weight,
                   pet.atkStat(), pet.defStat(), pet.speStat(), pet.hat, pet.statsLocked());
     Serial.printf("dex=%u thumbs=%u pmd=%d team=%u/%u caught=%u lang=%u\n",
-                  DEX_COUNT, thumbs.count, pmd.loaded, petTeam.count(), TEAM_SIZE, pet.caughtCount(), (unsigned)gLang);
+                  PET_COUNT, thumbs.count, pmd.loaded, petTeam.count(), TEAM_SIZE, pet.caughtCount(), (unsigned)gLang);
     if (!pet.isEgg() && pet.speciesId >= 1 && pet.speciesId <= PET_COUNT) {
       BattleStats mine = petBattleStats();
       Serial.printf("pve=%u/%u/%u moves=%u/%u\n", mine.atk, mine.def, mine.spe,
@@ -2685,7 +2686,7 @@ void render() {
       pen.print(rar);
     }
     char reg[24];
-    snprintf(reg, sizeof(reg), T(S_POKEDEX_FMT), pet.registeredCount(), DEX_COUNT);
+    snprintf(reg, sizeof(reg), T(S_POKEDEX_FMT), pet.registeredCount(), PET_COUNT);
     pen.setTextColor(inkColor());
     pen.setTextSize(2);
     pen.setCursor(CX - strlen(reg) * 6, 348);
@@ -3779,7 +3780,7 @@ void maybeOfferWildEncounter(uint32_t now) {
   int16_t cand = rollWild();
   uint8_t phase = currentDayPhase();
   uint8_t chance = (phase == 3) ? 4 : (phase == 0 ? 7 : 8);
-  if (phase == 3 && cand >= 1 && cand <= DEX_COUNT) {
+  if (phase == 3 && cand >= 1 && cand <= PET_COUNT) {
     const DexEntry &d = DEX_TBL[cand];
     if (d.type1 == TYPE_GHOST || d.type2 == TYPE_GHOST ||
         d.type1 == TYPE_POISON || d.type2 == TYPE_POISON) chance = 8;
@@ -3892,7 +3893,7 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
   if (!canStartWildBattle(pet.isEgg(), pet.sleeping, pet.ceremony)) return;
   wildPromptUntil = 0;
   scheduleNextWild(millis());
-  if (forcedDex >= 1 && forcedDex <= DEX_COUNT) {
+  if (forcedDex >= 1 && forcedDex <= PET_COUNT) {
     battleDex = forcedDex;
     battleLevel = forcedLevel ? forcedLevel : wildLevelFor(pet.level(), (uint8_t)random(100));
   } else {
@@ -4866,7 +4867,7 @@ void renderCardProfile() {
     if(pet.favorite) balls::heart(view,balls::releaseActive.cx(),balls::releaseActive.cy()-2,20,balls::heartRed);
   }
   char known[56],frame[32],count[28];
-  snprintf(count,sizeof count,T(S_KNOWN_FMT),pet.knownDexCount(),DEX_COUNT);
+  snprintf(count,sizeof count,T(S_KNOWN_FMT),pet.knownDexCount(),PET_COUNT);
   snprintf(known,sizeof known,"%s   %s",T((StrId)(S_RANK_TRAINER+pet.collectionRank())),count);
   snprintf(frame,sizeof frame,T(S_FRAME_FMT),pet.collectionFrame+1,pet.unlockedCollectionFrameCount());
   view.label(CX,342,334,16,known,pocket::ink);
@@ -5041,7 +5042,7 @@ bool boxComesBefore(int16_t a, int16_t b) {
 
 uint16_t boxBuildList(int16_t *out) {
   uint16_t n = 0;
-  for (int16_t dex = 1; dex <= DEX_COUNT; dex++)
+  for (int16_t dex = 1; dex <= PET_COUNT; dex++)
     if (pet.isCaught(dex)) out[n++] = dex;
   for (uint16_t i = 1; i < n; i++) {
     int16_t v = out[i];
@@ -5062,7 +5063,7 @@ uint8_t boxPageCount() {
 }
 
 int16_t boxDexAt(uint16_t index) {
-  int16_t list[DEX_COUNT];
+  int16_t list[PET_COUNT];
   uint16_t n = boxBuildList(list);
   return index < n ? list[index] : 0;
 }
@@ -5081,9 +5082,9 @@ void renderCardBox() {
   bool pl=gLang==LANG_PL;
   v.scene(false,true);
   char title[48];
-  snprintf(title,sizeof title,"%s  %d/%d",W(W_SPECIES),pet.caughtCount(),DEX_COUNT);
+  snprintf(title,sizeof title,"%s  %d/%d",W(W_SPECIES),pet.caughtCount(),PET_COUNT);
   v.label(CX,46,263,23,title,pocket::gold);
-  snprintf(title,sizeof title,T(S_KNOWN_FMT),pet.knownDexCount(),DEX_COUNT);
+  snprintf(title,sizeof title,T(S_KNOWN_FMT),pet.knownDexCount(),PET_COUNT);
   v.label(185,84,200,16,title);
   snprintf(title,sizeof title,T(S_DEX_GOAL_FMT),pet.nextDexGoal());
   v.label(185,106,200,16,title,pocket::mint);
@@ -5098,14 +5099,15 @@ void renderCardBox() {
     return;
   }
   v.button(balls::sortBox,pl?(boxSort==0?"Numer":boxSort==1?"Żywioł":"Opieka"):boxSortLabel(),pocket::ice,16);
-  int16_t list[DEX_COUNT];
+  int16_t list[PET_COUNT];
   int n=boxBuildList(list);
   for(int i=0;i<BOX_ROWS && boxPage*BOX_ROWS+i<n;++i) {
     int id=list[boxPage*BOX_ROWS+i];
     char types[40];
     typeText(types,sizeof types,DEX_TBL[id]);
-    char name[36];
-    snprintf(name,sizeof name,"#%03d %s",NATIONAL_ID[id],dexName(id));
+    char name[36],number[8];
+    dexNumber(number,id);
+    snprintf(name,sizeof name,"%s %s",number,dexName(id));
     balls::entry(v,i,thumbs.get(id),name,types,pet.isRegistered(id));
   }
   if (boxPage) v.button(balls::prev,"<",pocket::ice,24);
@@ -6177,8 +6179,9 @@ void renderGallery() {
     bool reg = pet.isRegistered(galleryDetail);
     bool caught = pet.isCaught(galleryDetail);
     bool known = reg || caught;
-    char head[24];
-    snprintf(head, sizeof(head), "#%03d %s%s", NATIONAL_ID[galleryDetail],
+    char head[24], number[8];
+    dexNumber(number, galleryDetail);
+    snprintf(head, sizeof(head), "%s %s%s", number,
              pet.isShinyRegistered(galleryDetail) ? "*" : "", known ? dexName(galleryDetail) : "???");
     pen.setTextColor(known ? d.accent : UI_INK);
     pages::heading(v,head);

@@ -5,6 +5,7 @@
 
 #include "battle.h"
 #include "rarity.h"
+#include "catch_ring.h"
 #include "battle_moves.h"
 #include "dex.h"
 
@@ -152,29 +153,38 @@ static bool hasType(const DexEntry &entry, uint8_t type) {
 }
 
 static void testWildSpeciesUsesHatchablePoolWithRareLegendaries() {
-  int sizes[REGION_COUNT]={}, found[DEX_COUNT+1]={};
-  const int expected[]={151,100,135,107,143,71,84,85,7,101};
-  for(int n=0;n<DEX_COUNT;++n) {
+  int sizes[AREA_COUNT]={}, found[PET_COUNT+1]={};
+  const int expected[]={151,100,135,107,143,71,84,85,7,101,10};
+  for(int n=0;n<PET_COUNT;++n) {
     ++found[pickWildSpecies(n*100)];
     ++found[pickWildSpecies(n*100+25)];
     ++found[pickWildSpecies(n*100+99)];
   }
-  for(int i=1;i<=DEX_COUNT;++i) {
+  for(int i=1;i<=PET_COUNT;++i) {
     int membership=0;
-    for(int r=0;r<REGION_COUNT;++r) if(inRegion(i,r+1)) { ++sizes[r]; ++membership; }
+    for(int r=0;r<AREA_COUNT;++r) if(inRegion(i,r+1)) { ++sizes[r]; ++membership; }
     EXPECT_EQ(membership,1);
-    EXPECT_EQ(found[i]>0,DEX_TBL[i].rarity!=R_EVO);
+    EXPECT_EQ(found[i]>0,rarityOf(i)!=R_EVO);
   }
-  for(int r=0;r<REGION_COUNT;++r) {
+  for(int r=0;r<AREA_COUNT;++r) {
     EXPECT_EQ(sizes[r],expected[r]);
-    for(auto id:regions[r].starters) EXPECT_TRUE(id>=1 && id<=DEX_COUNT);
+    for(auto id:regions[r].starters) EXPECT_TRUE(id>=1 && id<=PET_COUNT && wildCatchEligible(id));
+  }
+  char number[8];
+  dexNumber(number,387);
+  EXPECT_TRUE(!strcmp(number,"#656"));
+  dexNumber(number,PET_COUNT);
+  EXPECT_TRUE(!strcmp(number,"EB10"));
+  for(int id : {0,-1,PET_COUNT+1}) {
+    dexNumber(number,id);
+    EXPECT_TRUE(!strcmp(number,"#000") && !inRegion(id,0) && !inRegion(id,AREA_COUNT));
   }
   EXPECT_EQ(NATIONAL_ID[387],656);
   EXPECT_EQ(NATIONAL_ID[396],387);
   int legendary = 0;
   for (uint8_t roll = 0; roll < 100; roll++) {
     int16_t dex = pickWildSpecies(roll);
-    EXPECT_TRUE(dex >= 1 && dex <= DEX_COUNT);
+    EXPECT_TRUE(dex >= 1 && dex <= PET_COUNT);
     EXPECT_EQ(rarityOf(dex), wildRarityFor(roll));
     legendary += rarityOf(dex) == R_LEGENDARIO;
   }
@@ -193,15 +203,16 @@ static void testUltraBeastsAreDrawnAsLegendaries() {
   EXPECT_TRUE(!strcmp(DEX_TBL[775].name, "NIHILEGO") && !strcmp(DEX_TBL[785].name, "POIPOLE"));
   EXPECT_TRUE(!strcmp(DEX_TBL[788].name, "BLACEPHALON") && !strcmp(DEX_TBL[982].name, "RAGING-BOLT"));
   EXPECT_EQ(rarityOf(0), R_EVO);
-  EXPECT_EQ(rarityOf(DEX_COUNT + 1), R_EVO);
+  for (int id = EAST_FIRST; id <= PET_COUNT; ++id) EXPECT_EQ(rarityOf(id), id <= 991 ? R_RARO : R_EVO);
+  EXPECT_EQ(rarityOf(PET_COUNT + 1), R_EVO);
 }
 
 static void testNightWildSpeciesPreferGhostPoisonBug() {
   for (uint8_t roll = 0; roll < 100 - WILD_LEGENDARY_PCT; roll++) {
     int16_t dex = pickWildSpecies(roll, 3);
-    EXPECT_TRUE(dex >= 1 && dex <= DEX_COUNT);
+    EXPECT_TRUE(dex >= 1 && dex <= PET_COUNT);
     const DexEntry &entry = DEX_TBL[dex];
-    EXPECT_TRUE(entry.rarity == R_COMUN || entry.rarity == R_RARO);
+    EXPECT_TRUE(rarityOf(dex) == R_COMUN || rarityOf(dex) == R_RARO);
     EXPECT_TRUE(hasType(entry, TYPE_GHOST) || hasType(entry, TYPE_POISON) ||
                 hasType(entry, TYPE_BUG));
   }

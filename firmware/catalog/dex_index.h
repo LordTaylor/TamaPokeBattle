@@ -13,7 +13,7 @@ public:
   template <class Collection>
   void build(const Collection &pet, uint8_t region, DexFilter filter) {
     count_ = known_ = total_ = 0;
-    for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
+    for (int16_t dex = 1; dex <= PET_COUNT; dex++) {
       if (!inRegion(dex, region)) continue;
       const bool raised = pet.isRegistered(dex), caught = pet.isCaught(dex);
       total_++;
@@ -34,6 +34,6 @@ public:
   int16_t at(int index) const { return index >= 0 && index < count_ ? ids_[index] : 0; }  // 0 = brak
 
 private:
-  int16_t ids_[DEX_COUNT];
+  int16_t ids_[PET_COUNT];
   uint16_t count_ = 0, known_ = 0, total_ = 0;
 };

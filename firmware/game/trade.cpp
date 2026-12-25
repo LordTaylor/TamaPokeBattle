@@ -135,14 +135,12 @@ void Trade::apply() {
   if(!trial) {
     if(!(j.index==FROM_BOX?swapInBox():swapInTeam())) { phase=Error; return; }
     // Register the collection entry without a wild catch reward.
-    // East Blue has no Pokedex entry, so there is no bit for it.
-    int id=j.other.speciesId-1;
     auto &pet=team.pet;
-    const bool listed=!eastPet(j.other.speciesId);
-    if(listed) pet.dexCaught[id/8]|=1<<(id%8);
-    if(listed && (j.other.flags&SLOT_FLAG_SHINY)) pet.dexShinyReg[id/8]|=1<<(id%8);
+    pet.markDex(DEX_CAUGHT,j.other.speciesId);
+    if(j.other.flags&SLOT_FLAG_SHINY) pet.markDex(DEX_SHINY,j.other.speciesId);
     if(team.store().putBytes("dexcgt",pet.dexCaught,sizeof pet.dexCaught)!=sizeof pet.dexCaught ||
-       team.store().putBytes("dexsh",pet.dexShinyReg,sizeof pet.dexShinyReg)!=sizeof pet.dexShinyReg) {
+       team.store().putBytes("dexsh",pet.dexShinyReg,sizeof pet.dexShinyReg)!=sizeof pet.dexShinyReg ||
+       !pet.saveEastDex()) {
       phase=Error;
       return;
     }

@@ -9,7 +9,7 @@ enum Sort : uint8_t { SORT_NUMBER, SORT_LEVEL, SORT_NAME, SORT_RECENT, SORT_COUN
 
 // 0 = wszystkie, 1 = ulubione, 2 = shiny, dalej kolejne krainy
 constexpr uint8_t FILTER_ALL = 0, FILTER_FAVORITE = 1, FILTER_SHINY = 2, FILTER_REGION = 3;
-constexpr uint8_t FILTER_COUNT = FILTER_REGION + REGION_COUNT;
+constexpr uint8_t FILTER_COUNT = FILTER_REGION + AREA_COUNT;
 
 using NameOf = const char *(*)(const PetSlot &);
 

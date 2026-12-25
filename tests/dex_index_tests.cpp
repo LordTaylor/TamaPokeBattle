@@ -18,10 +18,10 @@ int main() {
 
   FakeCollection pet;
   index.build(pet, 0, DEXF_ALL);
-  CHECK(index.count() == DEX_COUNT && index.total() == DEX_COUNT && index.known() == 0);
-  CHECK(index.pages() == (DEX_COUNT + 15) / 16);
-  CHECK(index.at(0) == 1 && index.at(DEX_COUNT - 1) == DEX_COUNT);
-  CHECK(index.at(DEX_COUNT) == 0 && index.at(-1) == 0);
+  CHECK(index.count() == PET_COUNT && index.total() == PET_COUNT && index.known() == 0);
+  CHECK(index.pages() == (PET_COUNT + 15) / 16);
+  CHECK(index.at(0) == 1 && index.at(PET_COUNT - 1) == PET_COUNT);
+  CHECK(index.at(PET_COUNT) == 0 && index.at(-1) == 0);
 
   index.build(pet, 0, DEXF_CAUGHT);
   CHECK(index.count() == 0 && index.pages() == 1 && index.at(0) == 0);
@@ -31,7 +31,7 @@ int main() {
   pet.shiny = {7};
   // kazdy gatunek jest albo odkryty, albo brakujacy, w kazdej krainie; krainy razem daja caly katalog
   int sum = 0;
-  for (int region = 0; region <= REGION_COUNT; region++) {
+  for (int region = 0; region <= AREA_COUNT; region++) {
     index.build(pet, region, DEXF_MISSING);
     CHECK(index.count() + index.known() == index.total());
     for (int i = 0; i < index.count(); i++) {
@@ -41,18 +41,20 @@ int main() {
     }
     if (region) sum += index.total();
   }
-  CHECK(sum == DEX_COUNT);
+  CHECK(sum == PET_COUNT);
 
   index.build(pet, 1, DEXF_RAISED);
   CHECK(index.count() == 2 && index.at(0) == 1 && index.at(1) == 4 && index.known() == 3 && index.total() == 151);
   index.build(pet, 2, DEXF_CAUGHT);
   CHECK(index.count() == 1 && index.at(0) == 152 && index.known() == 1);
+  index.build(pet, AREA_COUNT, DEXF_ALL);
+  CHECK(index.count() == 10 && index.at(0) == EAST_FIRST && index.at(9) == PET_COUNT);
   index.build(pet, 0, DEXF_SHINY);
   CHECK(index.count() == 1 && index.at(0) == 7);
 
-  for (int d = 1; d <= DEX_COUNT; d++) pet.caught.insert(d);
+  for (int d = 1; d <= PET_COUNT; d++) pet.caught.insert(d);
   index.build(pet, 0, DEXF_MISSING);
-  CHECK(index.count() == 0 && index.known() == DEX_COUNT);
+  CHECK(index.count() == 0 && index.known() == PET_COUNT);
 
   if (failures) return 1;
   std::puts("dex_index_tests: OK");

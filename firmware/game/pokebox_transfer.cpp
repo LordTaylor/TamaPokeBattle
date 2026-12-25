@@ -13,6 +13,24 @@ uint16_t reconcile(const PetTeam &team, Pokebox &box) {
   return box.removeIf(inTeamOrActive, const_cast<PetTeam *>(&team));
 }
 
+void noteEastOwned(Pet &pet, const PetTeam &team, const Pokebox &box) {
+  bool changed = false;
+  auto note = [&](int16_t id, bool caught, bool shiny) {
+    if (!eastPet(id)) return;
+    for (DexMark mark : { caught ? DEX_CAUGHT : DEX_RAISED, DEX_SHINY }) {
+      if ((mark == DEX_SHINY && !shiny) || pet.dexMarked(mark, id)) continue;
+      pet.markDex(mark, id);
+      changed = true;
+    }
+  };
+  note(pet.speciesId, pet.caughtOrigin, pet.shiny);
+  for (uint8_t i = 0; i < TEAM_SIZE; i++)
+    if (team.occupied(i)) note(team.slot(i).speciesId, team.slot(i).flags & SLOT_FLAG_CAUGHT, team.slot(i).flags & SLOT_FLAG_SHINY);
+  for (uint16_t i = 0; i < PBX_CAPACITY; i++)
+    if (box.occupied(i)) note(box.at(i).speciesId, box.at(i).flags & SLOT_FLAG_CAUGHT, box.at(i).flags & SLOT_FLAG_SHINY);
+  if (changed) pet.saveEastDex();
+}
+
 Result stow(PetTeam &team, Pokebox &box, uint8_t teamIndex, bool busy) {
   if (!team.occupied(teamIndex)) return TR_BAD_INDEX;
   if (busy) return TR_BUSY;

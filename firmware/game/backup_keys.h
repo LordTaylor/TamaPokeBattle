@@ -68,6 +68,7 @@ constexpr BackupKey BACKUP_KEYS[] = {
   { "dexreg", BK_BLOB, 1, DEX_BITMAP_BYTES, BK_REJECT, true },
   { "dexsh", BK_BLOB, 1, DEX_BITMAP_BYTES, BK_REJECT, true },
   { "dexcgt", BK_BLOB, 1, DEX_BITMAP_BYTES, BK_REJECT, true },
+  { "dexeb", BK_BLOB, EAST_DEX_BYTES, EAST_DEX_BYTES, BK_REJECT, false },  // East Blue, bez niego gra odtworzy wpisy z posiadanych
   { "dxrew", BK_U8, 0, BK_U8_ANY, BK_CLAMP, false },
   { "dxrw2", BK_U16, 0, BK_U16_ANY, BK_CLAMP, false },
   // postep i rekordy
@@ -129,7 +130,7 @@ constexpr BackupKey BACKUP_KEYS[] = {
   { "thist", BK_BLOB, PVP_HISTORY_SIZE * sizeof(PvpHistoryEntry), PVP_HISTORY_SIZE * sizeof(PvpHistoryEntry), BK_REJECT, false },
   { PVP_BADGE_KEY, BK_BLOB, PVP_BADGE_BLOB_BYTES, PVP_BADGE_BLOB_BYTES, BK_REJECT, false },
   // podroze, inkubator, liga i album (adventure.cpp sprawdza wartosci przy wczytaniu)
-  { "trvl", BK_U8, 0, REGION_COUNT, BK_CLAMP, false },
+  { "trvl", BK_U8, 0, AREA_COUNT, BK_CLAMP, false },
   { "incub", BK_BLOB, sizeof(IncubatorEgg), sizeof(IncubatorEgg), BK_REJECT, false },
   { "bag2", BK_BLOB, BAG_COUNT, BAG_COUNT, BK_REJECT, false },
   { "owed", BK_BLOB, BAG_COUNT, BAG_COUNT, BK_REJECT, false },
