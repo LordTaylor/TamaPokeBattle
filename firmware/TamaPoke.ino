@@ -4953,11 +4953,7 @@ void renderExchange() {
     st==Trade::Error?(game.pending()?"Resume on both devices":"Save failed"):
     st==Trade::Ready?"Waiting for your friend":st>=Trade::Vote?"Saving, stay close":
     offer?"Check both codes":"Looking for a trainer";
-  v.label(CX,game.stuck()?296:310,350,21,msg,pocket::gold);
-  if(game.stuck()) {
-    v.label(CX,324,350,18,W(W_TRADE_ALONE),pocket::cream);
-    balls::holdButton(v,balls::accept,T(S_HOLD),releaseHold.percent(millis()));
-  }
+  v.label(CX,310,350,21,msg,pocket::gold);
   if(offer) v.button(balls::accept,pl?"Wymień":"Trade",pocket::mint);
   v.button(balls::cancel,pl?(st<Trade::Vote?"Anuluj":"Zamknij"):(st<Trade::Vote?"Cancel":"Close"),pocket::ice);
 }
@@ -5243,8 +5239,7 @@ static void releaseFromPokebox() {
 }
 
 const pocket::Rect *releaseTarget() {
-  if (exchangeGame.active()) return exchangeGame.stuck() ? &balls::accept : nullptr;
-  if (screenOff || kbOpen || party.active()) return nullptr;
+  if (screenOff || kbOpen || exchangeGame.active() || party.active()) return nullptr;
   if (cardOpen) {
     const bool team = cardPage == 10 && teamConfirmRelease && petTeam.occupied(teamSel);
     const bool box = cardPage == 11 && pbMode == PBM_DETAIL && pbConfirmRelease;
@@ -5257,13 +5252,6 @@ const pocket::Rect *releaseTarget() {
 
 // wywolywane tylko po pelnym przytrzymaniu przycisku z releaseTarget()
 void releaseConfirmed() {
-  if (exchangeGame.active()) {
-    const bool ok = exchangeGame.abandon();
-    teamCardReset();
-    cardDirty = true;
-    sfxPlay(ok ? SFX_TAP : SFX_DENY);
-    return;
-  }
   if (clockOpen) {
     restoreCopy();
     clockDirty = true;

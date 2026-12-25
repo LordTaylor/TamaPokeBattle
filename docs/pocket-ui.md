@@ -75,7 +75,6 @@ Regeln für jede Seite und jedes Minispiel:
 - **Kein versehentliches Verlassen.** Das Spielemenü schließt nur „Wróć“. Im Entscheidungsdialog zählt ein Druck neben die Tasten nicht als Antwort.
 
 - **Kein Tipp kostet ein Tier.** Ein vernachlässigtes Tier bittet um Futter und läuft nicht mehr weg. Freilassen verlangt weiterhin langes Halten.
-- **Keine Sackgasse beim Tausch.** Antwortet der Partner 45 s lang nicht mehr, beendet langes Halten einen gespeicherten Tausch. Das eigene Tier bleibt. Hat der Partner den Tausch schon gespeichert, behält er sein erhaltenes Tier ebenfalls, sein eigenes ist dann verloren. Deshalb zuerst gemeinsam „Wznów wymianę“ versuchen.
 
 Rekorde und Belohnungen nutzen dieselben Felder wie bisher, alte Spielstände bleiben gültig.
 
