@@ -18,6 +18,7 @@ W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w s
 - **Legendarne są rzadkie.** Trafiają się mniej więcej raz na sto dzikich spotkań.
 - **Ciosy widać w każdej walce.** Stworki atakują, obrywają i robią uniki.
 - **East Blue na wolności.** Luffy i pozostali trafiają się na wyprawach i mają swoją stronę w Pokédexie. W krainie East Blue, za Paldeą, spotkasz tylko ich.
+- **Chodzenie i spanie bez karty.** Każdy Pokémon, który ma takie rysunki, chodzi i śpi bez karty microSD. Pozostałe podskakują w ruchu i oddychają we śnie.
 - **Łatwiejsze menu i minigry.** Gra wybacza mniej dokładne dotknięcia, każda minigra tak samo się zaczyna, zatrzymuje i kończy, a gry mają obrazki.
 - **East Blue przez radio.** Luffy i pozostali mogą walczyć, chodzić na rajdy, wymieniać się i grać w szachy z drugą płytką. Do walk trenerów, rajdów i prezentów zaktualizuj obie płytki.
 
@@ -154,7 +155,8 @@ Zrób kopię zapisu i pozostaw opcję „Erase device” wyłączoną.
 Nowa gra zaczyna się po angielsku. Po wyborze startera i wpisaniu imienia
 przesuń ekran główny w dół i przełącz język na polski.
 
-Miniatury i podstawowe animacje działają bez karty. Opcjonalny pakiet microSD
+Miniatury, stanie, chodzenie i spanie działają bez karty. Opcjonalny pakiet microSD
+dodaje ataki, obrażenia, jedzenie i gesty. Pakiet
 z wydania na GitHubie rozpakuj do katalogu głównego karty po zabezpieczeniu
 dotychczasowych plików. Pliki mają leżeć bezpośrednio w folderze `mons`.
 

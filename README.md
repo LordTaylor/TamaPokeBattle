@@ -10,6 +10,7 @@
 - **Legendaries are rare.** About one wild meeting in a hundred is a legendary.
 - **Every battle shows blows.** Creatures lunge, get hit and dodge in wild, league, raid and trainer battles.
 - **East Blue in the wild.** Luffy and the others can be met and caught, and have their own Pokédex page. Travel to East Blue, after Paldea, to meet only them.
+- **Walking and sleeping without a card.** Every Pokémon with such artwork walks and sleeps on the board alone. The rest hop when they walk and breathe while they sleep.
 - **Easier menus and minigames.** Taps are more forgiving, every minigame starts, pauses and ends the same way, and each game has a picture.
 - **East Blue over radio.** Luffy and the others can battle, raid, trade and play chess with another board. Update both boards for trainer battles, raids and gifts.
 
@@ -110,7 +111,7 @@ Open the **[East Blue USB installer](https://lordtaylor.github.io/TamaPokeBattle
 1. Download and extract **TamaPoke-East-Blue-1.49.0.zip**. Use Chrome or Edge on a computer with internet access and a USB data cable.
 2. Open a terminal in the extracted folder containing `index.html`. Run `python3 -m http.server 8000 --bind 127.0.0.1` (Windows: `py -m http.server 8000 --bind 127.0.0.1`).
 3. Open [the local installer](http://127.0.0.1:8000/index.html), click **Install 1.49.0-east-blue**, and select the board. Wait for the restart, then stop the server with Ctrl+C.
-4. The built-in graphics work without a card. For more animations, extract [optional Pokémon animation pack](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.49.0-east-blue/TamaPoke-East-Blue-1.49.0-microSD.zip) to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
+4. Standing, walking and sleeping work without a card. For the other animations (attack, hurt, eating and gestures), extract [optional Pokémon animation pack](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.49.0-east-blue/TamaPoke-East-Blue-1.49.0-microSD.zip) to the card root so the files sit directly inside `/mons`. Back up existing files before replacing them. Insert the card with the board powered off.
 
 > **Updating?** Back up your game first. Keep **Erase device** unchecked and use the same 16 MB partition layout. On versions before 1.38 the backup holds only the active companion and progress, without the reserve team or trainer name. Save again after updating to get the full file. The older Gen 3 installer in `web/index.html` serves 1.36.2. Use **index.html** for this release.
 
