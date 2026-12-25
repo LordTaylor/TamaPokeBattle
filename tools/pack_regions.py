@@ -53,20 +53,27 @@ if __name__ == '__main__':
     build(args.sdcard, args.output)
 
 
-def idle(raw):
+BUILT_IN = (0, 1, 2, 3)  # idle, walk left, walk right, sleep
+
+
+def compact(raw):
+    """Keep only the clips that fit on the board without an SD card."""
     pos = 7 + 2*int.from_bytes(raw[5:7], 'little')
-    header = raw[:4] + bytes([1]) + raw[5:pos]
+    palette = raw[5:pos]
+    kept = {}
     for _ in range(raw[4]):
         action, w, h, count = raw[pos:pos+4]
         end = pos+4+count*(2+w*h)
-        if action == 0:
-            return header + raw[pos:end]
+        if action in BUILT_IN:
+            kept[action] = raw[pos:end]
         pos = end
-    raise ValueError('missing idle')
+    if pos != len(raw) or 0 not in kept:
+        raise ValueError('damaged sprite or missing idle')
+    return raw[:4] + bytes([len(kept)]) + palette + b''.join(kept.values())
 
 
 def embed(root, out):
-    """Include compact idle animations for play without an SD card."""
+    """Include standing, walking and sleeping for play without an SD card."""
     blob = bytearray()
     entries = []
     unique = {}
@@ -84,8 +91,8 @@ def embed(root, out):
         number = f'{i:03d}' if i <= 395 else f'{n:04d}'
         normal = base / f'p{number}.bin'
         shiny = base / f'ps{number}.bin'
-        add(idle(normal.read_bytes()))
-        add(idle((shiny if shiny.exists() else normal).read_bytes()))
+        add(compact(normal.read_bytes()))
+        add(compact((shiny if shiny.exists() else normal).read_bytes()))
     print('embedded size', len(blob), len(entries))
     table = b''.join(struct.pack('<III', *row) for row in entries)
     image = struct.pack('<4sIII', b'TWG1', len(entries), len(blob), zlib.crc32(table)) + table + blob

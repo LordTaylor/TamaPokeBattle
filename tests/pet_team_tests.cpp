@@ -703,6 +703,7 @@ static void eastCare() {
     EXPECT_TRUE(!p.chooseEastStarter(EAST_FIRST+7));
     EXPECT_TRUE(p.chooseEastStarter(id));
     EXPECT_TRUE(!p.isEgg() && !p.awaitingStarter() && p.uid);
+    EXPECT_TRUE(p.isRegistered(id));
     EXPECT_TRUE(!p.chooseEastStarter(EAST_FIRST));
     p.fullness=25; p.hygiene=30;
     p.feed(); p.clean(); p.caress();
