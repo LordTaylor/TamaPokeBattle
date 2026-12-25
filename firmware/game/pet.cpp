@@ -158,7 +158,8 @@ static uint8_t dropTo(uint8_t v, uint8_t d, uint8_t fl) {
 
 // A clock that jumped back must not stretch a trip: keep the time that was left.
 // The cap also frees creatures already stuck behind an old jump.
-void Pet::noteClock(uint32_t nowEpoch, uint32_t before) {
+void Pet::acceptClock(uint32_t nowEpoch, uint32_t before) {
+  unconfirmedClock = 0;
   lastSeenEpoch = nowEpoch;
   if (!nowEpoch || !expeditionEndEpoch) return;
   if (nowEpoch < before)
@@ -167,15 +168,29 @@ void Pet::noteClock(uint32_t nowEpoch, uint32_t before) {
   if (expeditionEndEpoch > latest) expeditionEndEpoch = latest;
 }
 
+// The loop reads the clock every 30 to 60 s. A reading that does not follow the last one
+// counts only when the next reading agrees, so one bad read cannot end a trip or a day.
+void Pet::noteClock(uint32_t nowEpoch) {
+  const auto follows = [nowEpoch](uint32_t epoch) {
+    return epoch && nowEpoch >= epoch && nowEpoch - epoch <= CLOCK_STEP_MAX;
+  };
+  if (!nowEpoch) return;
+  if (lastSeenEpoch && !follows(lastSeenEpoch) && !follows(unconfirmedClock)) {
+    unconfirmedClock = nowEpoch;
+    return;
+  }
+  acceptClock(nowEpoch, lastSeenEpoch);
+}
+
 void Pet::setClock(uint32_t nowEpoch) {
-  noteClock(nowEpoch, lastSeenEpoch);
+  acceptClock(nowEpoch, lastSeenEpoch);
   ensureStepDay();
   if (nowEpoch) save();  // persiste ya: un corte de luz no pierde la referencia
 }
 
 void Pet::syncClock(uint32_t nowEpoch) {
   uint32_t seen = savedClock();
-  noteClock(nowEpoch, seen);
+  acceptClock(nowEpoch, seen);
   ensureStepDay();
   if (nowEpoch == 0) return;
   uint32_t mins = (seen && nowEpoch > seen) ? (nowEpoch - seen) / 60 : 0;
@@ -413,7 +428,7 @@ bool Pet::lineHasUnregistered(int16_t base) const {
 }
 
 uint8_t Pet::eggRarity() const {
-  return (eggTarget >= 1 && eggTarget <= DEX_COUNT) ? DEX_TBL[eggTarget].rarity : R_COMUN;
+  return (eggTarget >= 1 && eggTarget <= DEX_COUNT) ? DEX_TBL[eggTarget].rarity : (uint8_t)R_COMUN;
 }
 
 // elige la especie del huevo: tirada de rareza (mejorada por una despedida
@@ -1233,6 +1248,39 @@ uint8_t Pet::applyTypeResult(uint8_t score) {
   return gain;
 }
 
+uint8_t Pet::applyRaceResult(uint16_t score, uint16_t &record) {
+  if (ceremony != CER_NONE || isEgg()) return 0;
+  const uint8_t effort = min((int)score, 30);  // long rounds must not drain or overtrain the pet
+  const uint8_t before = trSpe;
+  trSpe = max((int)trSpe, min(100, trSpe + min(score / 8, 6)));
+  joy = clamp100((int)joy + 5 + effort);
+  energy = dropTo(energy, 6 + effort / 3, 5);
+  fullness = dropTo(fullness, 5, 5);
+  weight = weight > effort ? weight - effort : 0;
+  if (score >= 10) heartUntil = millis() + HEART_MS;
+  if (score > record) record = score;
+  addBond(2);
+  registerCare();
+  noteDailyGoal(DAILY_GOAL_PLAY, 1);
+  save();
+  return trSpe - before;
+}
+
+uint8_t Pet::applyChessResult(int8_t result, uint8_t level) {
+  if (ceremony != CER_NONE || isEgg()) return 0;
+  static const uint8_t DEFENCE[] = { 1, 2, 4 };
+  const uint8_t before = trDef;
+  if (result > 0) trDef = min(100, trDef + DEFENCE[min(level, (uint8_t)2)]);
+  joy = clamp100((int)joy + (result > 0 ? 20 : result == 0 ? 12 : 8));
+  energy = dropTo(energy, 5, 5);
+  if (result > 0) heartUntil = millis() + HEART_MS;
+  addBond(2);
+  registerCare();
+  noteDailyGoal(DAILY_GOAL_PLAY, 1);
+  save();
+  return trDef > before ? trDef - before : 0;
+}
+
 bool Pet::applyPetEvent(uint8_t eventType) {
   if (ceremony != CER_NONE || isEgg()) return false;
   if (eventType == PET_EVENT_BERRY) {
@@ -1303,16 +1351,13 @@ bool Pet::applyShake() {
 
 void Pet::ensureStepDay() {
   uint32_t d = today();
-  if (!d) return;
-  if (!stepDay) {
-    stepDay = d;
-    pendingSave = true;
-  } else if (stepDay != d) {
-    stepDay = d;
+  if (!d || d == stepDay) return;
+  if (stepDay && d > stepDay) {  // a clock set back keeps the steps and the goals already paid
     stepsToday = 0;
     stepDailyRewardMask = 0;
-    pendingSave = true;
   }
+  stepDay = d;
+  pendingSave = true;
 }
 
 uint32_t Pet::stepGoal(uint8_t index) const {
@@ -1835,6 +1880,9 @@ void Pet::save() {
   prefs.putUShort("mhi", memoHi);
   prefs.putUShort("clhi", cleanHi);
   prefs.putUShort("tyhi", typeHi);
+  prefs.putUShort("bthi", boatHi);
+  prefs.putUShort("bteh", boatEndlessHi);
+  prefs.putUShort("rneh", runEndlessHi);
   prefs.putUShort("bwin", battleWins);
   prefs.putUShort("bloss", battleLosses);
   prefs.putUShort("bstk", battleStreak);
@@ -1977,6 +2025,9 @@ void Pet::load() {
   memoHi = prefs.getUShort("mhi", 0);
   cleanHi = prefs.getUShort("clhi", 0);
   typeHi = prefs.getUShort("tyhi", 0);
+  boatHi = prefs.getUShort("bthi", 0);
+  boatEndlessHi = prefs.getUShort("bteh", 0);
+  runEndlessHi = prefs.getUShort("rneh", 0);
   battleWins = prefs.getUShort("bwin", 0);
   battleLosses = prefs.getUShort("bloss", 0);
   battleStreak = prefs.getUShort("bstk", 0);

@@ -175,6 +175,7 @@ public:
   uint16_t memoHi = 0;     // record de rondas del minijuego memo
   uint16_t cleanHi = 0;    // record del minijuego clean
   uint16_t typeHi = 0;     // record del minijuego type match
+  uint16_t boatHi = 0, boatEndlessHi = 0, runEndlessHi = 0;  // records of the boat game and the endless modes
   uint16_t battleWins = 0, battleLosses = 0;
   uint16_t battleStreak = 0, bestBattleStreak = 0;
   uint8_t collectionFrame = 0;  // 0=Basis, weitere Rahmen ueber Dex-Meilensteine
@@ -229,6 +230,8 @@ public:
   uint8_t applyMemoResult(uint8_t rounds);
   uint8_t applyCleanResult(uint8_t score);
   uint8_t applyTypeResult(uint8_t score);
+  uint8_t applyRaceResult(uint16_t score, uint16_t &record);  // boat and endless rounds; returns the speed gained
+  uint8_t applyChessResult(int8_t result, uint8_t level);  // 1 win, 0 draw, -1 loss; returns the defence gained
   bool applyPetEvent(uint8_t eventType);
   uint8_t interactPet(bool eveningBonus);
   bool applyShake();
@@ -284,7 +287,7 @@ public:
   void newEgg();   // empezar de cero con un inicial aleatorio
   void release();  // soltar (pulsacion larga + confirmar)
   void syncClock(uint32_t nowEpoch);  // aplica el tiempo transcurrido apagado
-  void noteClock(uint32_t nowEpoch) { noteClock(nowEpoch, lastSeenEpoch); }  // live clock reading, no save
+  void noteClock(uint32_t nowEpoch);  // live clock reading, no save; a jump needs a second reading
   uint32_t savedClock() { return prefs.getUInt("seen", 0); }
   void setClock(uint32_t nowEpoch);   // fija la hora sin aplicar progresion
   void startFarewell();  // tambien usable desde la consola serie (BYE)
@@ -442,6 +445,8 @@ private:
   uint8_t lastStepRewardEvent = STEP_REWARD_NONE;
   uint8_t pendingStepRewardMask = 0;
 
+  static constexpr uint32_t CLOCK_STEP_MAX = 180;  // three slow polls
+  uint32_t unconfirmedClock = 0;  // a jump seen once, not saved
   uint32_t today() const { return lastSeenEpoch ? lastSeenEpoch / 86400 : 0; }
   void registerCare();   // primer cuidado del dia: racha + vinculo
   void addBond(uint8_t amt);
@@ -453,7 +458,7 @@ private:
   void checkMedals();
   void tick();
   void hatch();
-  void noteClock(uint32_t nowEpoch, uint32_t before);
+  void acceptClock(uint32_t nowEpoch, uint32_t before);
   bool dropUnchosenHatch();
   void registerSpecies(int16_t dex);
   bool canReceiveExpeditionItem(ExpeditionItem item) const;

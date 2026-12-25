@@ -133,6 +133,26 @@
   X(W_EASY, "Fácil", "Easy", "Facile", "Leicht", "Facile", "Fácil", "Łatwy") \
   X(W_NORMAL, "Normal", "Normal", "Normal", "Normal", "Normale", "Normal", "Średni") \
   X(W_HARD, "Difícil", "Hard", "Difficile", "Schwer", "Difficile", "Difícil", "Trudny") \
+  X(W_CHESS, "Ajedrez", "Chess", "Echecs", "Schach", "Scacchi", "Xadrez", "Szachy") \
+  X(W_THINKING, "Pensando...", "Thinking...", "Reflexion...", "Ich denke...", "Sto pensando...", "A pensar...", "Myślę...") \
+  X(W_CHECK, "Jaque!", "Check!", "Echec !", "Schach!", "Scacco!", "Xeque!", "Szach!") \
+  X(W_MATE, "Jaque mate", "Checkmate", "Echec et mat", "Schachmatt", "Scacco matto", "Xeque-mate", "Szach-mat") \
+  X(W_STALEMATE, "Rey ahogado", "Stalemate", "Pat", "Patt", "Stallo", "Rei afogado", "Pat") \
+  X(W_REPEATED, "Posicion repetida 3 veces", "Same position 3 times", "Position repetee 3 fois", "Stellung 3-mal wiederholt", "Posizione ripetuta 3 volte", "Posicao repetida 3 vezes", "Trzy razy ta sama pozycja") \
+  X(W_FIFTY_MOVES, "50 jugadas sin captura", "50 moves without a capture", "50 coups sans prise", "50 Zuege ohne Schlagen", "50 mosse senza catture", "50 lances sem captura", "50 ruchów bez bicia") \
+  X(W_FEW_PIECES, "Faltan piezas para el mate", "Too few pieces to mate", "Trop peu de pieces", "Zu wenig Figuren", "Pochi pezzi per il matto", "Poucas pecas para o mate", "Za mało figur do mata") \
+  X(W_CHESS_WON, "Has ganado!", "You win!", "Tu as gagne !", "Gewonnen!", "Hai vinto!", "Ganhaste!", "Wygrana!") \
+  X(W_CHESS_DRAW, "Tablas", "Draw", "Partie nulle", "Remis", "Patta", "Empate", "Remis") \
+  X(W_CHESS_LOST, "Has perdido", "You lost", "Tu as perdu", "Verloren", "Hai perso", "Perdeste", "Przegrana") \
+  X(W_PROMOTE, "Elige una pieza", "Pick a piece", "Choisis une piece", "Waehle eine Figur", "Scegli un pezzo", "Escolhe uma peca", "Wybierz figurę") \
+  X(W_LEAVE_CHESS, "Dejar la partida?", "Leave this game?", "Quitter la partie ?", "Partie verlassen?", "Lasciare la partita?", "Deixar a partida?", "Zakończyć partię?") \
+  X(W_NOT_SAVED, "No se guarda", "It is not saved", "Elle sera perdue", "Sie wird nicht gespeichert", "Non viene salvata", "Nao fica guardada", "Gra jej nie zapisze") \
+  X(W_CONTINUE, "Seguir", "Continue", "Continuer", "Weiter", "Avanti", "Continuar", "Dalej") \
+  X(W_ENDLESS, "Sin fin", "Endless", "Sans fin", "Endlos", "Infinita", "Sem fim", "Bez końca") \
+  X(W_ENDLESS_HINT, "Cada vez mas rapido", "Faster and faster", "De plus en plus vite", "Immer schneller", "Sempre piu veloce", "Cada vez mais rapido", "Coraz szybciej i trudniej") \
+  X(W_BOAT_GAME, "Barco", "River Rush", "Bateau", "Flussfahrt", "Barca", "Barco", "Rejs") \
+  X(W_STEER, "Toca izquierda o derecha", "Tap left or right to steer", "Touche a gauche ou a droite", "Links oder rechts tippen", "Tocca a sinistra o destra", "Toca a esquerda ou direita", "Dotykaj z lewej lub prawej") \
+  X(W_AVOID_ROCKS, "Esquiva las rocas", "Steer around the rocks", "Evite les rochers", "Weiche den Felsen aus", "Evita gli scogli", "Desvia das rochas", "Omijaj skały") \
   X(W_DO_TRADE, "Cambiar", "Trade", "Echanger", "Tauschen", "Scambia", "Trocar", "Wymień")
 
 enum WorldText : uint8_t {

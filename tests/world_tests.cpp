@@ -334,6 +334,32 @@ static void testBagChainLeagueAndRewards() {
   EXPECT_EQ(w.adv.albumAt(0).species, 80);
 }
 
+static void testRewardsWaitForBagSpace() {
+  World w;
+  w.fresh();
+  w.adv.give(BAG_GREAT_BALL, BAG_MAX);
+  w.adv.give(BAG_STONE, BAG_MAX);
+  bool first = false;
+  w.adv.leagueResult(1, true, first);  // odd challenge: ball and stone
+  EXPECT_TRUE(first);
+  EXPECT_TRUE(w.adv.raidWon(42, 150));
+  EXPECT_TRUE(!w.adv.raidWon(42, 150));
+  EXPECT_EQ(w.adv.waiting(BAG_GREAT_BALL), 2);
+  EXPECT_EQ(w.adv.waiting(BAG_STONE), 2);
+  w.adv.begin();  // restart
+  EXPECT_EQ(w.adv.items(BAG_GREAT_BALL), BAG_MAX);
+  EXPECT_EQ(w.adv.waiting(BAG_GREAT_BALL), 2);
+  EXPECT_TRUE(w.adv.take(BAG_GREAT_BALL));  // the free place takes a waiting reward
+  EXPECT_EQ(w.adv.items(BAG_GREAT_BALL), BAG_MAX);
+  EXPECT_EQ(w.adv.waiting(BAG_GREAT_BALL), 1);
+  EXPECT_TRUE(w.adv.take(BAG_GREAT_BALL));
+  EXPECT_TRUE(w.adv.take(BAG_GREAT_BALL));
+  w.adv.begin();
+  EXPECT_EQ(w.adv.items(BAG_GREAT_BALL), BAG_MAX - 1);
+  EXPECT_EQ(w.adv.waiting(BAG_GREAT_BALL), 0);
+  EXPECT_EQ(w.adv.waiting(BAG_STONE), 2);
+}
+
 static void testGoals() {
   World w;
   w.fresh();
@@ -466,6 +492,7 @@ int main() {
   testIncubator();
   testHatchSurvivesPowerLoss();
   testBagChainLeagueAndRewards();
+  testRewardsWaitForBagSpace();
   testGoals();
   testTexts();
   testScreens();
