@@ -44,6 +44,7 @@
 #include "i18n.h"
 #include "audio.h"
 #include "battle.h"
+#include "battle_anim.h"
 #include "pocket_ui.h"
 #include "ball_picker.h"
 #include "pocket_pages.h"
@@ -116,6 +117,7 @@ SdMon mon;          // sprite B/N (respaldo y minijuego si no hay PMD)
 PmdMon pmd;         // sprite PMD multi-accion (pantalla principal)
 PmdMon evoPmd;      // forma anterior, solo durante el parpadeo de evolucion
 PmdMon wildPmd;     // rival salvaje en la pantalla de combate
+battle_anim::Round battleAnim;  // blows of the last round, in every kind of battle
 int16_t monFor = -2;
 bool monShinyFor = false;
 
@@ -301,6 +303,8 @@ void turnGameMenu(uint8_t page);
 void typeText(char *buf, size_t len, const DexEntry &d);
 const char *battleTypeName(uint8_t type);
 void drawPocketMon(PmdMon &m, int dex, int x, int y, int w, int h, uint8_t hat);
+void drawBattleMon(PmdMon &m, int dex, battle_anim::Side side, int x, int ground, int w, int h, uint8_t hat, int ceiling);
+void drawBattlePair(int foeDex);
 #define CX 233  // centro de la pantalla redonda
 uint32_t lastInteract = 0;
 #include "adventure_app.h"
@@ -713,6 +717,7 @@ void maybePlayAmbientSound(uint32_t now) {
 uint16_t renderIntervalMs() {
   if (screenOff) return 5000;
   if (releaseHold.holding()) return 80;  // plynny pasek
+  if (battleAnim.active(millis())) return 50;
   if (pvpAppActive()) return pvpAppRenderIntervalMs();
   if (starterEast || (cardOpen && cardPage == ADV_PAGE && advMode == ADV_EAST)) return dimStage ? 320 : 100;
   if (catchRing.active) return 50;
@@ -3901,6 +3906,7 @@ void startBattleWith(int16_t forcedDex, uint8_t forcedLevel, int8_t forcedShiny)
   battlePlainMoves = false;
   battleRun = beginBattleRuntime(battlePlayer, battleEnemy);
   battleTurn = {};
+  battleAnim = {};
   battleReward = {};
   battleMsg[0] = 0;
   battleLowHpWarned = false;
@@ -3963,6 +3969,8 @@ void performBattleAction(BattleAction action) {
   if (battleResolved) return;
   battleLastAction = action;
   battleTurn = stepBattle(battleRun, action, (uint8_t)random(100));
+  battleAnim.begin({battleTurn.playerMoveType != TYPE_NONE, battleTurn.playerDamage > 0},
+                   {battleTurn.enemyDamage > 0 || battleTurn.playerDodged, battleTurn.enemyDamage > 0}, millis());
   if (battleTurn.restFailed) {
     snprintf(battleMsg, sizeof(battleMsg), T(S_NO_REST));
   } else if (battleTurn.counterReady) {
@@ -4286,8 +4294,42 @@ void drawPocketMon(PmdMon &m, int dex, int x, int y, int w, int h, uint8_t hat) 
   }
 }
 
+// One fighter in any battle. Species without an attack or hurt clip (built-in graphics hold only
+// the standing one) still lunge, flinch and flash. East Blue art looks right, so a rival is mirrored.
+void drawBattleMon(PmdMon &m, int dex, battle_anim::Side side, int x, int ground, int w, int h, uint8_t hat, int ceiling) {
+  if (!m.has(PMD_IDLE)) {
+    drawPocketMon(m,dex,x,ground,w,h,hat);
+    return;
+  }
+  const uint32_t now=millis();
+  const auto pose=battleAnim.pose(side,now);
+  const bool mirror=side==battle_anim::Rival && eastPet(dex);
+  const int cx=x+(side==battle_anim::Rival?-pose.dx:pose.dx);
+  pocket::View view{gfx->getFramebuffer()};
+  const PmdAct &idle=m.acts[PMD_IDLE];
+  const uint8_t act=pose.clip==battle_anim::Strike?PMD_ATTACK:pose.clip==battle_anim::Flinch?PMD_HURT:PMD_IDLE;
+  if (act!=PMD_IDLE && m.has(act)) {
+    const PmdAct &a=m.acts[act];
+    const uint8_t *frame=a.data+pmdFrameAt(a,pmdActTotalMs(a)*pose.at/1000,false)*a.w*a.h;
+    view.clip(frame,m.pal,a.w,a.h,pocket::View::opaque(idle.data,idle.w,idle.h),cx,ground,w,h,hat,ceiling,mirror,pose.flash);
+    return;
+  }
+  const uint8_t *frame=idle.data+pmdFrameAt(idle,now,true)*idle.w*idle.h;
+  view.sprite(frame,m.pal,idle.w,idle.h,cx,ground,w,h,hat,ceiling,mirror,pose.flash);
+}
+
+// The one who strikes is drawn last, over the other.
+void drawBattlePair(int foeDex) {
+  using namespace battle_anim;
+  const Side front=battleAnim.striker(millis());
+  for (Side side : {front==Player?Rival:Player, front}) {
+    if (side==Player) drawBattleMon(pmd,pet.speciesId,Player,127,249,110,pet.hat?85:98,pet.look(),136);
+    else drawBattleMon(wildPmd,foeDex,Rival,339,249,110,98,HAT_NONE,136);
+  }
+}
+
 void renderBattle() {
-  if (battleResolved) battleDirty = false;
+  if (battleResolved) battleDirty = battleAnim.active(millis());  // let the last blow finish
   pocket::View view{gfx->getFramebuffer()};
   if (catchRing.active) {
     uint32_t frameTime=millis();
@@ -4319,8 +4361,7 @@ void renderBattle() {
     typeText(types,sizeof types,DEX_TBL[battleDex]);
     snprintf(foe,sizeof foe,"%s%s",battleShiny?"*":"",dexName(battleDex));
     view.fighter(333,foe,battleLevel,battleRun.enemyHp,battleRun.enemyMaxHp,types,pet.isCaught(battleDex));
-    drawPocketMon(pmd,pet.speciesId,127,249,110,pet.hat?85:98,pet.look());
-    drawPocketMon(wildPmd,battleDex,339,249,110,98,false);
+    drawBattlePair(battleDex);
     if(!battleResolved) {
       view.battleControls(battleRun,battlePlainMoves,
         battleTypeName(battleTypeMove(battleRun.player,0)),battleTypeName(battleTypeMove(battleRun.player,1)),
