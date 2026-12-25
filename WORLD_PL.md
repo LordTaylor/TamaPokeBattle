@@ -12,6 +12,10 @@ W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w s
 
 ![Poziomy](docs/pocket/Hearts.png) ![Jedzenie](docs/pocket/Snacks.png)
 
+## Szachy: poziom „Bardzo łatwy” (na `main`, jeszcze bez wydania)
+
+Nowy pierwszy poziom w menu szachów, dla kogoś, kto dopiero poznał ruchy figur. Komputer często gra słabszy ruch, zostawia figury bez obrony i przeocza większość matów w jednym ruchu, ale darmowego hetmana nadal zabierze. Wygrana daje +1 obrony i radość, tak jak na poziomie **Łatwy**.
+
 ## Nowość w 1.47.0: szachy we dwoje
 
 **Szachy we dwoje:** na dwóch płytkach leżących blisko siebie wybierz w menu szachów **2 graczy**. Porównajcie kody i dotknijcie **Gotowe** na obu. Kolory są losowane, a grający czarnymi widzi szachownicę od swojej strony. Każdy rusza się na swojej płytce. Gdy płytki stracą łączność, partia czeka do dwóch minut. Po 20 ruchach (licząc obie strony) ten, kto wyjdzie, przegrywa. Wcześniej partia jest po prostu odwołana. Obie płytki muszą mieć wersję z tym trybem.

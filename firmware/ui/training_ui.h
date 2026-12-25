@@ -12,7 +12,7 @@ inline int levelHit(int x,int y,int rows=3){
   for(int i=0;i<rows;i++)if(levelRow(i,rows).hit(x,y))return i;
   return -1;
 }
-inline void picker(View v,const char *name,bool hearts=true,int rows=3,const char *fourth=nullptr){
+inline void picker(View v,const char *name,bool hearts=true,int rows=3){
   v.scene(false);
   v.panel({110,39,246,66},22,ink);
   v.label(233,58,208,19,name,gold);
@@ -23,7 +23,6 @@ inline void picker(View v,const char *name,bool hearts=true,int rows=3,const cha
     v.panel(row,24,ink);
     v.panel({row.x+5,row.y+5,row.w-10,row.h-10},20,i==0?mint:i==1?gold:i==2?0xfbca:ice);
     const char *text=W(i==0?W_EASY:i==1?W_NORMAL:i==2?W_HARD:W_ENDLESS);
-    if(i==3 && fourth)text=fourth;
     if(!hearts){v.label(233,y,280,24,text,ink);continue;}
     v.label(158,y,135,24,text,ink);
     v.panel({233,y-21,140,42},18,ink);

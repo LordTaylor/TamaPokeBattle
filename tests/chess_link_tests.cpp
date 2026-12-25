@@ -325,6 +325,17 @@ static void testBlackTouch() {
   assert(g.leaving());
 }
 
+static void testMenu() {
+  using namespace chessui;
+  for (int i = 0; i < MENU_ROWS; ++i) {
+    const Rect r = menuRow(i);
+    assert(menuHit(r.cx(), r.cy()) == i && menuHit(r.cx(), r.y + r.h - 1) == i && r.y + r.h < training::exitButton.y);
+    for (int x : {r.x + 6, r.x + r.w - 7}) for (int y : {r.y + 6, r.y + r.h - 7})
+      assert((x - 233) * (x - 233) + (y - 233) * (y - 233) < 233 * 233);
+  }
+  assert(menuHit(training::exitButton.cx(), training::exitButton.cy()) < 0);
+}
+
 static uint16_t pixels[466 * 466 + 2];
 static void testPaint() {
   using namespace chessui;
@@ -361,7 +372,7 @@ static void testPaint() {
     assert(black.over());
     drawPlay(v, black.game);
     drawSummary(v, black.game, actor, 2, 20);
-    training::picker(v, W(W_CHESS), false, 4, W(W_TWO_PLAYERS));
+    drawMenu(v);
     for (int id = W_TWO_PLAYERS; id <= W_LEAVER_LOSES; ++id) {
       int width = 0;
       for (const char *c = W((WorldText)id); *c;) {
@@ -383,6 +394,7 @@ int main() {
   testSilence();
   testBadFrames();
   testBlackTouch();
+  testMenu();
   testPaint();
   puts("chess over radio ok");
 }

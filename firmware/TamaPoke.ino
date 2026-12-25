@@ -62,6 +62,7 @@ bool berryPage=false;
 training::Round arcade;
 int8_t pendingGame=-1;
 training::Difficulty gameLevel=training::Normal;
+chess::Level chessLevel=chess::Normal;
 #ifdef TAMAPOKE_LOCAL_TEST
 #include "pvp_diag.h"
 #endif
@@ -1710,7 +1711,7 @@ void openChess() {
     return;
   }
   chessRadio = chessAtTable = false;
-  chessGame->start((chess::Level)gameLevel, esp_random() | 1);
+  chessGame->start(chessLevel, esp_random() | 1);
   showChess();
 }
 
@@ -1773,7 +1774,7 @@ void chessEvent(chessui::Game::Event event) {
       break;
     case Game::Again:
       if (chessRadio) { openChessTable(); break; }
-      chessGame->start((chess::Level)gameLevel, esp_random() | 1);
+      chessGame->start(chessLevel, esp_random() | 1);
       lockTouchBrief(220);
       sfxPlay(SFX_GAME_START);
       break;
@@ -1860,8 +1861,8 @@ void chessTick(uint32_t now) {
   chessEvent(chessGame->tick(now, chessWorker));
 }
 
-int gameLevelRows(int8_t choice) {  // fourth: Endless, or two players in chess
-  return choice==training::Run || choice==BOAT_CHOICE || choice==CHESS_CHOICE ? 4 : 3;
+int gameLevelRows(int8_t choice) {  // Endless comes fourth, where a game has it
+  return choice==training::Run || choice==BOAT_CHOICE ? 4 : 3;
 }
 
 void openArcade(training::Mode mode) {
@@ -2114,14 +2115,18 @@ void onTap(int16_t x, int16_t y) {
   }
   if (gameMenuOpen) {
     if (pendingGame>=0) {
-      int level=training::levelHit(x,y,gameLevelRows(pendingGame));
+      const bool chessMenu=pendingGame==CHESS_CHOICE;
+      int level=chessMenu ? chessui::menuHit(x,y) : training::levelHit(x,y,gameLevelRows(pendingGame));
       if (level<0 && !training::exitButton.hit(x,y)) return;
       uint8_t choice=pendingGame;
       pendingGame=-1;
       gameMenuDirty=true;
       lockTouchBrief(180);
-      if (choice==CHESS_CHOICE && level==3) openChessTable();
-      else if (level>=0) {
+      if (chessMenu && level==chessui::TWO_PLAYERS) openChessTable();
+      else if (chessMenu && level>=0) {
+        chessLevel=chessui::MENU_LEVELS[level];
+        openChess();
+      } else if (level>=0) {
         gameLevel=training::Difficulty(level);
         startGameMenuChoice(choice);
       } else sfxPlay(SFX_TAP);
@@ -2753,7 +2758,7 @@ void drawGameMenu() {
   gameMenuDirty=false;
   pocket::View v{gfx->getFramebuffer()};
   const char *names[]={W(W_RUN_GAME),W(W_RAIN_GAME),W(W_GUARD_GAME),T(S_GAME_CLEAN),T(S_GAME_TYPE),W(W_ADVENTURE)};
-  if(pendingGame==CHESS_CHOICE){training::picker(v,W(W_CHESS),false,4,W(W_TWO_PLAYERS));return;}
+  if(pendingGame==CHESS_CHOICE){chessui::drawMenu(v);return;}
   if(pendingGame>=0){training::picker(v,pendingGame==BOAT_CHOICE?W(W_BOAT_GAME):names[pendingGame],true,gameLevelRows(pendingGame));return;}
   if(gameMenuPage){
     pages::moreGames(v,W(W_CHESS),W(W_BOAT_GAME));

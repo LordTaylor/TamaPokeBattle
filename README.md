@@ -4,6 +4,10 @@
 
 [Install from your browser](https://lordtaylor.github.io/TamaPokeBattle/) or use the ZIP above. Back up your game and leave **Erase device** unchecked. Unzip the download, run `python3 -m http.server 8000 --bind 127.0.0.1` in the extracted folder and open `http://127.0.0.1:8000/` in desktop Chrome or Edge with internet access.
 
+## On main, not released yet
+
+**Very easy chess** — A new first level in the chess menu, for someone who has just learnt how the pieces move. The computer often plays a weak move, leaves pieces unprotected and overlooks most mates in one, but it still takes a free queen. A win gives +1 defence and joy, the same as **Easy**.
+
 ## New in 1.47.0
 
 **Chess for two** — Choose **2 players** in the chess menu on two boards that lie close together. Compare the codes and tap **Ready** on both. Colours are drawn, and Black sees the board turned round. Each player moves on their own board. If the boards lose each other, the game waits up to two minutes. After 20 moves in total, whoever leaves loses; before that the game is just called off. Both boards need a version with this mode.

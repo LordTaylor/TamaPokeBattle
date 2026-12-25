@@ -3,7 +3,7 @@
 #include "chess_moves.h"
 
 namespace chess {
-enum Level : uint8_t { Easy, Normal, Hard };
+enum Level : uint8_t { Easy, Normal, Hard, VeryEasy };  // VeryEasy came last, the numbers stay
 
 constexpr int HISTORY_MAX = 101;  // the 50 move rule ends the game before more can pile up
 

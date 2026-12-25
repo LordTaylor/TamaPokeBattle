@@ -9,11 +9,13 @@ struct Strength {
   uint16_t millis;
   uint8_t slipPercent;  // how often a weaker move is played on purpose
   uint16_t slipMargin;  // and how much worse it may be, in centipawns
+  bool missesMate;      // a slip may even overlook a mate in one
 };
 constexpr Strength STRENGTH[] = {
-  {1, 1000, 35, 250},
-  {3, 1500, 0, 0},
-  {20, 2500, 0, 0},
+  {1, 1000, 35, 250, false},
+  {3, 1500, 0, 0, false},
+  {20, 2500, 0, 0, false},
+  {1, 1000, 85, 700, true},
 };
 constexpr int INFINITE = 32000;
 constexpr int JITTER = 8;  // keeps equal games from repeating move for move
@@ -259,9 +261,15 @@ SearchResult Search::run(const SearchRequest &request, const SearchHooks &with) 
     result.depth = depth;
     if (isMate(alpha)) break;  // deeper search cannot improve on a forced mate
   }
-  if (slips && !expired && !isMate(result.score)) {
+  int top = result.score;
+  if (slips && strength.missesMate && top > MATE_BOUND) {
+    int other = -INFINITE;
+    for (int i = 0; i < count; ++i) if (!isMate(root[i].score) && root[i].score > other) other = root[i].score;
+    if (other > -INFINITE) top = other;
+  }
+  if (slips && !expired && !isMate(top)) {
     int close = 0;
-    for (int i = 0; i < count; ++i) if (result.score - root[i].score <= strength.slipMargin) root[close++] = root[i];
+    for (int i = 0; i < count; ++i) if (root[i].score <= top && top - root[i].score <= strength.slipMargin) root[close++] = root[i];
     const RootMove &pick = root[roll(close)];
     result.move = pick.move;
     result.score = pick.score;

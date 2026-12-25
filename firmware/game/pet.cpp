@@ -1268,9 +1268,9 @@ uint8_t Pet::applyRaceResult(uint16_t score, uint16_t &record) {
 
 uint8_t Pet::applyChessResult(int8_t result, uint8_t level) {
   if (ceremony != CER_NONE || isEgg()) return 0;
-  static const uint8_t DEFENCE[] = { 1, 2, 4 };
+  static const uint8_t DEFENCE[] = { 1, 2, 4, 1 };  // easy, normal, hard, very easy
   const uint8_t before = trDef;
-  if (result > 0) trDef = min(100, trDef + DEFENCE[min(level, (uint8_t)2)]);
+  if (result > 0) trDef = min(100, trDef + DEFENCE[min(level, (uint8_t)3)]);
   joy = clamp100((int)joy + (result > 0 ? 20 : result == 0 ? 12 : 8));
   energy = dropTo(energy, 5, 5);
   if (result > 0) heartUntil = millis() + HEART_MS;
