@@ -155,6 +155,17 @@
   X(W_LEAVER_LOSES, "Pierdes la partida", "You will lose it", "Tu perdras la partie", "Du verlierst sie dann", "Perderai la partita", "Vais perder a partida", "To będzie twoja przegrana") \
   X(W_ENDLESS, "Sin fin", "Endless", "Sans fin", "Endlos", "Infinita", "Sem fim", "Bez końca") \
   X(W_ENDLESS_HINT, "Cada vez mas rapido", "Faster and faster", "De plus en plus vite", "Immer schneller", "Sempre piu veloce", "Cada vez mais rapido", "Coraz szybciej i trudniej") \
+  X(W_CLEAN_GAME, "Limpieza", "Clean Up", "Nettoyage", "Putzen", "Pulizia", "Limpeza", "Sprzątanie") \
+  X(W_CLEAN_HOW, "Toca las manchas", "Tap the dirty spots", "Touche les taches", "Tippe auf die Flecken", "Tocca le macchie", "Toca nas manchas", "Dotykaj brudnych plam") \
+  X(W_CLEAN_HINT, "Fuera de ellas pierdes vida", "A miss costs a heart", "A cote, tu perds un coeur", "Daneben kostet ein Herz", "Se sbagli perdi un cuore", "Se falhas perdes um coracao", "Pudło zabiera serduszko") \
+  X(W_TYPES_GAME, "Elementos", "Elements", "Elements", "Elemente", "Elementi", "Elementos", "Żywioły") \
+  X(W_TYPES_HOW, "Quien le gana?", "What beats it?", "Qui le bat ?", "Was schlaegt es?", "Chi lo batte?", "Quem lhe ganha?", "Co go pokona?") \
+  X(W_TYPES_HINT, "Elige una de tres respuestas", "Pick one of three answers", "Choisis parmi trois reponses", "Waehle eine von drei Antworten", "Scegli una di tre risposte", "Escolhe uma de tres respostas", "Wybierz jedną z trzech odpowiedzi") \
+  X(W_SACK_GAME, "Saco de boxeo", "Punch Bag", "Sac de frappe", "Boxsack", "Sacco da boxe", "Saco de boxe", "Worek treningowy") \
+  X(W_SACK_HOW, "Toca muy rapido", "Tap as fast as you can", "Touche tres vite", "Tippe so schnell du kannst", "Tocca piu veloce che puoi", "Toca o mais rapido que puderes", "Stukaj jak najszybciej") \
+  X(W_SACK_HINT, "Tienes 10 segundos", "You have 10 seconds", "Tu as 10 secondes", "Du hast 10 Sekunden", "Hai 10 secondi", "Tens 10 segundos", "Masz 10 sekund") \
+  X(W_PAUSE, "Pausa", "Paused", "Pause", "Pause", "Pausa", "Pausa", "Przerwa") \
+  X(W_RESUME, "Seguir", "Keep playing", "Continuer", "Weiter", "Continua", "Continuar", "Gram dalej") \
   X(W_BOAT_GAME, "Barco", "River Rush", "Bateau", "Flussfahrt", "Barca", "Barco", "Rejs") \
   X(W_STEER, "Toca izquierda o derecha", "Tap left or right to steer", "Touche a gauche ou a droite", "Links oder rechts tippen", "Tocca a sinistra o destra", "Toca a esquerda ou direita", "Dotykaj z lewej lub prawej") \
   X(W_AVOID_ROCKS, "Esquiva las rocas", "Steer around the rocks", "Evite les rochers", "Weiche den Felsen aus", "Evita gli scogli", "Desvia das rochas", "Omijaj skały") \
