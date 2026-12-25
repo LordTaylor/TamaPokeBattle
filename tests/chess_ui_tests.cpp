@@ -99,6 +99,13 @@ static void testTapsAndDrags() {
   assert(g.aim(e4.x - 5, e4.cy()) == at("e4") && g.aim(e4.cx(), e4.y - 5) == at("e4"));
   assert(g.aim(e4.x - 25, e4.cy()) == chess::NO_SQUARE);
   assert(g.aim(e3.x - 5, e3.y + e3.h + 2) == at("d2"));
+  // A tap near the edge that drifts onto the next square only selects.
+  tap(g, "h6");
+  const Rect e2 = cell(at("e2"));
+  assert(g.press(e2.cx(), e2.y + 1) == Game::Picked);
+  g.drag(e2.cx(), e2.y - 6);
+  assert(g.hover() == at("e2") && g.release(e2.cx(), e2.y - 9) == Game::Nothing);
+  assert(g.match.phase() == Phase::PlayerTurn && g.match.selected() == at("e2"));
   // Slide to correct the target, the move is made on release.
   assert(g.press(e3.cx(), e3.cy()) == Game::Nothing && g.hover() == at("e3"));
   g.dirty = false;

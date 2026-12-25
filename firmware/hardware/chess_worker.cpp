@@ -45,17 +45,18 @@ void ChessWorker::task(void *arg) {
 
 bool ChessWorker::begin() {
   if (shared) return true;
-  // The engine is much quicker in internal memory, but external memory will do.
-  void *room = heap_caps_malloc_prefer(sizeof(Shared), 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT,
-                                       MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  // The engine is much quicker in internal memory, but the stack has to be there, so it may have to give way.
+  return beginIn(MALLOC_CAP_INTERNAL) || beginIn(MALLOC_CAP_SPIRAM);
+}
+
+bool ChessWorker::beginIn(uint32_t memory) {
+  void *room = heap_caps_malloc(sizeof(Shared), memory | MALLOC_CAP_8BIT);
   if (!room) return false;
   shared = new (room) Shared;
-  if (xTaskCreatePinnedToCore(task, "chess", STACK_BYTES, shared, 1, &shared->handle, 0) != pdPASS) {
-    destroy(shared);
-    shared = nullptr;
-    return false;
-  }
-  return true;
+  if (xTaskCreatePinnedToCore(task, "chess", STACK_BYTES, shared, 1, &shared->handle, 0) == pdPASS) return true;
+  destroy(shared);
+  shared = nullptr;
+  return false;
 }
 
 void ChessWorker::end() {
