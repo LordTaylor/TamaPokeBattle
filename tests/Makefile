@@ -438,3 +438,18 @@ build/training_tests: training_tests.cpp training_round.h training_ui.h pocket_u
 
 build/pet.o build/pet_tests.o: snacks.h
 build/pocket_tests: snacks.h snack_menu.h
+
+# --- Chess: rules, engine and game flow. Optimised, because it plays whole games ---
+CHESS_OBJS = $(addprefix build/chess_,position.o moves.o eval.o search.o match.o)
+CHESS_HEADERS = chess_position.h chess_steps.h chess_moves.h chess_eval.h chess_search.h chess_match.h
+
+.PHONY: chess-test
+test: chess-test
+chess-test: build/chess_tests
+	./build/chess_tests
+
+build/chess_tests: build/chess_tests.o $(CHESS_OBJS)
+	$(CXX) $(CXXFLAGS) $^ -o $@
+
+build/chess_tests.o $(CHESS_OBJS): build/%.o: %.cpp $(CHESS_HEADERS) | build
+	$(CXX) $(CXXFLAGS) -O2 -c $< -o $@
