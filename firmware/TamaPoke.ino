@@ -290,6 +290,7 @@ void lockTouchBrief(uint16_t ms = 160);
 void handleTouch();
 void closeChess();
 void renderChess();
+void finishArcade();
 void chessTouch(bool pressed, int16_t x, int16_t y, uint32_t now);
 void turnGameMenu(uint8_t page);
 void typeText(char *buf, size_t len, const DexEntry &d);
@@ -1446,6 +1447,10 @@ void handleTouch() {
     if (pressed) {
       lastInteract=now;
       if (!wasPressed && training::exitButton.hit(x,y)) {
+        if (arcade.stop()) {
+          finishArcade();
+          return;
+        }
         gameOpen=false;
         gameMenuOpen=gameMenuDirty=true;
         lockTouchBrief(240);
@@ -3478,34 +3483,40 @@ void renderChess() {
   flushStampedFrame();
 }
 
+uint16_t arcadeBest() {
+  const bool boat=arcade.mode==training::Boat;
+  if(arcade.level==training::Endless)return boat?pet.boatEndlessHi:pet.runEndlessHi;
+  return arcade.mode==training::Run?pet.gameHi:arcade.mode==training::Rain?pet.catchHi:boat?pet.boatHi:pet.memoHi;
+}
+
+void finishArcade() {
+  auto &r=arcade;
+  const bool endless=r.level==training::Endless;
+  gameNewHi=r.points>arcadeBest();
+  int before=r.mode==training::Guard?pet.trDef:pet.trSpe;
+  if(endless)pet.applyRaceResult(r.points,r.mode==training::Boat?pet.boatEndlessHi:pet.runEndlessHi);
+  else if(r.mode==training::Boat)pet.applyRaceResult(r.points,pet.boatHi);
+  else if(r.mode==training::Run)pet.playResult(r.points);
+  else if(r.mode==training::Rain)pet.applyCatchResult(r.points);
+  else pet.applyMemoResult(r.points);
+  gameGain=(r.mode==training::Guard?pet.trDef:pet.trSpe)-before;
+  lockTouchBrief(450);
+  sfxPlay(gameNewHi?SFX_MEDAL:SFX_LEVEL);
+}
+
 void renderTraining() {
   const uint32_t now=millis();
   auto &r=arcade;
-  const bool endless=r.level==training::Endless;
-  auto best=[&](){
-    if(endless)return r.mode==training::Boat?pet.boatEndlessHi:pet.runEndlessHi;
-    return r.mode==training::Run?pet.gameHi:r.mode==training::Rain?pet.catchHi:r.mode==training::Boat?pet.boatHi:pet.memoHi;
-  };
   if(r.phase==training::Playing){
     lastInteract=now;
     int score=r.points, lives=r.lives;
     r.tick(now,imuTiltX(),imuTiltY());
-    if(r.phase==training::Result){
-      gameNewHi=r.points>best();
-      int before=r.mode==training::Guard?pet.trDef:pet.trSpe;
-      if(endless)pet.applyRaceResult(r.points,r.mode==training::Boat?pet.boatEndlessHi:pet.runEndlessHi);
-      else if(r.mode==training::Boat)pet.applyRaceResult(r.points,pet.boatHi);
-      else if(r.mode==training::Run)pet.playResult(r.points);
-      else if(r.mode==training::Rain)pet.applyCatchResult(r.points);
-      else pet.applyMemoResult(r.points);
-      gameGain=(r.mode==training::Guard?pet.trDef:pet.trSpe)-before;
-      lockTouchBrief(450);
-      sfxPlay(gameNewHi?SFX_MEDAL:SFX_LEVEL);
-    }else if(score!=r.points)sfxPlay(SFX_MINIGAME_OK);
+    if(r.phase==training::Result)finishArcade();
+    else if(score!=r.points)sfxPlay(SFX_MINIGAME_OK);
     else if(lives!=r.lives)sfxPlay(SFX_DENY);
   }
   pocket::View v{gfx->getFramebuffer()};
-  training::paint(v,r,companionActor(v,now),best(),gameGain,gameNewHi);
+  training::paint(v,r,companionActor(v,now),arcadeBest(),gameGain,gameNewHi);
   flushStampedFrame();
 }
 

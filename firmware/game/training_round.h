@@ -27,6 +27,7 @@ struct Round {
   static constexpr int ROW_START=30, BOAT_Y=322;      // rows of rocks travel down to the boat
   static constexpr int TOUCH_X=33, TOUCH_Y=36;        // closer than this is a crash
   Course course;
+  int hitPack=-1;
   float travelled=0;
   bool streams() const {return mode==Boat||level==Endless;}
   // 0 at the start, then rises for as long as the round lasts without ever reaching 1.
@@ -39,7 +40,7 @@ struct Round {
   }
   void prepare(Mode m,float x,float y,Difficulty d=Normal) {
     *this=Round{};mode=m;level=d;originX=x;originY=y;
-    lane=Course::LANES/2;
+    if(mode==Boat)lane=Course::LANES/2;
   }
   int roll(int n) {seed=1664525u*seed+1013904223u;return (seed>>8)%n;}
   void spawn() {
@@ -87,11 +88,17 @@ struct Round {
       course.addRow(rocks,speed()<.27f?2:1);
       course.gap=(level==Easy?205:level==Normal?180:level==Hard?160:200-55*strain())+course.roll(25);
     }else{
-      course.add().kind=course.roll(2);
+      Course::Item &it=course.add();
+      it.kind=course.roll(2);
       // Close groups fit into one jump, and there is always time to land before the next one.
       if(course.group)course.group--;
-      else if(course.issued>4)course.group=(course.roll(100)<int(strain()*110))+(course.roll(100)<int(strain()*70-15));
-      course.gap=speed()*(course.group?190:1150+course.roll(900-int(700*strain())));
+      else{
+        course.packs++;
+        if(course.issued>4)course.group=(course.roll(100)<int(strain()*110))+(course.roll(100)<int(strain()*70-15))+(course.roll(100)<int(strain()*130-65));
+      }
+      it.pack=course.packs;
+      if(course.group)course.gap=fmaxf(48,speed()*190);  // never drawn on top of each other
+      else course.gap=speed()*(1150+course.roll(900-int(700*strain())));
     }
   }
   void stream(int d) {
@@ -104,7 +111,10 @@ struct Round {
       if(it.scored)continue;
       if(mode==Run){
         if(RUN_START-it.at>RUNNER_X)continue;
+        // One mistake costs one life: the rest of a group it stumbled into passes by.
+        if(it.pack==hitPack){it.scored=true;continue;}
         it.touched=height()<34;
+        if(it.touched)hitPack=it.pack;
       }else{
         const float away=ROW_START+it.at-BOAT_Y;
         if(away<=-TOUCH_Y)continue;
@@ -138,6 +148,12 @@ struct Round {
       if(!streams() && wave>=period){turn++;spawn();}
       if((level!=Endless && time>=duration)||!lives)phase=Result;
     }
+  }
+  // Leaving an endless round keeps what was earned. False when there is nothing to keep.
+  bool stop() {
+    if(phase!=Playing || level!=Endless || !points)return false;
+    phase=Result;
+    return true;
   }
   float shieldArc() const {return level==Easy?.99f:level==Normal?.73773f:.54f;}
   int stars() const {

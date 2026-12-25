@@ -10,10 +10,11 @@ struct Course {
     float at=0;
     uint8_t rocks=0;       // boat: blocked lanes, one bit each
     uint8_t kind=0;        // run: which obstacle to draw
+    int pack=0;            // run: obstacles that follow closely share a number
     bool practice=false, touched=false, scored=false;
   };
   Item items[SIZE];
-  int count=0, issued=0, group=0;  // group: obstacles still to follow close behind the last one
+  int count=0, issued=0, group=0, packs=0;  // group: obstacles still to follow close behind the last one
   int safe=LANES/2;        // a free lane in every row, reachable from the row before
   float gap=0;             // pixels between the last obstacle and the next
   uint32_t seed=1;

@@ -42,8 +42,8 @@ template<class Actor> static void streams(pocket::View v,Actor actor){
       r.start(now,0,0);
       int busiest=0,rocks=0,early=0,rows=0;
       const float slow=r.speed();
-      // Two minutes are far beyond a normal round and well into an endless one.
-      for(int i=0;i<3000 && r.phase==Playing;i++){
+      // Ten minutes: an endless round must stay passable.
+      for(int i=0;i<15000 && r.phase==Playing;i++){
         const int before=r.course.issued;
         steer(r,plays);
         now+=40;
@@ -65,7 +65,7 @@ template<class Actor> static void streams(pocket::View v,Actor actor){
              plays?"plays":"idles",r.points,r.lives,r.time/1000,r.stage(),busiest);
       if(!plays){assert(r.phase==Result && r.lives==0 && r.time<60000);continue;}
       if(level==Endless){
-        assert(r.phase==Playing || r.time>60000);  // no time limit, and fair for a good player
+        assert(r.phase==Playing || (mode==Boat && r.time>60000));  // no time limit, and fair for a good player
         assert(r.speed()>slow*1.3f && r.stage()>=7 && busiest>=(mode==Run?2:3));
         if(mode==Boat)assert(rocks*100/rows>early);
       }else assert(r.phase==Result && r.time>=duration && r.lives>0 && r.stars()==3);
@@ -80,6 +80,33 @@ template<class Actor> static void streams(pocket::View v,Actor actor){
   }
   for(int l=0;l<LANG_COUNT;l++){gLang=(Lang)l;picker(v,W(W_BOAT_GAME),true,4);}
   Round r;
+  r.prepare(Guard,0,0);assert(r.lane==0);  // where its first attack has always come from
+  // Stumbling into a group costs one life, whatever its length.
+  int longest=0;
+  for(uint32_t seed=1;seed<40;seed++){
+    r.prepare(Run,0,0,Endless);r.start(seed,0,0);
+    r.time=240000;r.course.issued=9;r.course.packs=1;
+    uint32_t now=seed;
+    int lastHit=-1,biggest=0;
+    while(r.phase==Playing){
+      const int lives=r.lives;
+      now+=10;r.tick(now,0,0);
+      if(r.lives<lives){assert(r.hitPack!=lastHit);lastHit=r.hitPack;}
+      int same=0;
+      for(int i=0;i<r.course.count;i++){
+        same+=r.course.items[i].pack==r.course.items[0].pack;
+        if(i)assert(r.course.items[i].at<=r.course.items[i-1].at-48);
+      }
+      biggest=std::max(biggest,same);
+    }
+    longest=std::max(longest,biggest);
+  }
+  assert(longest==4);
+  // Leaving an endless round keeps its points, a timed or empty one just ends.
+  r.prepare(Run,0,0,Endless);r.start(1,0,0);
+  assert(!r.stop() && r.phase==Playing);
+  r.points=7;assert(r.stop() && r.phase==Result && !r.stop());
+  r.prepare(Run,0,0,Hard);r.start(1,0,0);r.points=7;assert(!r.stop());
   r.prepare(Boat,0,0);r.start(5,0,0);
   for(int i=0;i<9;i++)r.input(50,300,true);
   assert(r.lane==0);
