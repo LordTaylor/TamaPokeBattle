@@ -12,6 +12,14 @@ W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w s
 
 ![Poziomy](docs/pocket/Hearts.png) ![Jedzenie](docs/pocket/Snacks.png)
 
+## Szachy (na `main`, jeszcze bez wydania)
+
+Wybierz **Baw się → strzałka w prawo → Szachy** i poziom. Grasz białymi. Dotknij figury, żeby zobaczyć jej ruchy, a potem zaznaczonego pola. Przed puszczeniem palca możesz poprawić cel albo po prostu przeciągnąć figurę. Wygrana daje obronę (+1, +2 lub +4) i radość. Remis i przegrana też dają trochę radości. Porzucona partia nie daje nic, a wyłączenie płytki ją kończy.
+
+![Ruchy, promocja i wyjście z partii](docs/pocket/Chess.png)
+
+## East Blue
+
 Na ostatniej stronie wyboru krain, za Paldeą, dotknij żółtego wiersza **East Blue**. Dotknij portretu i potwierdź przyciskiem **Wybieram**, żeby rozpocząć opiekę. W trwającej grze użyj **Baw się → Przygoda → East Blue → Do drużyny**, potem przełącz postać w drużynie. Przy dobrej opiece Chopper może ewoluować na poziomach 5, 12 i 20. Bohaterów East Blue nie można wymieniać.
 
 ![Wybór i opieka nad Chopperem](docs/pocket/East-Care.png)

@@ -54,6 +54,8 @@
 #include "dayphase.h"
 #include "imu.h"
 #include "training_ui.h"
+#include "chess_ui.h"
+#include "chess_worker.h"
 #include "snack_menu.h"
 bool berryPage=false;
 training::Round arcade;
@@ -176,6 +178,13 @@ uint32_t nextAmbientSoundAt = 0;
 bool gameOpen = false;
 bool gameMenuOpen = false;
 uint8_t gameMode = 0;  // 0 ball, 1 catch, 2 memo
+constexpr uint8_t CHESS_MODE = 8;  // 5-7 are the arcade games
+constexpr int8_t CHESS_CHOICE = 6;  // in the game menu, first on its second page
+uint8_t gameMenuPage = 0;
+chessui::Game *chessGame = nullptr;  // only while the chess screen is open
+ChessWorker chessWorker;
+uint8_t chessDefence = 0, chessJoy = 0;
+bool chessOpen() { return gameOpen && gameMode == CHESS_MODE && chessGame; }
 uint32_t gameOverUntil = 0;
 float ballX, ballY, ballVX, ballVY, gamePetX;
 uint8_t gameScore, gameMisses;
@@ -279,6 +288,10 @@ int16_t rollWild();
 bool rollShiny();
 void lockTouchBrief(uint16_t ms = 160);
 void handleTouch();
+void closeChess();
+void renderChess();
+void chessTouch(bool pressed, int16_t x, int16_t y, uint32_t now);
+void turnGameMenu(uint8_t page);
 void typeText(char *buf, size_t len, const DexEntry &d);
 const char *battleTypeName(uint8_t type);
 void drawPocketMon(PmdMon &m, int dex, int x, int y, int w, int h, uint8_t hat);
@@ -382,6 +395,7 @@ const char *screenName() {
   if (kbOpen) return "keyboard";
   if (pet.awaitingStarter()) return starterEast ? "east-blue" : "starter";
   if (galleryOpen) return galleryDetail ? "gallery-detail" : "gallery-grid";
+  if (chessOpen()) return "chess";
   if (gameOpen) return "game";
   if (sackOpen) return "sack";
   if (battleOpen && catchRing.active) return "catch-ring";
@@ -399,6 +413,7 @@ bool staticScreenClean() {
   if (kbOpen) return !keyboardDirty;
   if (pet.awaitingStarter()) return !starterEast && !starterDirty;
   if (galleryOpen && !galleryDetail) return !galleryDirty;
+  if (chessOpen()) return !chessGame->dirty;
   if (battleOpen && battleResolved) return !catchRing.active && !battleDirty;
   if (helpOpen) return !helpDirty;
   if (clockOpen) return !clockDirty;
@@ -695,6 +710,7 @@ uint16_t renderIntervalMs() {
   if (starterEast || (cardOpen && cardPage == ADV_PAGE && advMode == ADV_EAST)) return dimStage ? 320 : 100;
   if (catchRing.active) return 50;
   if (battleOpen) return battleResolved ? 320 : 190;
+  if (chessOpen()) return dimStage ? 320 : chessGame->summary() ? 180 : 40;  // the board is drawn only after a change
   if (gameOpen && gameMode>=5) return arcade.phase==training::Playing ? 40 : 180;
   if (gameOpen || sackOpen) return 115;
   if (galleryOpen || cardOpen || kbOpen || clockOpen || helpOpen || gameMenuOpen) return powerSave ? 650 : 320;
@@ -710,7 +726,8 @@ bool lightSleepAllowed(uint32_t now) {
   if (!screenOff && dimStage == 0) return false;
   if (!screenOff && now - lastInteract < 1500UL) return false;
   if (wasPressed || gTouchIrq || deadlineActive(now, ignoreTouchUntil)) return false;
-  if (gameOpen || sackOpen || battleOpen || bathUntil) return false;
+  const bool chessWaits = chessOpen() && !chessGame->thinking();  // an idle game may sleep between touches
+  if ((gameOpen && !chessWaits) || sackOpen || battleOpen || bathUntil) return false;
   if (pet.awaitingStarter() || feedMenuUntil || confirmUntil || choiceKind || wildPromptUntil || petEventUntil) return false;
   if (pet.evolving() || pet.ceremony || pet.eating() || pet.showHeart()) return false;
   if (galleryOpen || cardOpen || (kbOpen && !screenOff) || clockOpen || helpOpen || gameMenuOpen) return false;  // zgaszony ekran z otwarta klawiatura (nick) tez spi
@@ -796,6 +813,7 @@ void loop() {
   maybeAskTrainerName();
   handleTouch();
   if (catchRing.active) updateCatchRing(millis(),false);
+  chessTick(millis());
   pet.maintainCare();
   handleSerial();
   backupUsb.tick(millis());
@@ -1107,6 +1125,16 @@ void handleSerial() {
     perfRenderMaxMs = 0;
     perfLoopMaxMs = 0;
     Serial.println("DONE");
+  } else if (line == "CHESS") {
+    const uint32_t took = chessWorker.lastMillis();
+    const chess::SearchResult last = chessGame ? chessGame->lastReply() : chess::SearchResult{};
+    Serial.printf("open=%d thinking=%d depth=%u nodes=%lu ms=%lu nps=%lu stack=%lu heap=%u internal=%u\n",
+                  chessOpen(), chessOpen() && chessGame->thinking(), last.depth,
+                  (unsigned long)last.nodes, (unsigned long)took,
+                  (unsigned long)(took ? last.nodes * 1000ULL / took : 0),
+                  (unsigned long)chessWorker.freeStack(), ESP.getFreeHeap(),
+                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    Serial.println("DONE");
   } else if (line == "HATCH") {
     pet.eggTap(); pet.eggTap(); pet.eggTap();
     Serial.println("DONE");
@@ -1409,6 +1437,11 @@ void handleTouch() {
     return;
   }
 
+  if (chessOpen()) {
+    chessTouch(pressed,x,y,now);
+    return;
+  }
+
   if (gameOpen && gameMode>=5) {
     if (pressed) {
       lastInteract=now;
@@ -1591,7 +1624,10 @@ void onSwipe(int dir) {
   if (wildPromptUntil && deadlineActive(millis(), wildPromptUntil)) return;
   if (wildPromptUntil) wildPromptUntil = 0;
   if (feedMenuUntil) { berryPage=dir<0; feedMenuUntil=millis()+30000; lockTouchBrief(); return; }
-  if (gameMenuOpen) return;
+  if (gameMenuOpen) {
+    if (pendingGame<0) turnGameMenu(dir<0 ? 1 : 0);
+    return;
+  }
   if (gameOpen || kbOpen || clockOpen || battleOpen) return;
   if (cardOpen) {  // dentro de la ficha: cambiar paginas
     if (pvpAppActive()) { pvpAppSwipe(dir); return; }
@@ -1637,8 +1673,106 @@ static constexpr pocket::Rect GAME_MENU_TILES[] = {
 };
 
 int8_t gameMenuHit(int16_t x, int16_t y) {
+  if (gameMenuPage) return pages::moreGame.hit(x,y) ? CHESS_CHOICE : -1;
   for(int i=0;i<6;i++) if(GAME_MENU_TILES[i].hit(x,y)) return i;
   return -1;
+}
+
+void turnGameMenu(uint8_t page) {
+  if (page == gameMenuPage) return;
+  gameMenuPage = page;
+  gameMenuDirty = true;
+  lockTouchBrief();
+  sfxPlay(SFX_MENU);
+}
+
+// ---------- chess (chess_game.h has the rules of the screen, chess_worker.h the engine task) ----------
+
+void openChess() {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
+  if (!chessGame) chessGame = new (std::nothrow) chessui::Game;
+  if (!chessGame || !chessWorker.begin()) {
+    closeChess();
+    sfxPlay(SFX_DENY);
+    return;
+  }
+  chessGame->start((chess::Level)gameLevel, esp_random() | 1);
+  gameMenuOpen = false;
+  gameOpen = true;
+  gameMode = CHESS_MODE;
+  gameOverUntil = 0;
+  lockTouchBrief(220);
+  sfxPlay(SFX_GAME_START);
+}
+
+void closeChess() {
+  chessWorker.end();
+  delete chessGame;
+  chessGame = nullptr;
+  gameOpen = false;
+  gameMenuOpen = true;
+  markUiDirty();
+  lockTouchBrief(240);
+}
+
+void rewardChess() {
+  const chess::Outcome outcome = chessGame->match.outcome();
+  const uint8_t joyBefore = pet.joy;
+  chessDefence = pet.applyChessResult(outcome == chess::Outcome::Win ? 1 : outcome == chess::Outcome::Draw ? 0 : -1,
+                                      chessGame->match.level());
+  chessJoy = pet.joy > joyBefore ? pet.joy - joyBefore : 0;
+  lastInteract = millis();
+  sfxPlay(outcome == chess::Outcome::Win ? SFX_MEDAL : outcome == chess::Outcome::Draw ? SFX_LEVEL : SFX_BATTLE_LOSS);
+}
+
+void chessEvent(chessui::Game::Event event) {
+  using chessui::Game;
+  switch (event) {
+    case Game::Nothing: break;
+    case Game::Tapped: case Game::Picked: sfxPlay(SFX_TAP); break;
+    case Game::Moved: sfxPlay(SFX_MENU); break;
+    case Game::Replied: sfxPlay(chessGame->match.check() ? SFX_DENY : SFX_MENU); break;
+    case Game::Finished:
+      renderChess();  // show the last move first, saving the reward can take a moment
+      rewardChess();
+      break;
+    case Game::Again:
+      chessGame->start((chess::Level)gameLevel, esp_random() | 1);
+      lockTouchBrief(220);
+      sfxPlay(SFX_GAME_START);
+      break;
+    case Game::Leave:
+      closeChess();
+      sfxPlay(SFX_TAP);
+      break;
+  }
+}
+
+void chessTouch(bool pressed, int16_t x, int16_t y, uint32_t now) {
+  const bool began = pressed && !wasPressed, ended = !pressed && wasPressed;
+  wasPressed = pressed;
+  if (began) {
+    swallowGesture = dimStage > 0;  // the first touch only wakes the screen
+    tX0 = tXl = x;
+    tY0 = tYl = y;
+    tStart = now;  // the hold that wakes a dark screen measures from here
+    holdFired = false;
+  }
+  if (pressed || ended) lastInteract = now;
+  if (swallowGesture) return;
+  if (began) chessEvent(chessGame->press(x, y));
+  else if (pressed) {
+    tXl = x;
+    tYl = y;
+    chessGame->drag(x, y);
+  } else if (ended) chessEvent(chessGame->release(tXl, tYl));
+}
+
+void chessTick(uint32_t now) {
+  if (!chessOpen()) return;
+  if (!wasPressed) chessGame->cancelTouch();  // the finger was dropped by a touch lock or the power button
+  if (chessGame->thinking()) lastInteract = now;
+  chessEvent(chessGame->tick(now, chessWorker));
 }
 
 void startGameMenuChoice(uint8_t idx) {
@@ -1654,6 +1788,7 @@ void startGameMenuChoice(uint8_t idx) {
     case 3: startCleanGame(); break;
     case 4: startTypeGame(); break;
     case 5: gameMenuOpen = false; openAdventure(); sfxPlay(SFX_MENU); break;
+    case CHESS_CHOICE: openChess(); break;
   }
 }
 
@@ -1897,8 +2032,12 @@ void onTap(int16_t x, int16_t y) {
       } else sfxPlay(SFX_TAP);
       return;
     }
+    if (gameMenuPage ? pages::left.hit(x,y) : pages::right.hit(x,y)) {
+      turnGameMenu(!gameMenuPage);
+      return;
+    }
     int8_t hit = gameMenuHit(x, y);
-    if (hit>=0 && hit<5) {
+    if (hit>=0 && hit!=5) {
       pendingGame=hit;
       gameMenuDirty=true;
       lockTouchBrief(180);
@@ -2024,7 +2163,7 @@ void onTap(int16_t x, int16_t y) {
     lockTouchBrief(140);
     switch (i) {
       case pocket::Food: berryPage=false; feedMenuUntil = millis()+30000; lockTouchBrief(); break;
-      case pocket::Play: gameMenuOpen = gameMenuDirty = true; break;
+      case pocket::Play: gameMenuOpen = gameMenuDirty = true; gameMenuPage = 0; break;
       case pocket::Sleep: pet.toggleLight(); break;
       case pocket::Wash: startBath(); return;
       case pocket::Fight: startBattle(); return;
@@ -2519,7 +2658,13 @@ void drawGameMenu() {
   gameMenuDirty=false;
   pocket::View v{gfx->getFramebuffer()};
   const char *names[]={W(W_RUN_GAME),W(W_RAIN_GAME),W(W_GUARD_GAME),T(S_GAME_CLEAN),T(S_GAME_TYPE),W(W_ADVENTURE)};
+  if(pendingGame==CHESS_CHOICE){training::picker(v,W(W_CHESS),false);return;}
   if(pendingGame>=0){training::picker(v,names[pendingGame]);return;}
+  if(gameMenuPage){
+    pages::moreGames(v,W(W_CHESS));
+    chessui::drawPiece(v,chess::piece(chess::White,chess::Knight),125,196,2*chessui::PIECE_SIZE-8);
+    return;
+  }
   pages::games(v,names,GAME_MENU_TILES);
 }
 
@@ -3298,6 +3443,28 @@ void renderTypeGame() {
   flushStampedFrame();
 }
 
+// Draws the companion at x with its feet on y, for the shared game screens.
+auto companionActor(pocket::View v, uint32_t now) {
+  return [v,now](int x,int y,int size,int dir) mutable {
+    int id=dir>0?PMD_WALKR:dir<0?PMD_WALKL:PMD_IDLE;
+    if(!pmd.has(id))id=PMD_IDLE;
+    if(!pmd.has(id)){balls::portrait(v,thumbs.get(pet.speciesId),x,y-size/2,size);return;}
+    const PmdAct &a=pmd.acts[id];
+    const uint8_t *frame=a.data+pmdFrameAt(a,dir?now*2:now,true)*a.w*a.h;
+    v.sprite(frame,pmd.pal,a.w,a.h,x,y,size,size,pet.look());
+  };
+}
+
+void renderChess() {
+  chessGame->dirty=false;
+  pocket::View v{gfx->getFramebuffer()};
+  if(chessGame->summary()) {
+    chessui::drawSummary(v,*chessGame,companionActor(v,millis()),chessDefence,chessJoy);
+    chessGame->dirty=true;  // the companion moves
+  } else chessui::drawPlay(v,*chessGame);
+  flushStampedFrame();
+}
+
 void renderTraining() {
   const uint32_t now=millis();
   auto &r=arcade;
@@ -3319,18 +3486,12 @@ void renderTraining() {
     else if(lives!=r.lives)sfxPlay(SFX_DENY);
   }
   pocket::View v{gfx->getFramebuffer()};
-  training::paint(v,r,[&](int x,int y,int size,int dir){
-    int id=dir>0?PMD_WALKR:dir<0?PMD_WALKL:PMD_IDLE;
-    if(!pmd.has(id))id=PMD_IDLE;
-    if(!pmd.has(id)){balls::portrait(v,thumbs.get(pet.speciesId),x,y-size/2,size);return;}
-    const PmdAct &a=pmd.acts[id];
-    const uint8_t *frame=a.data+pmdFrameAt(a,dir?now*2:now,true)*a.w*a.h;
-    v.sprite(frame,pmd.pal,a.w,a.h,x,y,size,size,pet.look());
-  },best(),gameGain,gameNewHi);
+  training::paint(v,r,companionActor(v,now),best(),gameGain,gameNewHi);
   flushStampedFrame();
 }
 
 void renderGame() {
+  if(chessOpen()){renderChess();return;}
   if(gameMode>=5){renderTraining();return;}
   // sin fillScreen(NEGRO): drawGameScene cubre los 466x466 completos. Si el
   // DMA del flush anterior aun lee el buffer, vera contenido valido (no negro
