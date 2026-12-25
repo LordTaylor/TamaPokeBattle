@@ -43,7 +43,7 @@ inline void drawBoard(View v, const Game &game) {
   v.panel({board.x - 4, board.y - 4, board.w + 8, board.h + 8}, 4, track);
   for (int rank = 0; rank < 8; ++rank) for (int file = 0; file < 8; ++file) {
     const chess::Square s = chess::square(file, rank);
-    const Rect r = cell(s);
+    const Rect r = cell(s, match.player());
     const chess::Piece p = pos.at(s);
     const bool light = (file + rank) & 1;
     uint16_t color = light ? lightCell : darkCell;
@@ -72,6 +72,7 @@ inline const char *endingText(chess::Ending e) {
     case chess::Ending::Repetition: return W(W_REPEATED);
     case chess::Ending::FiftyMoves: return W(W_FIFTY_MOVES);
     case chess::Ending::Material: return W(W_FEW_PIECES);
+    case chess::Ending::Resigned: return W(W_GAVE_UP);
     default: return "";
   }
 }
@@ -84,7 +85,8 @@ inline void drawPlay(View v, const Game &game) {
   v.panel({0, 0, 466, 466}, 0, ink);
   const char *status = over ? endingText(match.ending()) :
     match.phase() == chess::Phase::Promotion ? W(W_PROMOTE) :
-    game.thinking() ? W(W_THINKING) : match.check() ? W(W_CHECK) : W(W_YOUR_MOVE);
+    game.partnerSilent() ? W(W_SEARCHING) :
+    game.othersTurn() ? W(match.versus() ? W_THEIR_MOVE : W_THINKING) : match.check() ? W(W_CHECK) : W(W_YOUR_MOVE);
   v.label(233, 45, 262, 23, status, over || match.check() ? gold : cream);
   drawBoard(v, game);
   if (match.phase() == chess::Phase::Promotion) {
@@ -92,13 +94,13 @@ inline void drawPlay(View v, const Game &game) {
     for (int i = 0; i < 4; ++i) {
       const Rect r = promotion(i);
       v.button(r, "", mint);
-      drawPiece(v, chess::piece(chess::Match::PLAYER, PROMOTIONS[i]), r.cx(), r.cy(), 2 * PIECE_SIZE - 8);
+      drawPiece(v, chess::piece(match.player(), PROMOTIONS[i]), r.cx(), r.cy(), 2 * PIECE_SIZE - 8);
     }
   }
   if (game.leaving()) {
     v.panel({63, 152, 340, 164}, 23, ink);
     v.label(233, 186, 310, 21, W(W_LEAVE_CHESS));
-    v.label(233, 219, 300, 17, W(W_NOT_SAVED), gold);
+    v.label(233, 219, 300, 17, W(game.leavingLoses() ? W_LEAVER_LOSES : W_NOT_SAVED), gold);
     v.button(leaveYes, T(S_YES), gold);
     v.button(leaveNo, T(S_NO), mint);
   } else v.button(lowButton, over ? W(W_CONTINUE) : backText(), over ? gold : ice, 18);
@@ -113,7 +115,7 @@ template <class Actor> void drawSummary(View v, const Game &game, Actor actor, i
   v.label(233, 71, 255, 25, outcomeText(match.outcome()), gold);
   v.oval(226, 211, 85, 11, 0x352d);
   actor(213, 211, 92, 0);
-  drawPiece(v, chess::piece(won ? chess::White : chess::Black, chess::King), 300, 178, 2 * PIECE_SIZE);
+  drawPiece(v, chess::piece(won ? match.player() : chess::other(match.player()), chess::King), 300, 178, 2 * PIECE_SIZE);
   v.panel({28, 230, 410, 97}, 24, ink);
   v.label(233, 252, 376, 21, endingText(match.ending()), cream);
   snprintf(t, sizeof t, "%s +%d", W(W_FUN), joy);

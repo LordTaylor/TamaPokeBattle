@@ -465,3 +465,12 @@ build/chess_tests.o $(CHESS_OBJS): build/%.o: %.cpp $(CHESS_HEADERS) | build
 
 # Every object that sees Pet must follow its layout, or a changed class crashes at random.
 build/trade.o build/pokebox.o build/pokebox_transfer.o build/pokebox_view.o build/pokebox_tests.o build/adventure.o build/encounter.o build/party.o build/raid.o: pet.h pet_slot.h
+
+# --- Chess between two boards ---
+.PHONY: chess-link-test
+test: chess-link-test
+chess-link-test: build/chess_link_tests
+	./build/chess_link_tests
+
+build/chess_link_tests: chess_link_tests.cpp chess_link.cpp chess_link.h chess_table.h chess_game.h chess_ui.h chess_pieces.h training_ui.h pocket_ui.h pocket_pages.h world_text.h pet_slot.h pvp_link.h $(CHESS_HEADERS) $(CHESS_OBJS) build/i18n.o | build
+	$(CXX) $(CXXFLAGS) $(PVP_BATTLE_SANITIZE) -O2 chess_link_tests.cpp $(filter %/chess_link.cpp,$^) $(CHESS_OBJS) build/i18n.o -o $@

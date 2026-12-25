@@ -12,6 +12,10 @@
 
 ![Moves, promotion and leaving a chess game, rendered in Polish](docs/pocket/Chess.png)
 
+**Chess for two** — Choose **2 players** in the chess menu on two boards that lie close together. Compare the codes and tap **Ready** on both. Colours are drawn, and Black sees the board turned round. Each player moves on their own board. If the boards lose each other, the game waits up to two minutes. After 20 moves in total, whoever leaves loses; before that the game is just called off. Both boards need a version with this mode.
+
+![Comparing codes, playing Black and a win, rendered in Polish (a ball stands in for each companion)](docs/pocket/Chess-two.png)
+
 **River Rush** — A river seen from above, like an old handheld racing game. Tap the left or right half of the screen to move your boat one lane and steer around the rocks. It is on the second page of **Play**, below Chess.
 
 **Endless** — A fourth level in **Wild Run** and **River Rush**. There is no time limit: the round gets faster, brings more obstacles and ends when you lose all three lives. Each Endless mode and River Rush keep their own record, saved with the game and included in backups.

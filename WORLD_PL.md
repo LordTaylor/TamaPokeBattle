@@ -18,6 +18,10 @@ Wybierz **Baw się → strzałka w prawo → Szachy** i poziom. Grasz białymi. 
 
 ![Ruchy, promocja i wyjście z partii](docs/pocket/Chess.png)
 
+**Szachy we dwoje:** na dwóch płytkach leżących blisko siebie wybierz w menu szachów **2 graczy**. Porównajcie kody i dotknijcie **Gotowe** na obu. Kolory są losowane, a grający czarnymi widzi szachownicę od swojej strony. Każdy rusza się na swojej płytce. Gdy płytki stracą łączność, partia czeka do dwóch minut. Po 20 ruchach (licząc obie strony) ten, kto wyjdzie, przegrywa. Wcześniej partia jest po prostu odwołana. Obie płytki muszą mieć wersję z tym trybem.
+
+![Kody, gra czarnymi i wygrana (stworki zastępuje tu rysunek poglądowy)](docs/pocket/Chess-two.png)
+
 ## Rejs i tryb „Bez końca” (na `main`, jeszcze bez wydania)
 
 **Rejs** jest na drugiej stronie gier, pod szachami. Dotknij lewej lub prawej połowy ekranu, żeby przesunąć statek o jeden tor i ominąć skały.

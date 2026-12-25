@@ -56,6 +56,7 @@
 #include "training_ui.h"
 #include "chess_ui.h"
 #include "chess_worker.h"
+#include "chess_table.h"
 #include "snack_menu.h"
 bool berryPage=false;
 training::Round arcade;
@@ -105,6 +106,7 @@ Preferences backupNvs, backupJournal;  // ta sama przestrzen co Pet; dziennik os
 BackupStore backupStore(backupFlash,pokeboxFlash,backupJournal,backupNvs,pokeboxMarker,pokebox);
 PvpEspNowLink exchangeRadio;
 Trade exchangeGame(petTeam,exchangeRadio,&pokebox);
+ChessLink chessLink(exchangeRadio);
 constexpr pocket::Rect chooseMember{72,341,106,46}, tradeMember{181,341,104,46}, freeMember{288,341,106,46};
 constexpr pocket::Rect resumeTrade{119,341,228,46};  // 5 pokeboli obok aktywnego stworka (NVS)
 
@@ -184,6 +186,8 @@ uint8_t gameMenuPage = 0;
 chessui::Game *chessGame = nullptr;  // only while the chess screen is open
 ChessWorker chessWorker;
 uint8_t chessDefence = 0, chessJoy = 0;
+bool chessRadio = false;     // the open game is against a second board
+bool chessAtTable = false;   // no board yet, or the game was called off
 bool chessOpen() { return gameOpen && gameMode == CHESS_MODE && chessGame; }
 uint32_t gameOverUntil = 0;
 float ballX, ballY, ballVX, ballVY, gamePetX;
@@ -443,6 +447,7 @@ static uint32_t freeNvsEntries() {
 static const char *backupBusy() {
   if (pvpAppActive() || pvpAppRadioOn()) return "pvp";
   if (exchangeGame.active() || exchangeGame.pending() || party.active()) return "trade";
+  if (chessLink.active()) return "chess";
   if (battleOpen || catchRing.active) return "battle";
   if (pet.ceremony != CER_NONE) return "farewell";
   if (pet.evolving()) return "evolution";
@@ -711,7 +716,7 @@ uint16_t renderIntervalMs() {
   if (starterEast || (cardOpen && cardPage == ADV_PAGE && advMode == ADV_EAST)) return dimStage ? 320 : 100;
   if (catchRing.active) return 50;
   if (battleOpen) return battleResolved ? 320 : 190;
-  if (chessOpen()) return dimStage ? 320 : chessGame->summary() ? 180 : 40;  // the board is drawn only after a change
+  if (chessOpen()) return dimStage ? 320 : chessGame->summary() && !chessAtTable ? 180 : 40;  // the board is drawn only after a change
   if (gameOpen && gameMode>=5) return arcade.phase==training::Playing ? 40 : 180;
   if (gameOpen || sackOpen) return 115;
   if (galleryOpen || cardOpen || kbOpen || clockOpen || helpOpen || gameMenuOpen) return powerSave ? 650 : 320;
@@ -722,7 +727,7 @@ uint16_t renderIntervalMs() {
 }
 
 bool lightSleepAllowed(uint32_t now) {
-  if (pvpAppRadioOn()) return false;  // radio never enters light sleep
+  if (pvpAppRadioOn() || chessLink.active()) return false;  // radio never enters light sleep
   if (!powerSave || usbPresent() || audioBusy() || Serial.available()) return false;
   if (!screenOff && dimStage == 0) return false;
   if (!screenOff && now - lastInteract < 1500UL) return false;
@@ -1704,7 +1709,12 @@ void openChess() {
     sfxPlay(SFX_DENY);
     return;
   }
+  chessRadio = chessAtTable = false;
   chessGame->start((chess::Level)gameLevel, esp_random() | 1);
+  showChess();
+}
+
+void showChess() {
   gameMenuOpen = false;
   gameOpen = true;
   gameMode = CHESS_MODE;
@@ -1713,8 +1723,25 @@ void openChess() {
   sfxPlay(SFX_GAME_START);
 }
 
+// Both boards choose this, find each other and compare codes, as in a trade.
+void openChessTable() {
+  if (pet.isEgg() || pet.sleeping || pet.ceremony) return;
+  if (!chessGame) chessGame = new (std::nothrow) chessui::Game;
+  chessRadio = true;
+  if (!chessGame || togetherBlocked() || !chessLink.begin(pet.speciesId, pet.trainer, esp_random() | 1, millis())) {
+    closeChess();
+    sfxPlay(SFX_DENY);
+    return;
+  }
+  chessAtTable = true;
+  chessGame->dirty = true;
+  showChess();
+}
+
 void closeChess() {
   chessWorker.end();
+  if (chessRadio) chessLink.leave(millis());
+  chessRadio = chessAtTable = false;
   delete chessGame;
   chessGame = nullptr;
   gameOpen = false;
@@ -1745,6 +1772,7 @@ void chessEvent(chessui::Game::Event event) {
       rewardChess();
       break;
     case Game::Again:
+      if (chessRadio) { openChessTable(); break; }
       chessGame->start((chess::Level)gameLevel, esp_random() | 1);
       lockTouchBrief(220);
       sfxPlay(SFX_GAME_START);
@@ -1752,6 +1780,47 @@ void chessEvent(chessui::Game::Event event) {
     case Game::Leave:
       closeChess();
       sfxPlay(SFX_TAP);
+      break;
+  }
+}
+
+void chessTableTap(int16_t x, int16_t y) {
+  if (balls::cancel.hit(x, y)) closeChess();
+  else if (balls::accept.hit(x, y) && chessui::canAccept(chessLink)) chessLink.confirm();
+  else return;
+  if (chessGame) chessGame->dirty = true;
+  swallowGesture = true;
+  sfxPlay(SFX_TAP);
+}
+
+void chessRadioTick(uint32_t now) {
+  if (!chessLink.active()) return;
+  const bool playing = chessOpen() && chessRadio;
+  if (!playing) {
+    if (chessLink.state() != ChessLink::Leaving) chessLink.leave(now);  // the screen was closed by another path
+    chessLink.tickGoodbye(now);
+    return;
+  }
+  const auto event = chessLink.tick(now, chessGame->match);
+  chessGame->setPartnerSilent(!chessAtTable && chessGame->match.phase() != chess::Phase::Finished && chessLink.partnerSilent(now));
+  if (chessLink.state() < ChessLink::Play) lastInteract = now;  // finding each other takes a minute at most
+  if (event == ChessLink::Nothing) return;
+  lastInteract = now;  // light the screen again
+  chessGame->dirty = true;
+  switch (event) {
+    case ChessLink::Started:
+      chessAtTable = false;
+      chessGame->startVersus(chessLink.color());
+      lockTouchBrief(350);
+      sfxPlay(SFX_GAME_START);
+      break;
+    case ChessLink::Moved: chessEvent(chessGame->opponentActed()); break;
+    default:
+      if (chessLink.state() > ChessLink::Leaving) {
+        chessAtTable = true;
+        sfxPlay(SFX_DENY);
+      }
+      lockTouchBrief(350);
       break;
   }
 }
@@ -1768,6 +1837,10 @@ void chessTouch(bool pressed, int16_t x, int16_t y, uint32_t now) {
   }
   if (pressed || ended) lastInteract = now;
   if (swallowGesture) return;
+  if (chessAtTable) {
+    if (began) chessTableTap(x, y);
+    return;
+  }
   if (began) chessEvent(chessGame->press(x, y));
   else if (pressed) {
     tXl = x;
@@ -1777,14 +1850,18 @@ void chessTouch(bool pressed, int16_t x, int16_t y, uint32_t now) {
 }
 
 void chessTick(uint32_t now) {
-  if (!chessOpen()) return;
+  chessRadioTick(now);
+  if (!chessOpen() || chessRadio) {
+    if (chessOpen() && !wasPressed) chessGame->cancelTouch();
+    return;
+  }
   if (!wasPressed) chessGame->cancelTouch();  // the finger was dropped by a touch lock or the power button
   if (chessGame->thinking()) lastInteract = now;
   chessEvent(chessGame->tick(now, chessWorker));
 }
 
-int gameLevelRows(int8_t choice) {  // Endless comes fourth, where a game has it
-  return choice==training::Run || choice==BOAT_CHOICE ? 4 : 3;
+int gameLevelRows(int8_t choice) {  // fourth: Endless, or two players in chess
+  return choice==training::Run || choice==BOAT_CHOICE || choice==CHESS_CHOICE ? 4 : 3;
 }
 
 void openArcade(training::Mode mode) {
@@ -2043,7 +2120,8 @@ void onTap(int16_t x, int16_t y) {
       pendingGame=-1;
       gameMenuDirty=true;
       lockTouchBrief(180);
-      if (level>=0) {
+      if (choice==CHESS_CHOICE && level==3) openChessTable();
+      else if (level>=0) {
         gameLevel=training::Difficulty(level);
         startGameMenuChoice(choice);
       } else sfxPlay(SFX_TAP);
@@ -2675,7 +2753,7 @@ void drawGameMenu() {
   gameMenuDirty=false;
   pocket::View v{gfx->getFramebuffer()};
   const char *names[]={W(W_RUN_GAME),W(W_RAIN_GAME),W(W_GUARD_GAME),T(S_GAME_CLEAN),T(S_GAME_TYPE),W(W_ADVENTURE)};
-  if(pendingGame==CHESS_CHOICE){training::picker(v,W(W_CHESS),false);return;}
+  if(pendingGame==CHESS_CHOICE){training::picker(v,W(W_CHESS),false,4,W(W_TWO_PLAYERS));return;}
   if(pendingGame>=0){training::picker(v,pendingGame==BOAT_CHOICE?W(W_BOAT_GAME):names[pendingGame],true,gameLevelRows(pendingGame));return;}
   if(gameMenuPage){
     pages::moreGames(v,W(W_CHESS),W(W_BOAT_GAME));
@@ -3476,7 +3554,9 @@ auto companionActor(pocket::View v, uint32_t now) {
 void renderChess() {
   chessGame->dirty=false;
   pocket::View v{gfx->getFramebuffer()};
-  if(chessGame->summary()) {
+  if(chessAtTable) {
+    chessui::drawTable(v,chessLink,[&](int16_t species,int x,int y,int size){balls::portrait(v,thumbs.get(species),x,y,size);});
+  } else if(chessGame->summary()) {
     chessui::drawSummary(v,*chessGame,companionActor(v,millis()),chessDefence,chessJoy);
     chessGame->dirty=true;  // the companion moves
   } else chessui::drawPlay(v,*chessGame);
