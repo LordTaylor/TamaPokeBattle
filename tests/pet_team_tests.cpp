@@ -590,7 +590,7 @@ static void tradeTests() {
   }
 }
 
-// East Blue changes hands like any other creature, but has no Pokedex bit to set.
+// East Blue changes hands like any other creature and lands in its own Pokedex marks.
 static void tradeEastBlue() {
   for(int id : {EAST_FIRST, PET_COUNT}) {
     Pet a,b; makeActive(a); makeActive(b);
@@ -601,8 +601,10 @@ static void tradeEastBlue() {
     s.speciesId=(int16_t)id; s.uid++; s.flags|=SLOT_FLAG_SHINY;
     EXPECT_TRUE(tb.put(2,s));
     const int known=a.caughtCount();
-    uint8_t guard[sizeof(Pet)];
-    memcpy(guard,&a,sizeof a);
+    uint8_t maps[3*DEX_BITMAP_BYTES];
+    memcpy(maps,a.dexReg,sizeof a.dexReg);
+    memcpy(maps+DEX_BITMAP_BYTES,a.dexShinyReg,sizeof a.dexShinyReg);
+    memcpy(maps+2*DEX_BITMAP_BYTES,a.dexCaught,sizeof a.dexCaught);
     Wire x,y; x.other=&y; y.other=&x;
     Trade left(ta,x),right(tb,y);
     uint32_t t=0;
@@ -615,8 +617,14 @@ static void tradeEastBlue() {
     EXPECT_EQ(ta.slot(1).speciesId,id);
     EXPECT_EQ(tb.slot(2).speciesId,given);
     const int after=a.caughtCount();
-    EXPECT_EQ(after,known);
-    EXPECT_TRUE(!memcmp(guard,&a,sizeof a));  // the byte after the Pokedex belongs to something else
+    EXPECT_EQ(after,known+1);
+    EXPECT_TRUE(a.isCaught((int16_t)id) && a.isShinyRegistered((int16_t)id));
+    // the Pokemon bitmaps are full: nothing may spill into them
+    EXPECT_TRUE(!memcmp(maps,a.dexReg,sizeof a.dexReg));
+    EXPECT_TRUE(!memcmp(maps+DEX_BITMAP_BYTES,a.dexShinyReg,sizeof a.dexShinyReg));
+    EXPECT_TRUE(!memcmp(maps+2*DEX_BITMAP_BYTES,a.dexCaught,sizeof a.dexCaught));
+    Pet again; PetTestAccess::prefs(again)=PetTestAccess::prefs(a); again.begin();
+    EXPECT_TRUE(again.isCaught((int16_t)id));
     EXPECT_TRUE(b.isCaught(given));
   }
 }

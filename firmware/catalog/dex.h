@@ -106,6 +106,7 @@ struct DexEntry {
 };
 
 constexpr int EAST_FIRST = DEX_COUNT + 1, PET_COUNT = DEX_COUNT + 10;
+constexpr int EAST_BASE = 7;  // characters; the ids after them are evolved forms
 constexpr bool eastPet(int id) { return id >= EAST_FIRST && id <= PET_COUNT; }
 static const DexEntry DEX_TBL[PET_COUNT + 1] = {
   { "?", 0, 0, 0, 0x2946, 50, 50, 50, 50, TYPE_NONE, TYPE_NONE, 0 },  // 0: sin usar

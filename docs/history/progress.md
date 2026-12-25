@@ -13,7 +13,7 @@ Stand: 2026-12-23
 - 1.45.1: time stands still on the starter picker, so a new game always gives the chosen starter at level 1.
 - Wild Run, Berry Rain and Egg Guard replace the first three games. Five games offer three difficulties with three lives each. The new food menu keeps berries on page two.
 - Box opens individual storage. Use From team to deposit a reserve, To team to withdraw one and Species to see the catch register.
-- East Blue comes after Paldea. Seven companions and three Chopper evolutions use IDs 985–994 outside the 984-species Pokédex.
+- East Blue comes after Paldea. Seven companions and three Chopper evolutions use IDs 985–994. The Pokédex counts them (994 entries) and keeps their marks in the optional save key `dexeb`; the 984-species bitmaps keep their size. The seven base characters are rare wild finds, and East Blue is a travel region.
 - New since 1.37.2: Pokébox for 400 creatures, favourites, Dex filters, full TBK5 backup with restore and undo,
   daily microSD copies, regional travel, incubator, Kanto league, album and goals, accessories, raids, gifts and
   trading from the Pokébox. Accessories use the top four bits of `medals`; the 40-byte creature record is unchanged.

@@ -452,6 +452,46 @@ static void testReconcileDropsOnlyDuplicates() {
   EXPECT_EQ(fl.ops - opsBefore, 3);  // brak duplikatow: brak zapisu
 }
 
+// A save from before East Blue had Pokedex marks: the characters the player owns fill them in, once.
+static void testOwnedEastBlueEntersPokedex() {
+  FakeFlash fl(PBX_FLASH_BYTES);
+  World w(fl);
+  makeActive(w.pet);
+  w.team.begin();
+  w.box.begin();
+  const auto put = [&](int16_t id, uint32_t uid, uint8_t flags) {
+    PetSlot s = mon(uid);
+    s.speciesId = id;
+    s.flags = flags;
+    return s;
+  };
+  EXPECT_TRUE(w.team.put(0, put(EAST_FIRST, 21, 0)));
+  EXPECT_TRUE(w.team.put(1, put(25, 22, SLOT_FLAG_CAUGHT)));
+  EXPECT_TRUE(w.box.add(put(PET_COUNT, 23, SLOT_FLAG_CAUGHT | SLOT_FLAG_SHINY)) >= 0);
+  Preferences &nvs = PetTestAccess::prefs(w.pet);
+  nvs.remove("dexeb");
+  uint8_t before[DEX_BITMAP_BYTES];
+  memcpy(before, w.pet.dexCaught, sizeof(before));
+
+  World next(fl);
+  PetTestAccess::prefs(next.pet) = nvs;
+  next.nv = w.nv;
+  next.boot();
+  EXPECT_EQ(next.pet.isRegistered(EAST_FIRST), false);
+  noteEastOwned(next.pet, next.team, next.box);
+  EXPECT_TRUE(next.pet.isRegistered(EAST_FIRST) && !next.pet.isCaught(EAST_FIRST) && !next.pet.isShinyRegistered(EAST_FIRST));
+  EXPECT_TRUE(next.pet.isCaught(PET_COUNT) && next.pet.isShinyRegistered(PET_COUNT) && !next.pet.isRegistered(PET_COUNT));
+  EXPECT_EQ(memcmp(before, next.pet.dexCaught, sizeof(before)), 0);  // Pokemon entries stay as they were
+  Preferences &saved = PetTestAccess::prefs(next.pet);
+  EXPECT_EQ((int)saved.getBytesLength("dexeb"), (int)EAST_DEX_BYTES);
+  EXPECT_EQ((int)saved.getBytesLength("dexcgt"), 123);  // the size older versions and backups expect
+  EXPECT_EQ((int)saved.getBytesLength("dexreg"), 123);
+  saved.crashAfter = 0;  // nothing new: nothing may be written
+  bool wrote = false;
+  try { noteEastOwned(next.pet, next.team, next.box); } catch (PowerLoss &) { wrote = true; }
+  EXPECT_EQ(wrote, false);
+}
+
 static Pet &dummyPet() {
   static Pet p;
   p.begin();
@@ -861,6 +901,7 @@ int main() {
   testStowFailureLeavesSourceAndBoxUntouched();
   testTransferSurvivesPowerLossEverywhere();
   testReconcileDropsOnlyDuplicates();
+  testOwnedEastBlueEntersPokedex();
   testReleaseFromBox();
   testFirstWriteInterruptedDoesNotBlock();
   testNewerFormatIsNeverTouched();

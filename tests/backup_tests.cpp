@@ -222,6 +222,25 @@ static void testRoundTrip() {
   }
 }
 
+// East Blue marks travel in the copy, and a copy made before they existed still loads.
+static void testEastDexIsOptional() {
+  World w(1, 1);
+  w.pet.registerCaught(EAST_FIRST, true);
+  Bytes b = w.image();
+  Info info;
+  EXPECT_EQ(check(b, &info), IMG_OK);
+  Value v;
+  EXPECT_TRUE(find(info, spec("dexeb"), v));
+  PetTestAccess::prefs(w.pet).remove("dexeb");
+  const Bytes old = w.image();
+  EXPECT_EQ(check(old, &info), IMG_OK);
+  EXPECT_EQ(info.unknownKeys, 0);
+  b[keyOffset(b, "dexeb")] = 'X';  // what an older game sees: a key it does not know
+  reseal(b);
+  EXPECT_EQ(check(b, &info), IMG_OK);
+  EXPECT_EQ(info.unknownKeys, 1);
+}
+
 static void testFullGameFits() {
   World w(TEAM_SIZE, PBX_CAPACITY);
   const size_t n = w.image().size();
@@ -581,6 +600,7 @@ static void testCrc() {
 int main() {
   testCrc();
   testRoundTrip();
+  testEastDexIsOptional();
   testFullGameFits();
   testEgg();
   testMissingKeyIsAbsent();

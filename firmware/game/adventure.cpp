@@ -32,11 +32,11 @@ uint8_t countBits(uint16_t v) {
 
 void Adventure::begin() {
   travel = nvs.getUChar("trvl", 0);
-  if (travel > REGION_COUNT) travel = 0;
-  if (!readBlob(nvs, "incub", egg) || egg.version != 1 || egg.tier > 2 || egg.species < 1 || egg.species > DEX_COUNT || !egg.uid) egg = {};
+  if (travel > AREA_COUNT) travel = 0;
+  if (!readBlob(nvs, "incub", egg) || egg.version != 1 || egg.tier > 2 || egg.species < 1 || egg.species > PET_COUNT || !egg.uid) egg = {};
   if (!readBlob(nvs, "bag2", bag)) memset(bag, 0, sizeof(bag));
   for (uint8_t &n : bag) if (n > BAG_MAX) n = BAG_MAX;
-  if (!readBlob(nvs, "chain", row) || row.species < 1 || row.species > DEX_COUNT) row = { 0, 0, row.best };
+  if (!readBlob(nvs, "chain", row) || row.species < 1 || row.species > PET_COUNT) row = { 0, 0, row.best };
   if (!readBlob(nvs, "owed", owed)) memset(owed, 0, sizeof(owed));
   payOwed();
   readBlob(nvs, "album", album);
@@ -46,7 +46,7 @@ void Adventure::begin() {
 }
 
 bool Adventure::travelTo(uint8_t next) {
-  if (next > REGION_COUNT) return false;
+  if (next > AREA_COUNT) return false;
   if (next == travel) return true;
   if (nvs.putUChar("trvl", next) != 1) return false;
   travel = next;
@@ -178,7 +178,7 @@ bool Adventure::use(BagItem i) {
 // --- seria ---
 
 void Adventure::met(int16_t species) {
-  if (species < 1 || species > DEX_COUNT) return;
+  if (species < 1 || species > PET_COUNT) return;
   if (row.species != species) row = { species, 0, row.best };
   if (row.count < CHAIN_MAX) row.count++;
   if (row.count > row.best) row.best = row.count;
@@ -283,7 +283,7 @@ uint32_t Adventure::goalProgress(Goal g) const {
     case GOAL_HATCH5: return world.hatched;
     case GOAL_SHINY:
       for (uint8_t b : pet.dexShinyReg) if (b) return 1;
-      return 0;
+      return pet.eastDex[DEX_SHINY] ? 1 : 0;
     case GOAL_BADGES4: return countBits(world.badges & league::ALL_BADGES);
     case GOAL_CHAMPION: return world.badges & CHAMPION_BIT ? 1 : 0;
     default: return 0;

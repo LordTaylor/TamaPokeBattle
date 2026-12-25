@@ -29,11 +29,11 @@ uint8_t weightOf(const Context &c, const DexEntry &d) {
 
 int16_t pickWeighted(const Context &c, const Habitat &home, uint8_t rarity, uint32_t roll) {
   uint32_t total = 0;
-  for (int16_t dex = 1; dex <= DEX_COUNT; dex++)
+  for (int16_t dex = 1; dex <= PET_COUNT; dex++)
     if (rarityOf(dex) == rarity && home.has(dex)) total += weightOf(c, DEX_TBL[dex]);
   if (!total) return 0;
   uint32_t left = roll % total;
-  for (int16_t dex = 1; dex <= DEX_COUNT; dex++) {
+  for (int16_t dex = 1; dex <= PET_COUNT; dex++) {
     if (rarityOf(dex) != rarity || !home.has(dex)) continue;
     const uint8_t w = weightOf(c, DEX_TBL[dex]);
     if (left < w) return dex;
@@ -63,9 +63,9 @@ bool weatherLikes(Weather w, uint8_t a, uint8_t b) {
 }
 
 Habitat::Habitat(uint8_t region) {
-  for (int16_t dex = 1; dex <= DEX_COUNT; dex++)
+  for (int16_t dex = 1; dex <= PET_COUNT; dex++)
     if (inRegion(dex, region)) mark(dex);
-  if (region < 1 || region > REGION_COUNT) return;
+  if (region < 1 || region > AREA_COUNT) return;
   for (int16_t starter : regions[region - 1].starters) mark(starter);
   for (int pass = 0; pass < 2; pass++)  // najdluzszy lancuch ma trzy formy
     for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++)
@@ -73,7 +73,7 @@ Habitat::Habitat(uint8_t region) {
 }
 
 int16_t pick(const Context &c, uint32_t speciesRoll, uint8_t rarityRoll, uint8_t chainRoll) {
-  const bool everywhere = c.region < 1 || c.region > REGION_COUNT;
+  const bool everywhere = c.region < 1 || c.region > AREA_COUNT;
   // Seria nie sciaga legend: inaczej po pierwszej wracalyby co trzecie spotkanie
   if (c.chain && wildCatchEligible(c.chain) && rarityOf(c.chain) != R_LEGENDARIO && chainRoll < CHAIN_PCT &&
       (everywhere || Habitat(c.region).has(c.chain))) return c.chain;
@@ -82,13 +82,14 @@ int16_t pick(const Context &c, uint32_t speciesRoll, uint8_t rarityRoll, uint8_t
   const uint8_t wanted = wildRarityFor(rarityRoll);
   int16_t dex = pickWeighted(c, home, wanted, speciesRoll);
   if (!dex) dex = pickWeighted(c, home, wanted == R_COMUN ? R_RARO : R_COMUN, speciesRoll);
+  if (!dex) dex = pickWeighted(c, home, R_RARO, speciesRoll);  // East Blue has neither commons nor legends
   return dex ? dex : pickWildSpecies(speciesRoll * 100UL + rarityRoll, c.phase);
 }
 
 void samples(uint8_t region, int16_t (&out)[3]) {
   const Habitat home(region);
   int n = 0;
-  if (region >= 1 && region <= REGION_COUNT) {
+  if (region >= 1 && region <= AREA_COUNT) {
     for (int16_t s : regions[region - 1].starters) out[n++] = s;
     return;
   }
