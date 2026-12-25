@@ -8,7 +8,7 @@
 
 - **East Blue sleeps, eats and gets hurt.** All ten East Blue characters have their own pictures for it.
 - **No creature leaves on a single tap.** A neglected companion asks for food instead.
-- **Stuck trades can be ended.** If the other board stays silent for 45 seconds, hold the button for two seconds. Your own creature stays. Try to resume together first: a partner who already stored the trade loses the creature they sent.
+- **The trade screen opens at once** after you tap Trade.
 - **Proper Polish texts** with Polish letters and whole words.
 
 None of this has been tested on a real board yet.

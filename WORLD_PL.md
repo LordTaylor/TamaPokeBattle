@@ -16,7 +16,7 @@ W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w s
 
 - **East Blue śpi, je i obrywa.** Wszystkie dziesięć postaci East Blue ma do tego własne rysunki.
 - **Żaden stworek nie odejdzie po jednym dotknięciu.** Zaniedbany prosi o jedzenie.
-- **Zablokowaną wymianę można zakończyć.** Gdy druga płytka milczy przez 45 sekund, przytrzymaj przycisk przez dwie sekundy. Twój stworek zostaje. Najpierw spróbujcie razem wznowić wymianę: jeśli druga płytka już ją zapisała, wysłany z niej stworek przepadnie.
+- **Ekran wymiany otwiera się od razu** po dotknięciu „Wymień”.
 - **Poprawne polskie teksty** z polskimi literami i całymi słowami.
 
 Tych nowości nikt jeszcze nie sprawdził na prawdziwej płytce.
