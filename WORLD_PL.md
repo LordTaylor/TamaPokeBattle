@@ -1,4 +1,4 @@
-# TamaPoke East Blue 1.47.0
+# TamaPoke East Blue 1.48.0
 
 Wybierz **Baw się → minigra → Łatwy, Średni lub Trudny**. W każdej z pięciu gier masz trzy życia. Poziom zmienia tempo i wymaganą precyzję. Rekordy są wspólne.
 
@@ -12,7 +12,7 @@ W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w s
 
 ![Poziomy](docs/pocket/Hearts.png) ![Jedzenie](docs/pocket/Snacks.png)
 
-## Szachy: poziom „Bardzo łatwy” (na `main`, jeszcze bez wydania)
+## Nowość w 1.48.0: szachy „Bardzo łatwe”
 
 Nowy pierwszy poziom w menu szachów, dla kogoś, kto dopiero poznał ruchy figur. Komputer często gra słabszy ruch, zostawia figury bez obrony i przeocza większość matów w jednym ruchu, ale darmowego hetmana nadal zabierze. Wygrana daje +1 obrony i radość, tak jak na poziomie **Łatwy**.
 
@@ -135,7 +135,7 @@ Na nowej płytce kliknij **Zainstaluj na nowej płytce**. Wybierz port i poczeka
 
 ### Instalacja z pobranego archiwum
 
-Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.47.0-east-blue/TamaPoke-East-Blue-1.47.0.zip).
+Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.48.0-east-blue/TamaPoke-East-Blue-1.48.0.zip).
 Rozpakuj ZIP. W folderze z plikiem `index.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).
 Otwórz [instalator](http://127.0.0.1:8000/index.html) w Chrome lub Edge.

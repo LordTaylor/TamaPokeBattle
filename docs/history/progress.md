@@ -4,8 +4,9 @@ Stand: 2026-12-23
 
 ## World edition
 
-- Public release `1.47.0-east-blue`, built with `tools/build_world.sh` and served from `web/pages/` at
+- Public release `1.48.0-east-blue`, built with `tools/build_world.sh` and served from `web/pages/` at
   <https://lordtaylor.github.io/TamaPokeBattle/>.
+- 1.48.0: a Very easy chess level for beginners; chess has its own menu and remembers its level separately.
 - 1.47.0: chess for two boards over radio, and an Update button on the page that never erases the save.
 - 1.46.0: chess, River Rush and Endless rounds; league and raid rewards wait for room in the bag, a catch is saved at once, and a clock set back keeps the steps.
 - 1.45.1: time stands still on the starter picker, so a new game always gives the chosen starter at level 1.
