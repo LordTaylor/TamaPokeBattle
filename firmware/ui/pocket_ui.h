@@ -37,6 +37,7 @@ inline const char *caption(Caption id) {
   };
   return text[gLang][id];
 }
+inline const char *backText() { return gLang==LANG_PL ? "Wróć" : T(S_BACK); }
 inline const char *moveName(uint8_t type,const char *fallback) {
   static const char *const names[]={"","Normalny","Ogień","Woda","Prąd","Trawa","Lód","Walka",
     "Trucizna","Ziemia","Lot","Psychika","Robak","Skała","Duch","Smok","Mrok","Stal","Bajkowy"};

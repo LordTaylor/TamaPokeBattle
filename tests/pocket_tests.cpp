@@ -1,3 +1,4 @@
+#include "touch_input.h"
 #include "pocket_ui.h"
 #include "snack_menu.h"
 #include "wardrobe.h"
@@ -39,7 +40,13 @@ static void testTouch() {
       assert(hits<=1);
       BattleAction action=BATTLE_ATTACK;
       bool picked=actionAt(water,plain,x,y,action);
-      assert(picked==(hits && !escape.hit(x,y) && !menu.hit(x,y)));
+      int away=9999;
+      for (Rect r: {rest,dodge}) away=smaller(away,r.away(x,y));
+      for (int i=0;i<n;++i) {
+        away=smaller(away,row[i].rect.away(x,y));
+        if (row[i].rect.hit(x,y)) assert(action==row[i].action);
+      }
+      assert(picked==(away<=SLACK*SLACK));  // a near miss still counts
     }
   }
   BattleAction a=BATTLE_ATTACK;
@@ -139,7 +146,7 @@ static void testBallPicker() {
     Rect r=tile(i);
     bounds(r);
     assert(boxIndex(r.cx(),r.cy())==i);
-    assert(boxIndex(r.x+r.w,r.cy())==-1);
+    assert(boxIndex(r.x+r.w,r.cy())==i);  // the gap belongs to the nearest ball
   }
   for(Rect r:{prev,next,sortBox,filterBox}) assert(boxIndex(r.cx(),r.cy())==-1);
   static uint16_t frame[466*466+2];
@@ -162,8 +169,14 @@ static void testBallPicker() {
 }
 
 static void testPages() {
-  for(Rect r:{pages::catchNow,pages::leave,pages::closeResult,pages::left,pages::right,pages::back,pages::details,pages::help,pages::save,
+  for(const Rect &r:std::initializer_list<Rect>{pages::catchNow,pages::leave,pages::closeResult,pages::left,pages::right,pages::back,pages::details,pages::help,pages::save,
               pages::region,pages::filter,pages::bag,pages::claim}) bounds(r);
+  // The bottom bar answers everywhere, each press by exactly one of its buttons.
+  for(int x=0;x<466;x++) for(int y=392;y<466;y++)
+    assert(pages::left.hit(x,y)+pages::back.hit(x,y)+pages::right.hit(x,y)==1);
+  for(const WideButton &b:{pages::left,pages::back,pages::right})
+    for(int x:{b.x,b.x+b.w-1}) for(int y:{b.y,b.y+b.h-1}) assert(b.hit(x,y));
+  assert(!pages::back.hit(233,391));
   auto grid=[](int n,Rect (*layout)(int)) {
     for(int i=0;i<n;++i) {
       Rect r=layout(i);
@@ -181,6 +194,11 @@ static void testPages() {
   grid(4,pages::food);
   grid(4,pages::item);
   assert(pages::hit(0,100,30,pages::key)==-1);
+  const Rect first=pages::item(0),second=pages::item(1);
+  assert(pages::hit(first.x-SLACK,first.cy(),4,pages::item)==0);
+  assert(pages::hit(first.x-SLACK-1,first.cy(),4,pages::item)==-1);
+  assert(pages::hit(first.x+first.w+2,first.cy(),4,pages::item)==0);
+  assert(pages::hit(second.x-3,first.cy(),4,pages::item)==1);
   static uint16_t frame[466*466+2];
   frame[0]=frame[466*466+1]=12345;
   View v{frame+1};
@@ -199,7 +217,31 @@ static void testPages() {
   assert(frame[0]==12345 && frame[466*466+1]==12345);
 }
 
+static void testGestures() {
+  using namespace touchin;
+  assert(classify(0,0,80)==Tap && classify(30,-40,900)==Tap && classify(5,5,3000)==Tap);  // slow and rolling fingers
+  assert(classify(0,0,TAP_MS)==None);
+  assert(classify(-90,20,400)==Left && classify(120,-60,1000)==Right);
+  assert(classify(10,-75,300)==Up && classify(-40,100,700)==Down);
+  assert(classify(50,5,120)==Right && classify(3,-48,100)==Up);  // a quick flick
+  assert(classify(50,5,400)==Tap && classify(50,40,120)==Tap);
+  assert(classify(90,90,300)==None && classify(200,0,2000)==None);  // undecided or dragged: do nothing
+  Contact c;
+  assert(!c.update(true,false,5) && c.update(true,true,10));
+  assert(c.update(true,false,30) && c.lifting() && c.update(true,true,40) && !c.lifting());  // one lost report
+  assert(c.update(true,false,60) && c.update(false,false,80) && !c.update(false,false,60+Contact::LIFT_MS));
+  assert(c.update(true,true,0xfffffff0u) && c.update(true,false,0xfffffffau) && !c.update(false,false,30));
+  LiftGuard g;
+  assert(!g.update(true,true,1));
+  g.hold(100);
+  assert(g.update(true,true,120) && g.update(false,false,200) && g.update(true,true,260));
+  assert(!g.update(true,false,280) && !g.update(true,true,300));  // lifted, the next press counts
+  g.hold(400);
+  assert(g.update(false,false,400+LiftGuard::SILENT_MS-1) && !g.update(false,false,400+LiftGuard::SILENT_MS));
+}
+
 int main() {
+  testGestures();
   for(int i=0;i<4;i++){
     auto r=snacks::tile(i);
     bounds(r);

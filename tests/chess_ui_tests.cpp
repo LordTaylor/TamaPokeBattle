@@ -74,7 +74,7 @@ static void testLayout() {
   assert(cell(at("a1")).y > cell(at("a8")).y && cell(at("a1")).x < cell(at("h1")).x);  // White at the bottom
   inside(lowButton);
   assert(lowButton.y > board.y + board.h);
-  for (Rect r : {leaveYes, leaveNo, pages::moreGame(0), pages::moreGame(1), pages::left, pages::right}) inside(r);
+  for (Rect r : std::initializer_list<Rect>{leaveYes, leaveNo, pages::moreGame(0), pages::moreGame(1), pages::left, pages::right}) inside(r);
   for (int i = 0; i < 4; ++i) inside(promotion(i));
   assert(pages::hit(pages::left.cx(), pages::left.cy(), 2, pages::moreGame) == -1);
 }

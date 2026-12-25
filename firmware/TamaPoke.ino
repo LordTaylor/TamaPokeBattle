@@ -35,6 +35,7 @@
 #include <esp_system.h>
 #include <nvs.h>
 #include "hold_confirm.h"
+#include "touch_input.h"
 #include "sdmon.h"
 #include "asset_pack.h"
 #include "rtcbat.h"
@@ -340,6 +341,12 @@ static const uint8_t CRACK2[][2] = { {11,13},{12,14},{11,15},{20,12},{19,13},{20
 static const uint16_t STARS[][2] = { {120,140},{330,120},{370,210},{95,230},{280,90},{160,95} };
 
 bool wasPressed = false;
+touchin::Contact finger;
+touchin::LiftGuard liftGuard;
+bool touchLatched = false;  // a press seen while a frame was being drawn, not handled yet
+int16_t latchX = 0, latchY = 0;
+bool touchRing = false;     // the mark under the finger is on the screen
+bool renderSoon = false;    // answer the last gesture now, not at the next regular frame
 // eleccion de inicial (primera partida): primero region, despues 3 starters.
 uint8_t starterPage=0;
 uint8_t starterRegion = 0xFF;  // se elige en cada arranque si el starter sigue pendiente
@@ -393,6 +400,8 @@ void markUiDirty() {
 void lockTouchBrief(uint16_t ms) {
   uint32_t until = millis() + ms;
   if (until > ignoreTouchUntil) ignoreTouchUntil = until;
+  if (finger.down() && !finger.lifting()) liftGuard.hold(until);  // the finger that got here must not press the next screen
+  finger.clear();
   wasPressed = false;
   swallowGesture = true;
 }
@@ -899,9 +908,7 @@ void loop() {
       if (!screenOff) {
         lastInteract = now;
         if (wasOff) {
-          ignoreTouchUntil = now + 900;
-          swallowGesture = true;
-          wasPressed = false;
+          lockTouchBrief(900);
         }
       }
     }
@@ -968,7 +975,8 @@ void loop() {
   // el envio DMA del frame anterior; las pantallas estaticas se saltan si no
   // estan "dirty".
   pet.maintainCare();
-  if (now - lastRender >= renderIntervalMs()) {
+  if (renderSoon || now - lastRender >= renderIntervalMs()) {
+    renderSoon = false;
     if (cardOpen && cardPage == ADV_PAGE && advMode == ADV_EAST) cardDirty = true;
     lastRender = now;
     uint32_t rt0 = millis();
@@ -1389,6 +1397,30 @@ void trackReleaseHold(uint32_t now) {
   if (wasHolding && clockOpen) clockDirty = true;
 }
 
+// A press shorter than one frame would be gone before handleTouch() looks. The chip is read only after it
+// raised INT, see handleTouch().
+void latchTouch() {
+  if (!gTouchIrq || touchLatched || finger.down() || screenOff || liftGuard.waiting() ||
+      releaseHold.captured() || deadlineActive(millis(), ignoreTouchUntil)) return;
+  gTouchIrq = false;
+  touchLatched = touch.getPoint(&latchX, &latchY, 1) > 0;
+  if (touchLatched) gTouchIrq = true;  // keeps light sleep away until it is handled
+}
+
+// Every press outside the games leaves the same mark at once, before the finger lifts and the screen answers.
+void showTouch(int16_t x, int16_t y) {
+  if (exchangeGame.active() || party.active()) return;
+  gfx->drawCircle(x, y, 29, UI_INK);
+  for (int r = 26; r < 29; r++) gfx->drawCircle(x, y, r, UI_WHITE);
+  gfx->flush();
+  touchRing = true;
+}
+
+void hideTouch() {
+  if (touchRing) markUiDirty();
+  touchRing = false;
+}
+
 // el toque se resuelve al LEVANTAR el dedo para distinguir tap de deslizar
 void handleTouch() {
   static uint32_t lastPoll = 0;
@@ -1400,7 +1432,16 @@ void handleTouch() {
     return;
   }
   if (deadlineActive(now, ignoreTouchUntil)) {
+    touchLatched = false;
+    if (liftGuard.waiting() && gTouchIrq) {
+      if (now - lastPoll < 20UL) return;
+      lastPoll = now;
+      int16_t x, y;
+      gTouchIrq = false;
+      liftGuard.update(true, touch.getPoint(&x, &y, 1) > 0, now);
+    }
     gTouchIrq = false;
+    finger.clear();
     wasPressed = false;
     return;
   }
@@ -1409,10 +1450,29 @@ void handleTouch() {
   // solo tocamos el bus si el chip aviso por INT o si el dedo sigue abajo (hay
   // que detectar el levantamiento). Leer el CST9217 dormido se colgaba ~1s y
   // congelaba el loop entero; SensorLib no respeta el timeout de Wire.
-  if (!gTouchIrq && !wasPressed) return;
-  gTouchIrq = false;
-  int16_t x, y;
-  bool pressed = touch.getPoint(&x, &y, 1) > 0;
+  const bool sampled = touchLatched || gTouchIrq || (finger.down() && !finger.lifting());
+  if (!sampled && !finger.down() && !liftGuard.waiting()) return;
+  static int16_t heldX = 0, heldY = 0;
+  int16_t x = heldX, y = heldY;
+  bool pressed = false;
+  if (touchLatched) {
+    pressed = true;
+    x = latchX;
+    y = latchY;
+    touchLatched = false;
+  } else if (sampled) {
+    gTouchIrq = false;
+    pressed = touch.getPoint(&x, &y, 1) > 0;
+  }
+  if (liftGuard.waiting() && (liftGuard.update(sampled, pressed, now) || !pressed)) return;
+  if (pressed) {
+    heldX = x;
+    heldY = y;
+  } else {
+    x = heldX;
+    y = heldY;
+  }
+  pressed = finger.update(sampled, pressed, now);
 
   // Pantalla apagada por PWR: no despertar por cualquier roce accidental.
   // PWR corto sigue despertando al instante; touch requiere mantener pulsado.
@@ -1509,16 +1569,11 @@ void handleTouch() {
     if (!swallowGesture && yes && yes->hit(x, y)) {
       if (confirmUntil) confirmUntil = millis() + RELEASE_DIALOG_MS;  // dialog nie zniknie pod palcem
       releaseHold.begin(millis());
+      finger.clear();
       wasPressed = false;
       return;
     }
-    if (!swallowGesture && gameOpen && gameMode == 0) {
-      gameTap(x, y);         // ball: cuenta al tocar, no al soltar
-      swallowGesture = true; // evita doble tap al levantar el dedo
-    } else if (!swallowGesture && gameOpen && gameMode == 1) {
-      catchTap(x, y);        // juego de reflejos: cuenta al tocar, no al soltar
-      swallowGesture = true; // evita doble tap al levantar el dedo
-    }
+    if (!swallowGesture) showTouch(x, y);
   } else if (pressed) {  // sigue apoyado
     tXl = x;
     tYl = y;
@@ -1526,11 +1581,18 @@ void handleTouch() {
     lastInteract = millis();
     int dx = tXl - tX0, dy = tYl - tY0;
     uint32_t dt = millis() - tStart;
+    hideTouch();
     if (!holdFired && !swallowGesture) {
-      if (abs(dx) > 80 && abs(dy) < 70 && dt < 800) onSwipe(dx > 0 ? 1 : -1);
-      else if (abs(dy) > 80 && abs(dx) < 70 && dt < 800) onSwipeV(dy > 0 ? 1 : -1);
-      else if (dt < 1500 && abs(dx) < 40 && abs(dy) < 40) onTap(tX0, tY0);
+      switch (touchin::classify(dx, dy, dt)) {
+        case touchin::Tap: onTap(tX0, tY0); break;
+        case touchin::Left: onSwipe(-1); break;
+        case touchin::Right: onSwipe(1); break;
+        case touchin::Up: onSwipeV(-1); break;
+        case touchin::Down: onSwipeV(1); break;
+        default: break;
+      }
     }
+    renderSoon = true;
   }
   wasPressed = pressed;
 }
@@ -1926,18 +1988,16 @@ void onTap(int16_t x, int16_t y) {
         lockTouchBrief();
         return;
       }
-      for(int i=0;i<4;i++) {
-        if (balls::regions[i].hit(x,y)) {
-          starterPreview=0xff;
-          const int choice=east::startRow(starterPage,i);
-          if (choice==east::empty) return;
-          if (choice==east::launch) { voyage={}; starterEast=true; }
-          else starterRegion=choice;
-          starterDirty = true;
-          lockTouchBrief();
-          sfxPlay(SFX_TAP);
-          break;
-        }
+      const int row=pages::hit(x,y,4,[](int i) { return balls::regions[i]; });
+      if (row>=0) {
+        starterPreview=0xff;
+        const int choice=east::startRow(starterPage,row);
+        if (choice==east::empty) return;
+        if (choice==east::launch) { voyage={}; starterEast=true; }
+        else starterRegion=choice;
+        starterDirty = true;
+        lockTouchBrief();
+        sfxPlay(SFX_TAP);
       }
       return;
     }
@@ -2254,8 +2314,8 @@ void onTap(int16_t x, int16_t y) {
     if (pet.canRunawayNow()) { pet.startRunaway(); return; }
     if (pet.wantFarewellButton()) { choiceKind = 2; choiceUntil = millis() + 12000; return; }
   }
-  for (int i = 0; i < pocket::HomeCount; ++i) {
-    if (!pocket::home[i].hit(x,y)) continue;
+  const int i = pages::hit(x, y, pocket::HomeCount, [](int b) { return pocket::home[b]; });
+  if (i >= 0) {
     if (pet.sleeping && i <= pocket::Fight && i != pocket::Sleep) {
       sfxPlay(SFX_DENY);
       return;
@@ -2416,7 +2476,9 @@ void flushStampedFrame() {
   drawWatermark(slot);
   watermarkDrawnSlot = (int8_t)slot;
   drawPowerChip();
+  latchTouch();
   gfx->flush();
+  latchTouch();
 }
 
 int sceneHour() {
