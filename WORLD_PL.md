@@ -1,4 +1,4 @@
-# TamaPoke East Blue 1.45.1
+# TamaPoke East Blue 1.46.0
 
 Wybierz **Baw się → minigra → Łatwy, Średni lub Trudny**. W każdej z pięciu gier masz trzy życia. Poziom zmienia tempo i wymaganą precyzję. Rekordy są wspólne.
 
@@ -12,23 +12,35 @@ W tych trzech grach pierwsza przeszkoda jest próbna. Poziom wybierzesz też w s
 
 ![Poziomy](docs/pocket/Hearts.png) ![Jedzenie](docs/pocket/Snacks.png)
 
-## Szachy (na `main`, jeszcze bez wydania)
-
-Wybierz **Baw się → strzałka w prawo → Szachy** i poziom. Grasz białymi. Dotknij figury, żeby zobaczyć jej ruchy, a potem zaznaczonego pola. Przed puszczeniem palca możesz poprawić cel albo po prostu przeciągnąć figurę. Wygrana daje obronę (+1, +2 lub +4) i radość. Remis i przegrana też dają trochę radości. Porzucona partia nie daje nic, a wyłączenie płytki ją kończy.
-
-![Ruchy, promocja i wyjście z partii](docs/pocket/Chess.png)
+## Szachy we dwoje (na `main`, jeszcze bez wydania)
 
 **Szachy we dwoje:** na dwóch płytkach leżących blisko siebie wybierz w menu szachów **2 graczy**. Porównajcie kody i dotknijcie **Gotowe** na obu. Kolory są losowane, a grający czarnymi widzi szachownicę od swojej strony. Każdy rusza się na swojej płytce. Gdy płytki stracą łączność, partia czeka do dwóch minut. Po 20 ruchach (licząc obie strony) ten, kto wyjdzie, przegrywa. Wcześniej partia jest po prostu odwołana. Obie płytki muszą mieć wersję z tym trybem.
 
 ![Kody, gra czarnymi i wygrana (stworki zastępuje tu rysunek poglądowy)](docs/pocket/Chess-two.png)
 
-## Rejs i tryb „Bez końca” (na `main`, jeszcze bez wydania)
+## Nowość: szachy
+
+Wybierz **Baw się → strzałka w prawo → Szachy** i poziom. Grasz białymi. Dotknij figury, żeby zobaczyć jej ruchy, a potem zaznaczonego pola. Przed puszczeniem palca możesz poprawić cel albo po prostu przeciągnąć figurę. Wygrana daje obronę (+1, +2 lub +4) i radość. Remis i przegrana też dają trochę radości. Porzucona partia nie daje nic, a wyłączenie płytki ją kończy.
+
+![Ruchy, promocja i wyjście z partii](docs/pocket/Chess.png)
+
+## Nowość: Rejs i tryb „Bez końca”
 
 **Rejs** jest na drugiej stronie gier, pod szachami. Dotknij lewej lub prawej połowy ekranu, żeby przesunąć statek o jeden tor i ominąć skały.
 
 **Bez końca** to czwarty poziom w **Dzikim biegu** i **Rejsie**. Nie ma limitu czasu: robi się coraz szybciej, przeszkód przybywa, a runda kończy się po utracie trzech żyć. Rejs i oba tryby „Bez końca” mają własne rekordy. Trafiają do zapisu i kopii zapasowej.
 
 ![Poziomy, Rejs i bieg bez końca (stworka zastępuje tu rysunek poglądowy)](docs/pocket/River.png)
+
+## Poprawki w 1.46.0
+
+- Nagrody ligi i rajdu czekają, aż w plecaku zwolni się miejsce (`x9 +1`). Wcześniej przy pełnym plecaku przepadały.
+- Złapany stworek zapisuje się od razu. Wyłączenie płytki na ekranie wyboru już go nie usuwa.
+- Cofnięcie zegara nie kasuje dzisiejszych kroków, wyprawy ani passy opieki. Jeden błędny odczyt czasu podczas gry nie kończy wyprawy.
+- Nagroda za trening nie blokuje się już, gdy wszystkie trzy statystyki dojdą do 100 podczas wyprawy.
+- Limit czasu wymiany liczy się od nowa po znalezieniu partnera.
+- Chodzenie dużo rzadziej zapisuje całą grę.
+- Instalator w przeglądarce pyta przed kasowaniem. Wcześniej kasował całą płytkę razem z zapisem i nie pokazywał pola **Erase device**.
 
 ## East Blue
 
@@ -119,7 +131,7 @@ Wybierz port, pozostaw „Erase device” wyłączone i poczekaj na restart.
 
 ### Instalacja z pobranego archiwum
 
-Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.45.1-east-blue/TamaPoke-East-Blue-1.45.1.zip).
+Pobierz [instalator East Blue](https://github.com/LordTaylor/TamaPokeBattle/releases/download/v1.46.0-east-blue/TamaPoke-East-Blue-1.46.0.zip).
 Rozpakuj ZIP. W folderze z plikiem `index.html` uruchom
 `python3 -m http.server 8000 --bind 127.0.0.1` (w Windows użyj `py` zamiast `python3`).
 Otwórz [instalator](http://127.0.0.1:8000/index.html) w Chrome lub Edge.
