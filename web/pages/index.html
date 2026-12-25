@@ -31,6 +31,8 @@ p{margin:12px 0}.lead{font-weight:650;font-size:19px}
 .install{display:inline-flex;align-items:center;justify-content:center;gap:12px;background:var(--sun);border:3px solid var(--ink);border-radius:18px;font-weight:850;font-size:20px;padding:15px 25px;box-shadow:0 6px var(--ink);margin:18px 0 12px}
 .install:hover{background:#ffdf7b}.install:active{transform:translateY(4px);box-shadow:0 2px var(--ink)}
 .install:disabled{opacity:.6;cursor:wait}
+.hint{max-width:480px;font-size:15px;margin:8px 0 14px}
+#update-status:empty{display:none}#update-status{max-width:480px;font-weight:650}
 #status{max-width:480px;font-size:15px;min-height:44px}
 figure{margin:0;display:grid;justify-items:center;gap:22px}
 .face{border-radius:50%;overflow:hidden;width:min(95%,390px);aspect-ratio:1;border:12px solid #102f41;box-shadow:0 0 0 5px #fffbee,0 0 0 9px var(--ink),0 16px var(--ink);background:var(--ink)}
@@ -48,7 +50,7 @@ li{font-size:16px}li strong{font-size:19px}
 .action{background:white;border:3px solid;border-radius:14px;font-weight:800;padding:11px 20px}
 .action.main{background:var(--sun)}.action:hover{background:#ffdf7b}.action:disabled{opacity:.6;cursor:wait}
 #backup-status{min-height:26px;font-weight:650;max-width:760px}
-#backup-progress{width:min(420px,100%);height:14px;accent-color:var(--green)}
+#backup-progress,#update-progress{width:min(420px,100%);height:14px;accent-color:var(--green)}
 dialog{border:3px solid var(--ink);border-radius:20px;background:var(--paper);color:var(--ink);padding:26px;width:min(480px,92vw)}
 dialog::backdrop{background:#112f40b0}dialog h3{margin:0 0 12px;font-size:24px}
 dialog table{border-collapse:collapse;width:100%;margin-bottom:14px}
@@ -56,7 +58,7 @@ dialog th,dialog td{text-align:left;padding:7px 8px;border-bottom:1px solid #112
 dialog p{font-size:15px}dialog .actions{justify-content:flex-end;margin-bottom:0}
 .links{flex-wrap:wrap;font-weight:700;font-size:15px;margin-top:24px}
 footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
-@media(max-width:780px){.grid{grid-template-columns:1fr;gap:32px;padding:34px 0;text-align:center}.face{width:min(76%,310px)}ol{grid-template-columns:1fr;gap:16px}#status{margin:auto}.brand{font-size:17px}nav{gap:10px;font-size:13px}header{gap:6px}.links{gap:15px}.board{overflow-wrap:anywhere}.tabs button{padding:6px 9px}}
+@media(max-width:780px){.grid{grid-template-columns:1fr;gap:32px;padding:34px 0;text-align:center}.face{width:min(76%,310px)}ol{grid-template-columns:1fr;gap:16px}#status,.hint,#update-status{margin-inline:auto}.brand{font-size:17px}nav{gap:10px;font-size:13px}header{gap:6px}.links{gap:15px}.board{overflow-wrap:anywhere}.tabs button{padding:6px 9px}}
 </style>
 </head>
 <body>
@@ -70,9 +72,18 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <p class="lead" lang="en">Try Wild Run, Berry Rain and Egg Guard. Five games, three difficulty levels and three lives each. Choose East Blue after Paldea on page 3 for 7 heroes alongside 984 Pokémon.</p>
 <p class="lead" lang="pl">Zagraj w Dziki bieg, Deszcz jagód i Obroń jajko. Pięć gier, trzy poziomy trudności i zawsze trzy życia. Oprócz 984 Pokémonów masz do wyboru 7 bohaterów East Blue na stronie 3 za Paldeą.</p>
 <p class="board">Waveshare ESP32-S3-Touch-AMOLED-1.75<br>16 MB flash · OPI PSRAM</p>
+<div id="update-box" hidden>
+<button type="button" class="install" id="update"><span lang="en">Update to</span><span lang="pl">Aktualizuj do</span> {{NUMBER}} <b aria-hidden="true">→</b></button>
+<p class="hint" lang="en">Already have the game? This makes a backup and keeps your save, team and Pokébox.</p>
+<p class="hint" lang="pl">Masz już grę? Najpierw zrobi się kopia, a zapis, drużyna i Pokébox zostaną.</p>
+<p id="update-status" role="status"></p>
+<progress id="update-progress" max="1" value="0" aria-labelledby="update-status" hidden></progress>
+</div>
 <esp-web-install-button manifest="manifest-world.json?v={{VERSION}}" hidden>
-<button class="install" slot="activate"><span lang="en">Connect &amp; install</span><span lang="pl">Połącz i zainstaluj</span> {{NUMBER}} <b aria-hidden="true">→</b></button>
+<button class="action" id="install" slot="activate"><span lang="en">Install on a new board</span><span lang="pl">Zainstaluj na nowej płytce</span></button>
 </esp-web-install-button>
+<p class="hint" id="install-hint" lang="en" hidden>For a board without the game. This can erase everything on the board.</p>
+<p class="hint" id="install-hint-pl" lang="pl" hidden>Dla płytki bez gry. To może skasować wszystko, co jest na płytce.</p>
 <p id="status" role="status"><span lang="en">Loading USB installer {{NUMBER}}…</span><span lang="pl">Ładowanie instalatora USB {{NUMBER}}…</span></p>
 <noscript>Enable JavaScript to connect via USB.</noscript>
 </div>
@@ -94,11 +105,11 @@ footer{border-top:2px solid;font-size:14px;flex-wrap:wrap}
 <p lang="en">Use the 1.75 model with a USB data cable. The 1.75C is different. Close any serial monitor.</p>
 <p lang="pl">Użyj modelu 1.75 i kabla USB do transmisji danych. Model 1.75C jest inny. Zamknij monitor portu szeregowego.</p></li>
 <li><span class="num">02</span><strong lang="en">Protect your save</strong><strong lang="pl">Zabezpiecz zapis</strong>
-<p lang="en"><a href="#backup">Back up your game</a>. Keep <b>Erase device</b> unchecked. Only update a matching partition layout.</p>
-<p lang="pl"><a href="#backup">Zrób kopię gry</a>. Pozostaw <b>Erase device</b> wyłączone. Aktualizuj tylko przy zgodnym układzie partycji.</p></li>
+<p lang="en">Click <b>Update</b> if the board already has the game. It stops if the memory layout does not match. You can also <a href="#backup">back up your game</a> at any time.</p>
+<p lang="pl">Jeśli płytka ma już grę, kliknij <b>Aktualizuj</b>. Aktualizacja zatrzyma się, gdy układ pamięci nie pasuje. <a href="#backup">Kopię gry</a> możesz też zrobić w każdej chwili.</p></li>
 <li><span class="num">03</span><strong lang="en">Choose the USB port</strong><strong lang="pl">Wybierz port USB</strong>
-<p lang="en">Click Connect &amp; install, select the board and wait for the restart. New games start in English. Basic graphics work without a card.</p>
-<p lang="pl">Kliknij Połącz i zainstaluj, wybierz płytkę i poczekaj na restart. Nowa gra startuje po angielsku. Podstawowe grafiki działają bez karty.</p></li>
+<p lang="en">Click a button above, select the board and wait for the restart. New games start in English. Basic graphics work without a card.</p>
+<p lang="pl">Kliknij przycisk powyżej, wybierz płytkę i poczekaj na restart. Nowa gra startuje po angielsku. Podstawowe grafiki działają bez karty.</p></li>
 </ol>
 <div class="links">
 <a href="https://github.com/LordTaylor/TamaPokeBattle/releases/download/v{{VERSION}}/TamaPoke-East-Blue-{{NUMBER}}-microSD.zip"><span lang="en">Pokémon animations · microSD {{NUMBER}}</span><span lang="pl">Animacje Pokémonów · microSD {{NUMBER}}</span></a>
@@ -130,7 +141,7 @@ const status=document.querySelector('#status');
 const installer=document.querySelector('esp-web-install-button');
 const messages={
  loading:['Loading USB installer…','Ładowanie instalatora USB…'],
- ready:['Use desktop Chrome or Edge. Back up your save before updating.','Użyj Chrome lub Edge na komputerze. Zrób kopię zapisu przed aktualizacją.'],
+ ready:['Use desktop Chrome or Edge.','Użyj Chrome lub Edge na komputerze.'],
  browser:['To install via USB, open this page in Chrome or Edge on a computer.','Aby zainstalować przez USB, otwórz stronę w Chrome lub Edge na komputerze.'],
  error:['Installer unavailable. Reload the page or use the downloads below.','Instalator jest niedostępny. Odśwież stronę lub pobierz pliki poniżej.']
 };
@@ -139,6 +150,7 @@ let backup=null;
 function update(){
  status.textContent='East Blue {{NUMBER}} · '+messages[state][root.lang==='pl'?1:0];
  installer.hidden=state!=='ready';
+ document.querySelectorAll('#install-hint,#install-hint-pl').forEach(hint=>{hint.hidden=state!=='ready'});
 }
 document.querySelector('#lang').onclick=()=>{
  root.lang=root.lang==='en'?'pl':'en';
@@ -160,7 +172,7 @@ if(!window.isSecureContext || !('serial' in navigator)){
  // a problem with the backup section must not take the installer down with it
  try{
   backup=await import('./backup-ui.js?v={{HASH}}');
-  backup.start({lock:busy=>{document.querySelector('.install').disabled=busy}});
+  backup.start({manifest:installer.getAttribute('manifest'),lock:busy=>{document.querySelector('#install').disabled=busy}});
  }catch(error){console.error(error)}
  try{
   await import('https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js');

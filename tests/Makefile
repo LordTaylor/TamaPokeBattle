@@ -20,6 +20,7 @@ test: build/pet_tests build/battle_tests build/i18n_tests build/trainer_tests bu
 
 web-test:
 	node web_serial_tests.mjs
+	node --test update_page_test.mjs
 
 build:
 	mkdir -p build

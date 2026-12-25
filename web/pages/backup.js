@@ -289,6 +289,23 @@ export class Board {
     throw new BackupError('no-return');
   }
 
+  // After an update: the game's first answer, or null when it stays quiet
+  async greet(wait = 30000) {
+    const end = Date.now() + wait;
+    do {
+      await pause(this.settle);
+      try {
+        this.port = (await this.reopen(this.port)) ?? this.port;
+        await this.open();
+        const info = await this.info(2);
+        if (info && info.state !== 'pending') return info;
+      } catch { /* still starting */ } finally {
+        await this.close();
+      }
+    } while (Date.now() < end);
+    return null;
+  }
+
   // Games up to 1.37.2: the active creature and progress only
   async downloadOld() {
     this.lines = [];
