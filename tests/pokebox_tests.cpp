@@ -700,6 +700,34 @@ static void testStoreCaughtFallsBackToBox() {
   EXPECT_EQ(storeCaught(w.team, w.box, mon(77)), STORED_TEAM);
 }
 
+static void testCaughtSurvivesRestartAndCanBeDropped() {
+  for (const bool fullTeam : { false, true }) {
+    FakeFlash fl(PBX_FLASH_BYTES);
+    World w(fl);
+    makeActive(w.pet);
+    w.team.begin();
+    w.box.begin();
+    if (fullTeam) for (uint8_t i = 0; i < TEAM_SIZE; i++) EXPECT_TRUE(w.team.put(i, mon(100 + i)));
+    const uint8_t before = w.team.count();
+    const PetSlot fresh = mon(freshUid(w.team, w.box));
+    EXPECT_EQ(storeCaught(w.team, w.box, fresh), fullTeam ? STORED_BOX : STORED_TEAM);
+    w.team.begin();  // power lost on the choice screen
+    w.box.begin();
+    EXPECT_TRUE(fullTeam ? w.box.find(fresh.uid) >= 0 : w.team.hasUid(fresh.uid));
+    Preferences &nvs = PetTestAccess::prefs(w.pet);
+    nvs.failWrites = fl.failErase = true;
+    const bool dropped = dropCaught(w.team, w.box, fresh.uid);
+    nvs.failWrites = fl.failErase = false;
+    if (!dropped) EXPECT_TRUE(dropCaught(w.team, w.box, fresh.uid));
+    EXPECT_TRUE(!dropCaught(w.team, w.box, fresh.uid));
+    EXPECT_TRUE(!dropCaught(w.team, w.box, 0));
+    w.team.begin();
+    w.box.begin();
+    EXPECT_EQ(w.team.count(), before);
+    EXPECT_EQ(w.box.count(), 0);
+  }
+}
+
 static const char *nickOf(const PetSlot &s) { return s.nick; }
 
 static void testViewFiltersAndSorts() {
@@ -815,6 +843,7 @@ int main() {
   testFavoriteIsProtectedAndTravels();
   testActiveFavoriteSurvivesSwapAndReboot();
   testStoreCaughtFallsBackToBox();
+  testCaughtSurvivesRestartAndCanBeDropped();
   testViewFiltersAndSorts();
   testHoldConfirm();
   testBlankAndRoundTripFull();

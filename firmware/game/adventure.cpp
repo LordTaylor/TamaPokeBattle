@@ -37,6 +37,8 @@ void Adventure::begin() {
   if (!readBlob(nvs, "bag2", bag)) memset(bag, 0, sizeof(bag));
   for (uint8_t &n : bag) if (n > BAG_MAX) n = BAG_MAX;
   if (!readBlob(nvs, "chain", row) || row.species < 1 || row.species > DEX_COUNT) row = { 0, 0, row.best };
+  if (!readBlob(nvs, "owed", owed)) memset(owed, 0, sizeof(owed));
+  payOwed();
   readBlob(nvs, "album", album);
   readBlob(nvs, "world", world);
   giftDay = nvs.getUInt("gifday", 0);
@@ -142,9 +144,27 @@ bool Adventure::give(BagItem i, uint8_t n) {
 bool Adventure::take(BagItem i) {
   if (i >= BAG_COUNT || !bag[i]) return false;
   bag[i]--;
-  if (saveBag()) return true;
-  bag[i]++;
-  return false;
+  if (!saveBag()) {
+    bag[i]++;
+    return false;
+  }
+  payOwed();
+  return true;
+}
+
+// Jednorazowa nagroda nie moze przepasc: bez miejsca (albo bez zapisu) czeka, az zwolni sie miejsce
+void Adventure::reward(BagItem i) {
+  if (give(i) || owed[i] == 0xFF) return;
+  owed[i]++;
+  nvs.putBytes("owed", owed, sizeof(owed));
+}
+
+// Najpierw plecak, potem dlug: zanik zasilania w srodku moze dac przedmiot dwa razy, ale go nie zabierze
+void Adventure::payOwed() {
+  bool paid = false;
+  for (uint8_t i = 0; i < BAG_COUNT; i++)
+    while (owed[i] && give((BagItem)i)) owed[i]--, paid = true;
+  if (paid) nvs.putBytes("owed", owed, sizeof(owed));
 }
 
 bool Adventure::use(BagItem i) {
@@ -212,8 +232,8 @@ void Adventure::leagueResult(uint8_t i, bool won, bool &firstWin) {
   if (firstWin) world.badges |= (uint16_t)(1 << i);
   saveWorld();
   if (!firstWin) return;
-  give(BAG_GREAT_BALL);
-  if (i == league::FINAL || i % 2) give(BAG_STONE);
+  reward(BAG_GREAT_BALL);
+  if (i == league::FINAL || i % 2) reward(BAG_STONE);
   note(i == league::FINAL ? ALBUM_CHAMPION : ALBUM_BADGE, i);
 }
 
@@ -226,8 +246,8 @@ bool Adventure::firstReward(uint32_t id) {
 
 bool Adventure::raidWon(uint32_t id, int16_t boss) {
   if (!firstReward(id)) return false;
-  give(BAG_GREAT_BALL);
-  give(BAG_STONE);
+  reward(BAG_GREAT_BALL);
+  reward(BAG_STONE);
   if (world.raids < 0xFFFF) world.raids++;
   saveWorld();
   note(ALBUM_RAID, boss);

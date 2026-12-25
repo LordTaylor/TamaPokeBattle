@@ -237,7 +237,7 @@ bool battleCatchTried = false;
 bool battleCatchDone = false;
 bool battleCatchSuccess = false;
 bool battlePlainMoves = false;
-bool battleKeepPending = false;  // zlapany: wybor druzyny lub wpisu w pudelku
+bool battleKeepPending = false;  // zlapany i juz zapisany: gracz potwierdza albo zostawia sam wpis
 bool battleKept = false;         // trafil do druzyny
 bool battleBoxed = false;        // druzyna pelna: trafil do Pokeboksu
 bool battleStoreFailed = false;  // zapis nie wyszedl: ekran wyboru zostaje, mozna ponowic
@@ -3916,6 +3916,18 @@ void performBattleAction(BattleAction action) {
   else sfxPlay(battleTurn.playerDamage > 0 ? SFX_PLAY : SFX_TAP);
 }
 
+// Zapis od razu przy zlapaniu: wylaczenie na ekranie wyboru nie moze zabrac stworka
+void storeBattleCatch() {
+  const bool room = (!petTeam.journalPending() && petTeam.firstFree()>=0) || (pokebox.writable() && !pokebox.full());
+  if (petSlotEmpty(battleFresh))
+    battleFresh = makeFreshSlot(battleDex, battleShiny, true, pokebox_transfer::freshUid(petTeam, pokebox),
+                                (uint8_t)random(21), (uint8_t)random(21), (uint8_t)random(21));
+  const auto stored = room ? pokebox_transfer::storeCaught(petTeam, pokebox, battleFresh) : pokebox_transfer::STORED_NONE;
+  battleKept = stored == pokebox_transfer::STORED_TEAM;
+  battleBoxed = stored == pokebox_transfer::STORED_BOX;
+  battleStoreFailed = room && stored == pokebox_transfer::STORED_NONE;
+}
+
 void updateCatchRing(uint32_t now,bool pressed) {
   CatchRing::Result result=catchRing.poll(now,pressed);
   if (result==CatchRing::Waiting) return;
@@ -3929,6 +3941,7 @@ void updateCatchRing(uint32_t now,bool pressed) {
   battleKeepPending=battleCatchSuccess;
   battleStoreFailed=false;
   battleFresh={};
+  if(battleCatchSuccess) storeBattleCatch();
   galleryDirty=battleDirty=true;
   sfxPlay(battleCatchSuccess?SFX_CATCH_OK:SFX_CATCH_FAIL);
 }
@@ -3938,25 +3951,19 @@ void battleTap(int16_t x, int16_t y) {
   if (battleResolved) {
     if (battleKeepPending) {
       if (pocket::keep.hit(x,y)) {
-        bool teamRoom = !petTeam.journalPending() && petTeam.firstFree()>=0;
-        bool boxRoom = pokebox.writable() && !pokebox.full();
-        if (!teamRoom && !boxRoom) { sfxPlay(SFX_DENY); return; }
-        if (petSlotEmpty(battleFresh))
-          battleFresh = makeFreshSlot(battleDex, battleShiny, true, pokebox_transfer::freshUid(petTeam, pokebox),
-                                      (uint8_t)random(21), (uint8_t)random(21), (uint8_t)random(21));
-        auto stored = pokebox_transfer::storeCaught(petTeam, pokebox, battleFresh);
-        battleKept = stored == pokebox_transfer::STORED_TEAM;
-        battleBoxed = stored == pokebox_transfer::STORED_BOX;
-        battleStoreFailed = battleKeepPending = stored == pokebox_transfer::STORED_NONE;
+        if (!battleKept && !battleBoxed) storeBattleCatch();
+        battleKeepPending = !battleKept && !battleBoxed;
         lockTouchBrief(250);
         battleDirty = true;
         sfxPlay(battleKept || battleBoxed ? SFX_ITEM_USE : SFX_DENY);
       } else if (pocket::collect.hit(x,y)) {
         // resolveWildCatch already saved the collection entry, including shiny status.
-        battleKeepPending = false;
+        battleStoreFailed = (battleKept || battleBoxed) && !pokebox_transfer::dropCaught(petTeam, pokebox, battleFresh.uid);
+        battleKeepPending = battleStoreFailed;
+        if (!battleKeepPending) battleKept = battleBoxed = false;
         lockTouchBrief(250);
         battleDirty = true;
-        sfxPlay(SFX_TAP);
+        sfxPlay(battleKeepPending ? SFX_DENY : SFX_TAP);
       }
       return;
     }
@@ -4211,7 +4218,9 @@ void renderBattle() {
     view.scene(false);
     char title[32];
     snprintf(title,sizeof title,"%s%s",battleShiny?"*":"",dexName(battleDex));
-    view.caughtControls(title,petTeam.journalPending()?0:TEAM_SIZE-petTeam.count(),pokebox.writable() && !pokebox.full(),battleStoreFailed);
+    // stworek jest juz zapisany: ekran pokazuje, dokad trafil, i miejsca sprzed zlapania
+    const int freeSlots=battleBoxed || petTeam.journalPending()?0:TEAM_SIZE-petTeam.count()+(battleKept?1:0);
+    view.caughtControls(title,freeSlots,battleBoxed || (pokebox.writable() && !pokebox.full()),battleStoreFailed);
     drawPocketMon(wildPmd,battleDex,CX,243,162,124,false);
     flushStampedFrame();
     return;

@@ -30,6 +30,8 @@ enum Stored : uint8_t { STORED_NONE, STORED_TEAM, STORED_BOX };
 // Swiezo zlapany stworek: wolna kulka, a gdy jej brak albo zapis zawiedzie, Pokebox.
 // STORED_NONE = nic nie zapisano, mozna ponowic.
 Stored storeCaught(PetTeam &team, Pokebox &box, const PetSlot &fresh);
+// Gracz wybral sam wpis: usuwa osobnika zapisanego przy zlapaniu. false = zostal tam, gdzie byl.
+bool dropCaught(PetTeam &team, Pokebox &box, uint32_t uid);
 uint32_t freshUid(const PetTeam &team, const Pokebox &box);  // uid nieuzywany przez zadnego osobnika
 
 // Po petTeam.begin(): usuwa z Pokeboksu osobniki, ktore sa tez aktywne lub w druzynie. Zwraca liczbe.
