@@ -96,6 +96,11 @@ Aktuelle lokale Testguards in `TamaPoke.ino`:
   386er-Dex, schaltet aber keine Debugbefehle frei.
 - Die Serial-Befehle `TESTMON`, `TESTEVO`, `CAUGHT`, `CAUGHT <dex>`, `BATTLE`
   und `BATTLE <dex>` sind nur in diesem Testbuild aktiv.
+- Ebenso alle Befehle, die das Spiel verändern: `HATCH`, `SPEC`, `LVL`, `TIME <epoch>`,
+  `RTCSET`, `GAL`, `EGGS`, `SHINY`, `NICK`, `CAREDAY`, `BYE`, `RUN`, `ABANDON`, `SHAKE`, `WALK`.
+  Der öffentliche Build behält Diagnose (`SAVEINFO`, `STATS`, `HEALTH`, `PERF`, `TIME`, `REG`,
+  `IMU`, `STEPS`, `CHESS`, `BEEP`), Sicherung (`SAVEGET`, `SAVEPUT`, `BK…`) und SD (`PUT`, `LS`).
+  Löschen verlangt `WIPE EVERYTHING`; `WIPE` allein zeigt nur einen Hinweis.
 - Diese Testversion darf nicht versehentlich in `web/index.html` oder
   `web/manifest.json` eingetragen oder als öffentlicher GitHub-Pages-Installer
   aktiviert werden; sie liegen für Hardwaretests in `web/dev.html` und

@@ -542,6 +542,14 @@ static void wipeEverything() {
   ESP.restart();
 }
 
+// The last way out of a broken save. One word alone must never cost a child the whole collection.
+static bool wipeCommand(const String &line) {
+  if (line == "WIPE EVERYTHING") wipeEverything();
+  else if (line == "WIPE") Serial.println("This deletes the whole game. To confirm send: WIPE EVERYTHING");
+  else return false;
+  return true;
+}
+
 // Konczy przywracanie zaczete przed restartem. Gdy nie da sie ani wpisac kopii, ani wrocic do starego
 // stanu, gra nie startuje: zapis bylby mieszanka dwoch zapisow.
 static void runPendingRestore() {
@@ -564,8 +572,7 @@ static void runPendingRestore() {
     if (Serial.available()) {
       String line = Serial.readStringUntil('\n');
       line.trim();
-      if (line == "WIPE") wipeEverything();
-      backupSerialCommand(line);
+      if (!wipeCommand(line)) backupSerialCommand(line);
     }
     backupUsb.tick(millis());
     delay(10);
@@ -1032,6 +1039,7 @@ void handleSerial() {
   }
 #endif
   if(exchangeGame.active() || party.active()) return;
+  if (wipeCommand(line)) return;
   if (backupSerialCommand(line)) return;
   if (sdSerialCommand(line)) return;
 #ifdef TAMAPOKE_SCREEN_CAPTURE
@@ -1132,6 +1140,7 @@ void handleSerial() {
                   (unsigned long)chessWorker.freeStack(), ESP.getFreeHeap(),
                   (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     Serial.println("DONE");
+#ifdef TAMAPOKE_LOCAL_TEST  // these change the game, so a public build does not have them
   } else if (line == "HATCH") {
     pet.eggTap(); pet.eggTap(); pet.eggTap();
     Serial.println("DONE");
@@ -1156,9 +1165,11 @@ void handleSerial() {
     rtcSetEpoch((uint32_t)line.substring(7).toInt());
     Serial.printf("rtc=%u\n", rtcEpoch());
     Serial.println("DONE");
+#endif
   } else if (line == "TIME") {
     Serial.printf("rtc=%u\n", rtcEpoch());
     Serial.println("DONE");
+#ifdef TAMAPOKE_LOCAL_TEST
   } else if (line == "GAL") {
     galleryFromBox=false;
     galleryOpen = !galleryOpen;
@@ -1193,14 +1204,13 @@ void handleSerial() {
   } else if (line == "RUN") {
     pet.startRunaway();
     Serial.println("DONE");
+  } else if (line == "ABANDON") {
+    pet.dbgRunawayReady();  // shows the "misses you" button
+    Serial.println("DONE");
+#endif
   } else if (line == "BEEP") {
     sfxPlay(SFX_HATCH);  // prueba de audio
     Serial.println("DONE");
-  } else if (line == "ABANDON") {
-    pet.dbgRunawayReady();  // fuerza el estado "lista para escaparse" (test del boton)
-    Serial.println("DONE");
-  } else if (line == "WIPE") {
-    wipeEverything();  // zapis gry na koncu: zanik zasilania nie zostawi starego Pokeboksu przy nowej grze
   } else if (line == "REG") {
     Serial.printf("pokedex %u/%u:", pet.registeredCount(), PET_COUNT);
     for (int i = 1; i <= PET_COUNT; i++)
@@ -1331,6 +1341,7 @@ void handleSerial() {
                   (unsigned long)imuPedometer(), (unsigned long)imuSoftwarePedometer(),
                   currentDayPhase(), sceneHour());
     Serial.println("DONE");
+#ifdef TAMAPOKE_LOCAL_TEST
   } else if (line == "SHAKE") {
     bool okShake = pet.applyShake();
     Serial.printf("shake=%d joy=%u\n", okShake, pet.joy);
@@ -1342,6 +1353,7 @@ void handleSerial() {
                   (unsigned long)pet.stepsToday, (unsigned long)pet.stepsTotal,
                   pet.joy, pet.bond);
     Serial.println("DONE");
+#endif
   } else if (line == "STEPS") {
     Serial.printf("steps today=%lu total=%lu rank=%u shiny=%u/4096 catch+%u usb=%d imu=%d raw=%lu soft=%lu\n",
                   (unsigned long)pet.stepsToday, (unsigned long)pet.stepsTotal,
