@@ -1,4 +1,5 @@
 #include "pvp_espnow_link.h"
+#include "pvp_config.h"
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -83,6 +84,8 @@ bool PvpEspNowLink::start(uint8_t outMac[6]) {
 
 void PvpEspNowLink::stop() {
   if (!running_) return;
+  // "Cancel" is often queued right before stop(). Give it time to leave, or the partner keeps waiting.
+  for (const uint32_t from = millis(); gInFlight.load() && millis() - from < PVP_LINK_FLUSH_MS;) delay(1);
   running_ = false;
   esp_now_unregister_recv_cb();
   esp_now_deinit();

@@ -6,10 +6,13 @@ constexpr bool hasFormat(const char *s) { return *s ? (*s == '%' || hasFormat(s 
 
 static_assert(LANG_COUNT == 7, "pvp_strings.def has 7 language columns (ES EN FR DE IT PT PL)");
 
+// Polish letters take two bytes and one place on the screen.
+constexpr unsigned letters(const char *s) { return *s ? ((*s & 0xC0) != 0x80) + letters(s + 1) : 0; }
+
 // Literals without a conversion are measured by the compiler; formats are measured by i18n_tests.
 #define PVP_CHECK(id, maxlen, lang, lit)                                          \
   static_assert(sizeof(lit) > 1, #id " " lang ": empty");                         \
-  static_assert(hasFormat(lit) || sizeof(lit) - 1 <= (maxlen), #id " " lang ": too long");
+  static_assert(hasFormat(lit) || letters(lit) <= (maxlen), #id " " lang ": too long");
 #define X(id, maxlen, es, en, fr, de, it, pt, pl) \
   PVP_CHECK(id, maxlen, "ES", es)                 \
   PVP_CHECK(id, maxlen, "EN", en)                 \

@@ -13,6 +13,7 @@
 #include <Wire.h>
 #include <Preferences.h>
 #include <esp_sleep.h>
+#include <driver/rtc_io.h>
 #include "Arduino_GFX_Library.h"
 #include "TouchDrvCSTXXX.hpp"
 #include "pin_config.h"
@@ -677,7 +678,7 @@ bool mainScreenReadyForAmbientSound() {
   if (pet.awaitingStarter() || pet.isEgg() || pet.sleeping || pet.ceremony) return false;
   if (battleOpen || gameOpen || gameMenuOpen || cardOpen || galleryOpen || kbOpen || clockOpen || helpOpen) return false;
   if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || wildPromptUntil || petEventUntil) return false;
-  if (pet.evolving() || pet.wantEvolveButton() || pet.canRunawayNow() || pet.wantFarewellButton()) return false;
+  if (pet.evolving() || pet.wantEvolveButton() || pet.feelsAbandoned() || pet.wantFarewellButton()) return false;
   return true;
 }
 
@@ -717,10 +718,12 @@ bool lightSleepAllowed(uint32_t now) {
   if (!screenOff && now - lastInteract < 1500UL) return false;
   if (wasPressed || gTouchIrq || deadlineActive(now, ignoreTouchUntil)) return false;
   const bool chessWaits = chessOpen() && !chessGame->thinking();  // an idle game may sleep between touches
-  if ((gameOpen && !chessWaits) || battleOpen || bathUntil) return false;
+  const bool gamePaused = gameOpen && !chessOpen() && screenOff;  // switching the screen off pauses a minigame
+  if ((gameOpen && !chessWaits && !gamePaused) || battleOpen || bathUntil) return false;
   if (pet.awaitingStarter() || feedMenuUntil || confirmUntil || choiceKind || wildPromptUntil || petEventUntil) return false;
   if (pet.evolving() || pet.ceremony || pet.eating() || pet.showHeart()) return false;
-  if (galleryOpen || cardOpen || (kbOpen && !screenOff) || clockOpen || helpOpen || gameMenuOpen) return false;  // zgaszony ekran z otwarta klawiatura (nick) tez spi
+  // A page left open sleeps too, once the screen is off or has been at its darkest level.
+  if (!screenOff && dimStage < 2 && (galleryOpen || cardOpen || kbOpen || clockOpen || helpOpen || gameMenuOpen)) return false;
   return true;
 }
 
@@ -748,6 +751,7 @@ void maybeLightSleep(uint32_t now) {
   esp_sleep_enable_timer_wakeup((uint64_t)ms * 1000ULL);
   esp_sleep_enable_ext0_wakeup((gpio_num_t)TP_INT, 0);
   esp_light_sleep_start();
+  rtc_gpio_deinit((gpio_num_t)TP_INT);  // ext0 leaves the pin with the RTC, where digitalRead and the interrupt miss it
 
   if (digitalRead(TP_INT) == LOW || esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT0) {
     gTouchIrq = true;
@@ -756,7 +760,9 @@ void maybeLightSleep(uint32_t now) {
 
 void loop() {
   uint32_t now = millis();
-  if(exchangeGame.active()) {
+  static bool exchangeDrawn=false;  // the card may be drawn once more after the tap that opened the trade
+  if(!exchangeGame.active()) exchangeDrawn=false;
+  else {
     lastInteract=now;
     auto before=exchangeGame.state();
     auto uid=exchangeGame.take().uid;
@@ -769,10 +775,11 @@ void loop() {
         cardDirty=true;
         lockTouchBrief(350);
       }
-      if(cardDirty) {
+      if(cardDirty || !exchangeDrawn) {
         renderExchange();
         flushStampedFrame();
         cardDirty=false;
+        exchangeDrawn=true;
       }
       handleTouch();
     }
@@ -796,7 +803,7 @@ void loop() {
   wasEvoReady = evoReady;
   // aviso sombrio cuando el bicho esta a punto de escaparse por abandono
   static bool wasRunReady = false;
-  bool runReady = pet.canRunawayNow();
+  bool runReady = pet.feelsAbandoned();
   if (runReady && !wasRunReady) sfxPlay(SFX_DENY);
   wasRunReady = runReady;
 
@@ -1938,6 +1945,17 @@ void startGameMenuChoice(uint8_t idx) {
   }
 }
 
+void openFood() {
+  berryPage = false;
+  feedMenuUntil = millis() + 30000;
+  lockTouchBrief();
+}
+
+void homeMessage(const char *text, uint32_t ms) {
+  snprintf(petEventMsg, sizeof petEventMsg, "%s", text);
+  petEventFeedbackUntil = millis() + ms;
+}
+
 void onTap(int16_t x, int16_t y) {
   if (party.active()) { partyTap(x, y); return; }
   if(exchangeGame.active()) {
@@ -2295,21 +2313,22 @@ void onTap(int16_t x, int16_t y) {
     }
     return;
   }
-  // botones de final (mismo recuadro): escapada directa; despedida abre dialogo
+  // mismo recuadro: pide ayuda -> comida; despedida abre dialogo
   if (x >= FAR_BTN_X && x <= FAR_BTN_X + FAR_BTN_W &&
       y >= FAR_BTN_Y && y <= FAR_BTN_Y + FAR_BTN_H) {
-    if (pet.canRunawayNow()) { pet.startRunaway(); return; }
+    if (pet.feelsAbandoned()) { openFood(); sfxPlay(SFX_MENU); return; }
     if (pet.wantFarewellButton()) { choiceKind = 2; choiceUntil = millis() + 12000; return; }
   }
   const int i = pages::hit(x, y, pocket::HomeCount, [](int b) { return pocket::home[b]; });
   if (i >= 0) {
     if (pet.sleeping && i <= pocket::Fight && i != pocket::Sleep) {
+      homeMessage(W(W_ASLEEP), 2500);
       sfxPlay(SFX_DENY);
       return;
     }
     lockTouchBrief(140);
     switch (i) {
-      case pocket::Food: berryPage=false; feedMenuUntil = millis()+30000; lockTouchBrief(); break;
+      case pocket::Food: openFood(); break;
       case pocket::Play: gameMenuOpen = gameMenuDirty = true; gameMenuPage = 0; break;
       case pocket::Sleep: pet.toggleLight(); break;
       case pocket::Wash: startBath(); return;
@@ -2752,7 +2771,7 @@ void render() {
     drawPetEvent();
 
     if (pet.wantEvolveButton()) drawEvolveButton();        // CTA rojo: evolucionar
-    else if (pet.canRunawayNow()) drawRunawayButton();     // CTA sombrio: escapada (abandono)
+    else if (pet.feelsAbandoned()) drawRunawayButton();     // CTA sombrio: pide ayuda
     else if (pet.wantFarewellButton()) drawFarewellButton();  // CTA dorado: despedida
   }
 
@@ -2950,7 +2969,7 @@ bool mainScreenReadyForWild() {
   if (screenOff || pet.awaitingStarter() || pet.isEgg() || pet.sleeping || pet.ceremony) return false;
   if (battleOpen || gameOpen || gameMenuOpen || cardOpen || galleryOpen || kbOpen || clockOpen || helpOpen) return false;
   if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || petEventUntil) return false;
-  if (pet.evolving() || pet.wantEvolveButton() || pet.canRunawayNow() || pet.wantFarewellButton()) return false;
+  if (pet.evolving() || pet.wantEvolveButton() || pet.feelsAbandoned() || pet.wantFarewellButton()) return false;
   return true;
 }
 
@@ -3023,7 +3042,7 @@ bool mainScreenReadyForPetEvent() {
   if (screenOff || pet.awaitingStarter() || pet.isEgg() || pet.sleeping || pet.ceremony) return false;
   if (battleOpen || gameOpen || gameMenuOpen || cardOpen || galleryOpen || kbOpen || clockOpen || helpOpen) return false;
   if (feedMenuUntil || confirmUntil || choiceKind || bathUntil || wildPromptUntil) return false;
-  if (pet.evolving() || pet.wantEvolveButton() || pet.canRunawayNow() || pet.wantFarewellButton()) return false;
+  if (pet.evolving() || pet.wantEvolveButton() || pet.feelsAbandoned() || pet.wantFarewellButton()) return false;
   return true;
 }
 
@@ -4208,8 +4227,8 @@ void renderCardPersonality() {
   drawPersonalityRecord(61, 294, W(W_RUN_GAME), pet.gameHi, UI_BAR_OK);
   drawPersonalityRecord(178, 294, W(W_RAIN_GAME), pet.catchHi, UI_BAR_WARN);
   drawPersonalityRecord(295, 294, W(W_GUARD_GAME), pet.memoHi, 0x4C98);
-  drawPersonalityRecord(61, 340, T(S_GAME_CLEAN), pet.cleanHi, UI_BAR_OK);
-  drawPersonalityRecord(178, 340, T(S_GAME_TYPE), pet.typeHi, 0xF3B7);
+  drawPersonalityRecord(61, 340, training::title(training::Clean), pet.cleanHi, UI_BAR_OK);
+  drawPersonalityRecord(178, 340, training::title(training::Matchup), pet.typeHi, 0xF3B7);
   drawPersonalityRecord(295, 340, T(S_BATTLE), pet.bestBattleStreak, UI_BAR_BAD);
 }
 
@@ -4218,8 +4237,6 @@ StrId dailyGoalLabelId(uint8_t goalType) {
     case DAILY_GOAL_CARE: return S_GOAL_CARE;
     case DAILY_GOAL_PLAY: return S_GOAL_PLAY;
     case DAILY_GOAL_BATTLE: return S_GOAL_BATTLE;
-    case DAILY_GOAL_CATCH: return S_GOAL_CATCH;
-    case DAILY_GOAL_MEMO: return S_GOAL_MEMO;
     default: return S_GOAL_CARE;
   }
 }
@@ -4242,7 +4259,12 @@ void drawDailyGoalRow(int y, uint8_t idx) {
   bool done = pet.dailyGoalComplete(idx);
   pocket::View v{gfx->getFramebuffer()};
   v.panel({61,y,344,60},16,done?pocket::mint:pocket::ice);
-  v.label(183,y+21,223,18,T(dailyGoalLabelId(type)),pocket::ink);
+  char label[48];
+  // These two count points of a minigame, so they carry its name.
+  if (type == DAILY_GOAL_MEMO) snprintf(label, sizeof label, "%s: %u", training::title(training::Guard), target);
+  else if (type == DAILY_GOAL_CATCH) snprintf(label, sizeof label, "%s: %u", training::title(training::Rain), target);
+  else snprintf(label, sizeof label, "%s", T(dailyGoalLabelId(type)));
+  v.label(183,y+21,223,18,label,pocket::ink);
   char prog[14];
   snprintf(prog,sizeof prog,"%u/%u",progress,target);
   v.label(349,y+21,90,17,done?T(S_DONE):prog,pocket::ink);
@@ -4258,7 +4280,7 @@ void renderCardDaily() {
   const char *phase = T(dayPhaseTextId(currentDayPhase()));
   pen.setTextColor(UI_TRACK);
   pen.setTextSize(2);
-  pen.setCursor(CX - strlen(phase) * 6, 74);
+  pen.setCursor(CX - strlen(phase) * 6, 86);
   pen.print(phase);
 
   uint8_t done = 0;
@@ -4889,7 +4911,11 @@ void renderExchange() {
     st==Trade::Error?(game.pending()?"Resume on both devices":"Save failed"):
     st==Trade::Ready?"Waiting for your friend":st>=Trade::Vote?"Saving, stay close":
     offer?"Check both codes":"Looking for a trainer";
-  v.label(CX,310,350,21,msg,pocket::gold);
+  v.label(CX,game.stuck()?296:310,350,21,msg,pocket::gold);
+  if(game.stuck()) {
+    v.label(CX,324,350,18,W(W_TRADE_ALONE),pocket::cream);
+    balls::holdButton(v,balls::accept,T(S_HOLD),releaseHold.percent(millis()));
+  }
   if(offer) v.button(balls::accept,pl?"Wymień":"Trade",pocket::mint);
   v.button(balls::cancel,pl?(st<Trade::Vote?"Anuluj":"Zamknij"):(st<Trade::Vote?"Cancel":"Close"),pocket::ice);
 }
@@ -5175,7 +5201,8 @@ static void releaseFromPokebox() {
 }
 
 const pocket::Rect *releaseTarget() {
-  if (screenOff || kbOpen || exchangeGame.active() || party.active()) return nullptr;
+  if (exchangeGame.active()) return exchangeGame.stuck() ? &balls::accept : nullptr;
+  if (screenOff || kbOpen || party.active()) return nullptr;
   if (cardOpen) {
     const bool team = cardPage == 10 && teamConfirmRelease && petTeam.occupied(teamSel);
     const bool box = cardPage == 11 && pbMode == PBM_DETAIL && pbConfirmRelease;
@@ -5188,6 +5215,13 @@ const pocket::Rect *releaseTarget() {
 
 // wywolywane tylko po pelnym przytrzymaniu przycisku z releaseTarget()
 void releaseConfirmed() {
+  if (exchangeGame.active()) {
+    const bool ok = exchangeGame.abandon();
+    teamCardReset();
+    cardDirty = true;
+    sfxPlay(ok ? SFX_TAP : SFX_DENY);
+    return;
+  }
   if (clockOpen) {
     restoreCopy();
     clockDirty = true;

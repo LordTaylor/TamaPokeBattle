@@ -46,15 +46,25 @@ void pvpFitText(const char *src, char *dst, size_t dstSize, int maxChars) {
   size_t cap = dstSize - 1;
   size_t limit = maxChars > 0 ? (size_t)maxChars : 0;
   if (limit > cap) limit = cap;
-  size_t len = strlen(src);
-  if (len <= limit) {
+  // Limits count letters; a Polish one takes two bytes and must not be cut in half.
+  const size_t len = strlen(src);
+  size_t letters = 0;
+  for (size_t i = 0; i < len; i++) letters += (src[i] & 0xC0) != 0x80;
+  if (letters <= limit && len <= cap) {
     memcpy(dst, src, len);
     dst[len] = 0;
     return;
   }
-  size_t keep = limit > 2 ? limit - 2 : 0;
+  const size_t wanted = limit > 2 ? limit - 2 : 0, dots = limit - wanted;
+  size_t keep = 0, kept = 0;
+  while (keep < len && kept < wanted) {
+    size_t next = keep + 1;
+    while ((src[next] & 0xC0) == 0x80) next++;
+    if (next + dots > cap) break;
+    keep = next;
+    kept++;
+  }
   memcpy(dst, src, keep);
-  size_t dots = limit - keep;
   for (size_t i = 0; i < dots; i++) dst[keep + i] = '.';
   dst[keep + dots] = 0;
 }

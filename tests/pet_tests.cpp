@@ -798,7 +798,10 @@ static void testFarewellAndRunawayReadiness() {
 
   pet.sleeping = false;
   pet.dbgRunawayReady();
-  EXPECT_TRUE(pet.canRunawayNow());
+  EXPECT_TRUE(pet.feelsAbandoned());
+  pet.feedSnack(1);  // any care ends it, and the creature stays
+  EXPECT_TRUE(!pet.feelsAbandoned());
+  EXPECT_EQ(pet.ceremony, CER_NONE);
 }
 
 static void testBattleRewardsAndProgression() {

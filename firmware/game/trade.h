@@ -15,6 +15,8 @@ class Trade {
   void tick(uint32_t now);
   void confirm();
   void close();
+  bool stuck() const { return active() && !trial && phase==Error && pending(); }
+  bool abandon();
   bool pending() const { return team.store().isKey("trade"); }
   bool active() const { return opened && radio.running(); }  // the radio is shared with Party
   bool testing() const { return trial; }
@@ -47,6 +49,7 @@ class Trade {
   void apply();
   bool open(uint32_t now);
   bool resume();
+  bool readJournal();
   bool known(uint32_t uid) const;
   bool swapInTeam();
   bool swapInBox();

@@ -63,7 +63,7 @@ constexpr int PANEL_R = 18;
 
 // --- Card page 10 (C.1) ---
 constexpr int CARD_NICK_Y = 34;
-constexpr int CARD_BADGES_Y = 62;
+constexpr int CARD_BADGES_Y = 224;
 constexpr int CARD_TRAINER_Y = 78;
 constexpr int CARD_BAR_Y = 106;
 constexpr int CARD_BAR_X0 = 93;

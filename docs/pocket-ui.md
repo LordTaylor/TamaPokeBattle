@@ -74,6 +74,9 @@ Regeln für jede Seite und jedes Minispiel:
 - **Gleicher Ablauf.** Alle Minispiele laufen in `training::Round`: Regeln und START, Spiel, Pause, Ergebnis mit Sternen, „Jeszcze raz“, „Wróć“ ins Spielemenü. Die Pausentaste liegt immer unten in der Mitte. Nach der Pause zählt das Spiel von 3 herunter. Wer den Bildschirm ausschaltet, pausiert.
 - **Kein versehentliches Verlassen.** Das Spielemenü schließt nur „Wróć“. Im Entscheidungsdialog zählt ein Druck neben die Tasten nicht als Antwort.
 
+- **Kein Tipp kostet ein Tier.** Ein vernachlässigtes Tier bittet um Futter und läuft nicht mehr weg. Freilassen verlangt weiterhin langes Halten.
+- **Keine Sackgasse beim Tausch.** Antwortet der Partner 45 s lang nicht mehr, beendet langes Halten einen gespeicherten Tausch. Das eigene Tier bleibt. Hat der Partner den Tausch schon gespeichert, behält er sein erhaltenes Tier ebenfalls, sein eigenes ist dann verloren. Deshalb zuerst gemeinsam „Wznów wymianę“ versuchen.
+
 Rekorde und Belohnungen nutzen dieselben Felder wie bisher, alte Spielstände bleiben gültig.
 
 ## Lokaler Katalog

@@ -655,6 +655,47 @@ static void tradeTimeStartsWithPartner() {
   EXPECT_EQ(alone.state(),Trade::Cancel);
 }
 
+// The partner never voted, or is gone: the team must not stay locked.
+static void tradeAlone() {
+  Pet a,b; makeActive(a); makeActive(b);
+  PetTeam ta(a),tb(b);
+  auto s=pickedSlot();
+  EXPECT_TRUE(ta.put(1,s));
+  s.uid++;
+  EXPECT_TRUE(tb.put(2,s));
+  Wire x,y; x.other=&y; y.other=&x;
+  Trade left(ta,x),right(tb,y);
+  uint32_t t=0;
+  auto run=[&](int n) { while(n-->0) { left.tick(t); right.tick(t); t+=210; } };
+  EXPECT_TRUE(left.begin(1,123,t));
+  EXPECT_TRUE(right.begin(2,456,t));
+  run(6); left.confirm(); run(3);
+  EXPECT_TRUE(!left.stuck() && !left.abandon());
+  y.drop=true;
+  right.confirm(); run(3);
+  EXPECT_EQ(right.state(),Trade::Vote);
+  EXPECT_TRUE(right.pending() && !tb.release(2));
+  EXPECT_TRUE(!right.abandon());  // not before the partner had time to answer
+  left.close(); right.close();
+  Pet fresh; reboot(fresh,PetTestAccess::prefs(b));
+  PetTeam resumed(fresh); resumed.begin();
+  Trade retry(resumed,y);
+  EXPECT_TRUE(retry.begin(0,789,t));
+  for(const uint32_t end=t+46000;t<end;t+=210) retry.tick(t);
+  EXPECT_EQ(retry.state(),Trade::Error);
+  EXPECT_TRUE(retry.stuck() && retry.abandon());
+  EXPECT_TRUE(!retry.pending() && !retry.active());
+  EXPECT_EQ(resumed.slot(2).uid,s.uid);
+  EXPECT_TRUE(resumed.setFavorite(2,true));
+
+  // A damaged journal cannot be finished by anybody
+  PetTestAccess::prefs(a).putBytes("trade","junk",4);
+  EXPECT_TRUE(!left.begin(1,5,t));
+  EXPECT_TRUE(!left.pending());
+  EXPECT_EQ(ta.slot(1).uid,UID_P);
+  EXPECT_TRUE(left.begin(1,5,t));
+}
+
 static void eastCare() {
   for (int id=EAST_FIRST;id<EAST_FIRST+7;++id) {
     Pet p;
@@ -704,6 +745,7 @@ int main() {
   tradeTests();
   tradeEastBlue();
   tradeTimeStartsWithPartner();
+  tradeAlone();
   testWardrobePersistence();
   testSnapshotRestoreRoundTrip();
   testHatTravelsWithSlot();
