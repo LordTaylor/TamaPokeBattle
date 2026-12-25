@@ -6,6 +6,7 @@ Stand: 2026-12-23
 
 - Public release `1.49.0-east-blue`, built with `tools/build_world.sh` and served from `web/pages/` at
   <https://lordtaylor.github.io/TamaPokeBattle/>.
+- After 1.49.0: East Blue has its own sleep, eat and hurt clips, at home and in battle. The frames are in `tools/assets/east_care/`; the app grows by about 20 KB and the graphics partition does not change.
 - 1.49.0: battles and throws cost energy, and legendaries are rare; every battle shows blows and hits; East Blue joins PvP, raids, trades and radio chess (PvP protocol 6, party version 2).
 - 1.48.0: a Very easy chess level for beginners; chess has its own menu and remembers its level separately.
 - 1.47.0: chess for two boards over radio, and an Update button on the page that never erases the save.

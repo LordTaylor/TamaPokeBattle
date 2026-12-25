@@ -82,7 +82,7 @@ The optional six-duel adventure still has its own temporary transformations afte
 
 ![Chopper forms and combat rendered by the game](docs/pocket/Chopper.png)
 
-Build with `bash tools/build_world.sh`. The indexed graphics are already in the firmware. To regenerate them, run `python3 tools/pack_east_blue.py SHEETS OUTPUT` with Pillow and the six supplied One Piece GBA sheets plus the Great Pirate Colosseum 3DS sheet. Copy the generated header into `firmware/catalog/` and run `python3 tools/east_companions.py`. No microSD update is needed.
+Build with `bash tools/build_world.sh`. The indexed graphics are already in the firmware. To regenerate them, run `python3 tools/pack_east_blue.py SHEETS OUTPUT` with Pillow and the six supplied One Piece GBA sheets plus the Great Pirate Colosseum 3DS sheet. Copy the generated header into `firmware/catalog/` and run `python3 tools/east_companions.py`. No microSD update is needed. The sleep, eat and hurt frames are strips in `tools/assets/east_care/`; edit those and run only the second script.
 
 ## World features
 
