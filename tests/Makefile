@@ -462,3 +462,6 @@ build/chess_ui_tests: chess_ui_tests.cpp chess_game.h chess_ui.h chess_pieces.h 
 
 build/chess_tests.o $(CHESS_OBJS): build/%.o: %.cpp $(CHESS_HEADERS) | build
 	$(CXX) $(CXXFLAGS) -O2 -c $< -o $@
+
+# Every object that sees Pet must follow its layout, or a changed class crashes at random.
+build/trade.o build/pokebox.o build/pokebox_transfer.o build/pokebox_view.o build/pokebox_tests.o build/adventure.o build/encounter.o build/party.o build/raid.o: pet.h pet_slot.h
