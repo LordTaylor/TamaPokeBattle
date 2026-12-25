@@ -51,6 +51,7 @@ void pvpFxBattleStart(const PvpUiModel &model, uint32_t nowMs) {
   lowHpPlayed = false;
   warnPlayed = false;
   queued = 0;
+  battleAnim = {};
   pvpQuitClose();
   wildPmd.unload();
   wildPmd.load(model.oppReady.dex, model.oppReady.shiny != 0);  // missing sprite: the screen falls back to the thumbnail
@@ -63,6 +64,8 @@ void pvpFxRoundResolved(const PvpApp &app) {
   const PvpMatch &match = app.match();
   const PvpTurnView &turn = match.lastTurn();
   const PvpSide &mine = pvpMySide(match.runtime(), match.side());
+  battleAnim.begin({turn.mine.moveType != TYPE_NONE, turn.mine.damageDealt > 0},
+                   {turn.theirs.moveType != TYPE_NONE, turn.theirs.damageDealt > 0}, millis());
   if (turn.battleEnded) return;  // the result jingle follows with the RESULT screen
   if (!lowHpPlayed && pvpHpLow(mine.hp, mine.maxHp)) {
     lowHpPlayed = true;

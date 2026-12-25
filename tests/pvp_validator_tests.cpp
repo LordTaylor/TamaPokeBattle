@@ -18,7 +18,7 @@ static PvpReadyPayload readyFor(uint16_t dex, uint8_t level, uint8_t gene, uint8
 
 static void testWholeLegalGridIsAccepted() {
   int bad = 0;
-  for (uint16_t dex = 1; dex <= DEX_COUNT; dex++) {
+  for (uint16_t dex = 1; dex <= PET_COUNT; dex++) {
     for (uint8_t level : {1, 50, 100}) {
       for (uint8_t gene : {PVP_GENE_MIN, PVP_GENE_MAX}) {
         for (uint8_t tr : {0, 100}) {
@@ -67,7 +67,7 @@ static void testCheatsAreRejected() {
 
   r = ok; r.dex = 0;
   EXPECT_EQ(pvpCheckOpponentReady(r), PVP_STATS_BAD_DEX);
-  r = ok; r.dex = DEX_COUNT + 1;
+  r = ok; r.dex = PET_COUNT + 1;
   EXPECT_EQ(pvpCheckOpponentReady(r), PVP_STATS_BAD_DEX);
   r = ok; r.level = 0;
   EXPECT_EQ(pvpCheckOpponentReady(r), PVP_STATS_BAD_LEVEL);

@@ -27,7 +27,7 @@ static int typePitchOffset(uint8_t type) {
 }
 
 bool speciesChirpProfile(int16_t dex, SpeciesChirpProfile *out) {
-  if (!out || dex < 1 || dex > DEX_COUNT) return false;
+  if (!out || dex < 1 || dex > PET_COUNT) return false;
 
   const DexEntry &entry = DEX_TBL[dex];
   const uint8_t seed = (uint8_t)(dex * 53 + entry.bAtk * 3 + entry.bSpe);

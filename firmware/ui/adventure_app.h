@@ -329,9 +329,7 @@ static void renderRaidFight(pocket::View &v) {
   v.fighter(133, pet.nick[0] ? pet.nick : dexName(pet.speciesId), party.mine().level, r.hp[me], r.max[me], types, false);
   typeText(types, sizeof types, DEX_TBL[r.boss]);
   v.fighter(333, dexName(r.boss), r.bossLevel, r.bossHp, r.bossMax, types, pet.isCaught(r.boss));
-  drawPocketMon(pmd, pet.speciesId, 127, 249, 110, pet.hat ? 85 : 98, pet.look());
-  if (wildPmd.loaded) drawPocketMon(wildPmd, r.boss, 339, 249, 110, 98, HAT_NONE);
-  else balls::portrait(v, thumbs.get(r.boss), 339, 200, 90);
+  drawBattlePair(r.boss);
   balls::portrait(v, thumbs.get(party.theirs().species), CX, 146, 38);
   v.meter(CX, 168, 62, r.hp[other], r.max[other], pocket::mint);
 
@@ -447,6 +445,11 @@ bool partyLoop(uint32_t now) {
   if (before != party.state()) lockTouchBrief(350);
   if (before != party.state() || turn != party.view().turn || known != party.offerKnown()) cardDirty = true;
   if (party.state() == Party::Play && party.view().boss && !wildPmd.loaded && turn != party.view().turn) wildPmd.load(party.view().boss, false);
+  if (turn && turn != party.view().turn) {
+    const RaidView &r = party.view();
+    const uint8_t me = party.me();
+    battleAnim.begin({r.dealt[me] > 0, true}, {r.taken[me] > 0, true}, now);
+  }
   if (turn && turn != party.view().turn) sfxPlay(party.view().taken[party.me()] ? SFX_ENEMY_HIT : SFX_PLAY);
   if (party.state() == Party::Done && !partyRewarded) {
     partyRewarded = true;
@@ -461,7 +464,7 @@ bool partyLoop(uint32_t now) {
     }
   }
   // animacja tylko w walce: ciagle rysowanie stolu zjadaloby krotkie dotkniecia
-  if (cardDirty || !partyDrawn || (party.state() == Party::Play && now - partyDrawn >= 190)) {
+  if (cardDirty || !partyDrawn || (party.state() == Party::Play && now - partyDrawn >= (battleAnim.active(now) ? 50 : 190))) {
     renderParty();
     cardDirty = false;
     partyDrawn = now;
@@ -499,6 +502,7 @@ bool nextLeagueRound() {
   battleEnemy.hp = 0;
   battleRun = league::nextRound(battleRun, battleEnemy);
   battleTurn = {};
+  battleAnim = {};
   snprintf(battleMsg, sizeof battleMsg, W(W_ROUND_FMT), leagueRound + 1U, (unsigned)league::teamSize(c));
   wildPmd.unload();
   wildPmd.load(battleDex, false);

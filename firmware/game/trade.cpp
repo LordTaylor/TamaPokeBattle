@@ -15,7 +15,7 @@ struct Frame {
 #pragma pack(pop)
 static_assert(sizeof(Frame)<=PVP_MAX_PACKET,"trade frame");
 bool valid(const PetSlot &s) {
-  return s.version==PET_SLOT_VERSION && s.uid && s.speciesId>0 && s.speciesId<=DEX_COUNT &&
+  return s.version==PET_SLOT_VERSION && s.uid && s.speciesId>0 && s.speciesId<=PET_COUNT &&
     !(s.flags & 0xc0) && (s.flags>>3)<HAT_COUNT && !s.nick[sizeof s.nick-1] &&
     s.fullness<=100 && s.joy<=100 && s.energy<=100 && s.hygiene<=100 && s.bond<=100 &&
     s.trAtk<=100 && s.trDef<=100 && s.trSpe<=100 && s.ageMinutes<0x80000000u &&
@@ -135,10 +135,12 @@ void Trade::apply() {
   if(!trial) {
     if(!(j.index==FROM_BOX?swapInBox():swapInTeam())) { phase=Error; return; }
     // Register the collection entry without a wild catch reward.
+    // East Blue has no Pokedex entry, so there is no bit for it.
     int id=j.other.speciesId-1;
     auto &pet=team.pet;
-    pet.dexCaught[id/8]|=1<<(id%8);
-    if(j.other.flags&SLOT_FLAG_SHINY) pet.dexShinyReg[id/8]|=1<<(id%8);
+    const bool listed=!eastPet(j.other.speciesId);
+    if(listed) pet.dexCaught[id/8]|=1<<(id%8);
+    if(listed && (j.other.flags&SLOT_FLAG_SHINY)) pet.dexShinyReg[id/8]|=1<<(id%8);
     if(team.store().putBytes("dexcgt",pet.dexCaught,sizeof pet.dexCaught)!=sizeof pet.dexCaught ||
        team.store().putBytes("dexsh",pet.dexShinyReg,sizeof pet.dexShinyReg)!=sizeof pet.dexShinyReg) {
       phase=Error;

@@ -16,7 +16,7 @@ constexpr int PVP_MIN_BATTERY_PCT = 20;
 }  // namespace
 
 bool PvpHostPet::localReady(PvpReadyPayload &out) {
-  if (pet.isEgg() || pet.speciesId < PVP_DEX_MIN || pet.speciesId > DEX_COUNT) return false;
+  if (pet.isEgg() || pet.speciesId < PVP_DEX_MIN || pet.speciesId > PVP_DEX_MAX) return false;
   BattleStats stats = {};
   // Peer validation requires stats achievable with this species and level.
   stats.level = pet.level();

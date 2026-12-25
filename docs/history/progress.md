@@ -6,6 +6,7 @@ Stand: 2026-12-23
 
 - Public release `1.48.0-east-blue`, built with `tools/build_world.sh` and served from `web/pages/` at
   <https://lordtaylor.github.io/TamaPokeBattle/>.
+- After 1.48.0: every battle shows blows and hits; East Blue joins PvP, raids, trades and radio chess (PvP protocol 6, party version 2).
 - 1.48.0: a Very easy chess level for beginners; chess has its own menu and remembers its level separately.
 - 1.47.0: chess for two boards over radio, and an Update button on the page that never erases the save.
 - 1.46.0: chess, River Rush and Endless rounds; league and raid rewards wait for room in the bag, a catch is saved at once, and a clock set back keeps the steps.

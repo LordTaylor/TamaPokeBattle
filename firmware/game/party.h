@@ -15,7 +15,7 @@ class Party {
     Done,                        // rajd rozstrzygniety albo prezent odebrany
     Cancel, Lost, Update,        // odwolane, partner zniknal, partner ma inna wersje gry
   };
-  static constexpr uint8_t VERSION = 1;
+  static constexpr uint8_t VERSION = 2;  // 2: East Blue may join a raid
   static constexpr uint32_t SEARCH_MS = 60000, SILENT_MS = 4000, LOST_MS = 25000, TURN_MS = 20000, LINGER_MS = 12000;
 
   explicit Party(PvpLink &radio) : radio(radio) {}
