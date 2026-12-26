@@ -214,7 +214,10 @@ the cadence filter confirms real rhythmic steps. Single bumps are rejected.
 Four needs decay over time: **FOOD, JOY, ENE and HYG**. Evolution requires the
 species' level and at least three of those four values strictly above 40.
 Evolution, release and runaway are always shown as decisions and do
-not complete unseen in the background.
+not complete unseen in the background. The big evolution prompt appears once per
+form: if you keep the form, a small red **EVO** button stays above **JOY** and lets
+you evolve whenever you like. The same small button shows while the level is reached
+but needs or bond are too low; tap it to see what is missing.
 
 ## Hardware
 

@@ -37,6 +37,8 @@ constexpr Rect home[HomeCount] = {
   {58,324,108,52}, {174,324,118,52}, {300,324,108,52}, {158,387,150,46},
   {106,387,44,44}, {316,387,44,44}
 };
+// Small red button above the joy panel, after the player kept the form.
+constexpr WideButton evolve{{316,84,88,36}, {304,76,112,48}};
 constexpr Rect keep{75,300,316,52}, collect{96,365,274,49};
 constexpr Rect menu{185,179,96,44}, escape{171,414,124,39};
 constexpr Rect dodge{95,363,130,43}, rest{241,363,130,43};

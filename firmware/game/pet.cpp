@@ -1085,10 +1085,21 @@ bool Pet::canEvolveNow() const {
   return evolutionUnlocked() && !sleeping && healthyStatCount() >= 3;
 }
 
+bool Pet::evolutionDeclined() const {
+  if (!evoDeclinedLv) return false;
+  // Starsze wersje nie kasowaly odmowy po ewolucji: poziom nizszy niz prog
+  // obecnego gatunku oznacza, ze dotyczyla poprzedniej formy.
+  for (uint16_t i = 0; i < EVOLUTION_RULE_COUNT; i++)
+    if (EVOLUTION_RULES[i].from == speciesId && evoDeclinedLv >= EVOLUTION_RULES[i].minLevel) return true;
+  return false;
+}
+
 bool Pet::wantEvolveButton() const {
-  if (sleeping || !hasEvolutionPath(speciesId) || !evolutionLevelReached()) return false;
-  if (level() >= 100) return ageMinutes >= evoDeclinedAge;
-  return level() > evoDeclinedLv;
+  return canEvolveNow() && !evolutionDeclined();
+}
+
+bool Pet::wantSmallEvolveButton() const {
+  return !sleeping && evolutionLevelReached() && !wantEvolveButton();
 }
 
 void Pet::declineEvolve() {
@@ -1110,6 +1121,7 @@ void Pet::evolveTo(int16_t target) {
   if (!canEvolveTo(target)) return;
   prevSpeciesId = speciesId;
   speciesId = target;
+  resetEvolutionDeferral();  // odmowa dotyczyla poprzedniej formy
   registerSpecies(speciesId);
   sfxPlay(SFX_EVOLVE);
   evolveUntil = millis() + EVOLVE_ANIM_MS;
@@ -2156,7 +2168,8 @@ PetSlot Pet::snapshot() const {
   s.speciesId = speciesId;
   s.flags = (shiny ? SLOT_FLAG_SHINY : 0) | (berryKnown ? SLOT_FLAG_BERRY_KNOWN : 0) |
             (caughtOrigin ? SLOT_FLAG_CAUGHT : 0) | (validHat(hat) << 3) |
-            (favorite ? SLOT_FLAG_FAVORITE : 0);
+            (favorite ? SLOT_FLAG_FAVORITE : 0) |
+            (evolutionDeclined() ? SLOT_FLAG_KEEP_FORM : 0);
   s.ageMinutes = ageMinutes;
   s.fullness = fullness; s.joy = joy; s.energy = energy; s.hygiene = hygiene;
   s.poops = poops; s.weight = weight;
@@ -2188,11 +2201,12 @@ bool Pet::restore(const PetSlot &s) {
   geneSpe = s.geneSpe ? s.geneSpe : 100;
   trAtk = s.trAtk; trDef = s.trDef; trSpe = s.trSpe;
   careMistakes = s.careMistakes; bond = s.bond; medals = s.medals;
+  evoDeclinedLv = s.flags & SLOT_FLAG_KEEP_FORM ? level() : 0;
   memcpy(nick, s.nick, sizeof(nick));
   nick[sizeof(nick) - 1] = 0;
   // stan przejsciowy nie nalezy do osobnika (jak w hatch())
   lastPetInteractMinute = 0;
-  evoDeclinedLv = 0; evoDeclinedAge = 0; farDeclinedAge = 0;
+  evoDeclinedAge = 0; farDeclinedAge = 0;
   mistakeCooldown = 0; neglectTicks = 0; goodTicks = 0;
   sleeping = false;  // bondToday i walk*Bank to dzienne limity GRACZA: wymiana ich nie zeruje
   evolveUntil = 0; eatUntil = 0; heartUntil = 0;

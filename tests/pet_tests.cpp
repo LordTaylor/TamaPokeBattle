@@ -187,7 +187,7 @@ static void testEvolutionRequiresLevelAndHealthyStats() {
   EXPECT_TRUE(pet.isRegistered(5));
 }
 
-static void testEvolveOfferStaysWhenStatsDipAndReoffersAtCap() {
+static void testEvolveOfferStaysWhenStatsDipAndIsAskedOnce() {
   Pet pet = hatchedPet(56);  // Menki
   pet.fullness = pet.joy = pet.energy = pet.hygiene = 80;
   pet.ageMinutes = 26 * MINUTES_PER_LEVEL;  // Lv.27
@@ -198,8 +198,12 @@ static void testEvolveOfferStaysWhenStatsDipAndReoffersAtCap() {
   pet.joy = 10;
   pet.energy = 10;
   EXPECT_TRUE(pet.evolutionUnlocked());
-  EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(!pet.wantEvolveButton());  // not possible yet: only the small button
+  EXPECT_TRUE(pet.wantSmallEvolveButton());
   EXPECT_TRUE(!pet.canEvolveNow());
+  pet.joy = pet.energy = 80;
+  EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(!pet.wantSmallEvolveButton());
 
   pet.declineEvolve();
   EXPECT_TRUE(!pet.wantEvolveButton());
@@ -209,14 +213,49 @@ static void testEvolveOfferStaysWhenStatsDipAndReoffersAtCap() {
   pet.ageMinutes = 28 * MINUTES_PER_LEVEL;  // Lv.29
   pet.joy = 80;
   pet.energy = 80;
-  EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(!pet.wantEvolveButton());  // no second big question
+  EXPECT_TRUE(pet.wantSmallEvolveButton());
   EXPECT_TRUE(pet.canEvolveNow());
 
   pet.ageMinutes = 99UL * MINUTES_PER_LEVEL;  // Lv.100
-  pet.declineEvolve();
   EXPECT_TRUE(!pet.wantEvolveButton());
-  pet.ageMinutes += 1440;
+  pet.declineEvolve();
+  pet.ageMinutes += 3 * 1440;
+  EXPECT_TRUE(!pet.wantEvolveButton());
+  EXPECT_TRUE(pet.wantSmallEvolveButton());
+  pet.sleeping = true;
+  EXPECT_TRUE(!pet.wantSmallEvolveButton());
+}
+
+static void testDeclinedEvolutionSurvivesSwapAndEndsWithTheForm() {
+  Pet pet = hatchedPet(4);
+  pet.fullness = pet.joy = pet.energy = pet.hygiene = 80;
+  pet.ageMinutes = 15 * MINUTES_PER_LEVEL;  // Lv.16
+  EXPECT_TRUE(!pet.wantSmallEvolveButton());
+  EXPECT_TRUE(!(pet.snapshot().flags & SLOT_FLAG_KEEP_FORM));
+  pet.declineEvolve();
+
+  const PetSlot slot = pet.snapshot();
+  EXPECT_TRUE(slot.flags & SLOT_FLAG_KEEP_FORM);
+  EXPECT_TRUE(pet.restore(makeFreshSlot(7, false, true, 99, 5, 6, 7)));
+  EXPECT_TRUE(!pet.evolutionDeclined());
+  EXPECT_TRUE(pet.restore(slot));
+  EXPECT_TRUE(!pet.wantEvolveButton());
+  EXPECT_TRUE(pet.wantSmallEvolveButton());
+
+  pet.evolveTo(5);
+  EXPECT_EQ(pet.speciesId, 5);
+  EXPECT_TRUE(!pet.evolutionDeclined());
+  pet.ageMinutes = 35 * MINUTES_PER_LEVEL;  // Lv.36
   EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(!pet.wantSmallEvolveButton());
+
+  // Older firmware kept the level of the refusal after evolving.
+  EXPECT_TRUE(pet.restore(slot));
+  pet.speciesId = 5;
+  pet.ageMinutes = 35 * MINUTES_PER_LEVEL;
+  EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(!pet.wantSmallEvolveButton());
 }
 
 static void testGolbatShowsEvolveCtaWithoutBond() {
@@ -227,7 +266,8 @@ static void testGolbatShowsEvolveCtaWithoutBond() {
 
   EXPECT_TRUE(pet.hasEvolutionPath(42));
   EXPECT_TRUE(pet.evolutionLevelReached());
-  EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(!pet.wantEvolveButton());
+  EXPECT_TRUE(pet.wantSmallEvolveButton());
   EXPECT_TRUE(pet.evolutionNeedsMoreBond());
   EXPECT_TRUE(!pet.evolutionUnlocked());
   EXPECT_TRUE(!pet.canEvolveNow());
@@ -237,6 +277,7 @@ static void testGolbatShowsEvolveCtaWithoutBond() {
   EXPECT_TRUE(!pet.evolutionNeedsMoreBond());
   EXPECT_TRUE(pet.evolutionUnlocked());
   EXPECT_TRUE(pet.canEvolveNow());
+  EXPECT_TRUE(pet.wantEvolveButton());
 }
 
 static void testCareMistakeDelaysEvolution() {
@@ -2052,7 +2093,8 @@ int main() {
   testCaughtShinyStaysAfterUnchosenHatch();
   testBattleStatsUseBaseGenesLevelAndTraining();
   testEvolutionRequiresLevelAndHealthyStats();
-  testEvolveOfferStaysWhenStatsDipAndReoffersAtCap();
+  testEvolveOfferStaysWhenStatsDipAndIsAskedOnce();
+  testDeclinedEvolutionSurvivesSwapAndEndsWithTheForm();
   testGolbatShowsEvolveCtaWithoutBond();
   testCareMistakeDelaysEvolution();
   testTrainingRewardsClampAndAffectNeeds();

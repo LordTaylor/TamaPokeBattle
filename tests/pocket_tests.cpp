@@ -78,6 +78,8 @@ static void testPaint() {
     gLang=(Lang)l;
     view.scene(false,l%2);
     view.homeControls("*FROAKIE",100,values,l%2);
+    view.evolveButton();
+    assert(view.fb[evolve.cy()*466+evolve.x+6]==evoRed);
     view.scene(true);
     view.fighter(133,"FROAKIE",100,0,100,"WATER",false);
     view.fighter(333,"VULPIX",1,100,100,"FIRE",true);
