@@ -1095,11 +1095,11 @@ bool Pet::evolutionDeclined() const {
 }
 
 bool Pet::wantEvolveButton() const {
-  return !sleeping && hasEvolutionPath(speciesId) && evolutionLevelReached() && !evolutionDeclined();
+  return canEvolveNow() && !evolutionDeclined();
 }
 
 bool Pet::wantSmallEvolveButton() const {
-  return !sleeping && hasEvolutionPath(speciesId) && evolutionLevelReached() && evolutionDeclined();
+  return !sleeping && evolutionLevelReached() && !wantEvolveButton();
 }
 
 void Pet::declineEvolve() {

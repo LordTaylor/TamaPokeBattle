@@ -198,8 +198,12 @@ static void testEvolveOfferStaysWhenStatsDipAndIsAskedOnce() {
   pet.joy = 10;
   pet.energy = 10;
   EXPECT_TRUE(pet.evolutionUnlocked());
-  EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(!pet.wantEvolveButton());  // not possible yet: only the small button
+  EXPECT_TRUE(pet.wantSmallEvolveButton());
   EXPECT_TRUE(!pet.canEvolveNow());
+  pet.joy = pet.energy = 80;
+  EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(!pet.wantSmallEvolveButton());
 
   pet.declineEvolve();
   EXPECT_TRUE(!pet.wantEvolveButton());
@@ -262,7 +266,8 @@ static void testGolbatShowsEvolveCtaWithoutBond() {
 
   EXPECT_TRUE(pet.hasEvolutionPath(42));
   EXPECT_TRUE(pet.evolutionLevelReached());
-  EXPECT_TRUE(pet.wantEvolveButton());
+  EXPECT_TRUE(!pet.wantEvolveButton());
+  EXPECT_TRUE(pet.wantSmallEvolveButton());
   EXPECT_TRUE(pet.evolutionNeedsMoreBond());
   EXPECT_TRUE(!pet.evolutionUnlocked());
   EXPECT_TRUE(!pet.canEvolveNow());
@@ -272,6 +277,7 @@ static void testGolbatShowsEvolveCtaWithoutBond() {
   EXPECT_TRUE(!pet.evolutionNeedsMoreBond());
   EXPECT_TRUE(pet.evolutionUnlocked());
   EXPECT_TRUE(pet.canEvolveNow());
+  EXPECT_TRUE(pet.wantEvolveButton());
 }
 
 static void testCareMistakeDelaysEvolution() {

@@ -331,7 +331,7 @@ public:
   void evolve();                  // compatibilidad: elige una opcion disponible
   bool canFarewellNow() const;  // forma final + 7 dias: lista para despedirse (boton)
   bool feelsAbandoned() const;  // all four needs at zero for an hour: asks for food, never leaves
-  // Duze pytanie pojawia sie raz na forme. Po odmowie zostaje maly przycisk EVO.
+  // Duze pytanie tylko gdy ewolucja jest mozliwa i gracz nie odmowil. Inaczej maly przycisk EVO.
   bool wantEvolveButton() const;
   bool wantSmallEvolveButton() const;
   bool evolutionDeclined() const;
