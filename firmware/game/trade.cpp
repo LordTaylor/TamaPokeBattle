@@ -65,6 +65,7 @@ bool Trade::begin(uint8_t index,uint32_t nonce,uint32_t now,int16_t sample) {
   j.index=index;
   j.local=nonce;
   j.mine=trial?makeFreshSlot(sample,false,true,nonce,5,6,7):team.slot(index);
+  j.mine.flags&=~SLOT_FLAG_KEEP_FORM;  // the next owner decides again
   if(!valid(j.mine)) return false;
   size_t n=strlen(j.mine.nick);
   memset(j.mine.nick+n,0,sizeof j.mine.nick-n);
@@ -81,6 +82,7 @@ bool Trade::beginBox(uint32_t uid,uint32_t nonce,uint32_t now) {
   j.index=FROM_BOX;
   j.local=nonce;
   j.mine=box->at(at);
+  j.mine.flags&=~SLOT_FLAG_KEEP_FORM;  // the next owner decides again
   if(!valid(j.mine)) return false;  // rejects favorites as well
   size_t n=strlen(j.mine.nick);
   memset(j.mine.nick+n,0,sizeof j.mine.nick-n);

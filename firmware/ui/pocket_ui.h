@@ -12,7 +12,7 @@
 namespace pocket {
 constexpr uint16_t rgb(int r,int g,int b) { return ((r>>3)<<11)|((g>>2)<<5)|(b>>3); }
 constexpr uint16_t ink=rgb(16,47,67), cream=rgb(255,253,242), gold=rgb(255,211,97);
-constexpr uint16_t mint=rgb(132,246,192), ice=rgb(187,223,252), track=rgb(72,100,120);
+constexpr uint16_t mint=rgb(132,246,192), ice=rgb(187,223,252), track=rgb(72,100,120), evoRed=rgb(214,48,49);
 inline int smaller(int a,int b) { return a<b?a:b; }
 inline int larger(int a,int b) { return a>b?a:b; }
 
@@ -278,6 +278,11 @@ struct View {
       span(180-i,400+i,3,ink);
       span(180+i,400+i,3,ink);
     }
+  }
+  void evolveButton() {
+    panel({evolve.x,evolve.y+4,evolve.w,evolve.h},16,0x08e6);
+    panel(evolve,16,evoRed);
+    label(evolve.cx(),evolve.cy(),evolve.w-10,20,"EVO");
   }
   void fighter(int x,const char *name,int level,int hp,int total,const char *types,bool caught) {
     panel({x-72,72,144,63},16,ink);

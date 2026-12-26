@@ -82,7 +82,7 @@ chess::Level chessLevel=chess::Normal;
 #ifdef TAMAPOKE_LOCAL_TEST
 #define FW_VERSION "1.36.2-hoenn-walk-local"
 #elif defined(TAMAPOKE_GEN3_RELEASE)
-#define FW_VERSION "1.50.0-east-blue"
+#define FW_VERSION "1.51.0-east-blue"
 #else
 #define FW_VERSION "1.35.3-soft-step"
 #endif
@@ -2279,7 +2279,10 @@ void onTap(int16_t x, int16_t y) {
           return;
         }
       }
-      if (y >= 392 && y <= 444) choiceKind = 0;
+      if (y >= 392 && y <= 444) {
+        pet.declineEvolve();
+        choiceKind = 0;
+      }
       return;
     }
     bool b1 = (x >= 93 && x <= 373 && y >= 206 && y <= 258);  // accion
@@ -2314,8 +2317,9 @@ void onTap(int16_t x, int16_t y) {
     return;
   }
   // boton de evolucion: abre el dialogo evolucionar/mantener
-  if (pet.wantEvolveButton() && x >= EVO_BTN_X && x <= EVO_BTN_X + EVO_BTN_W &&
-      y >= EVO_BTN_Y && y <= EVO_BTN_Y + EVO_BTN_H) {
+  if ((pet.wantEvolveButton() && x >= EVO_BTN_X && x <= EVO_BTN_X + EVO_BTN_W &&
+       y >= EVO_BTN_Y && y <= EVO_BTN_Y + EVO_BTN_H) ||
+      (pet.wantSmallEvolveButton() && pocket::evolve.hit(x, y))) {
     if (pet.canEvolveNow()) {
       choiceKind = 1; choiceUntil = millis() + 12000;
     } else {
@@ -2773,6 +2777,7 @@ void render() {
     drawPet();
     drawBath();
     view.homeControls(name,pet.level(),values,pet.sleeping);
+    if (pet.wantSmallEvolveButton()) view.evolveButton();
     drawStepsHud();
     drawExpeditionHud();
     drawPoops();
@@ -4617,7 +4622,8 @@ uint32_t expeditionNowEpoch() {
   return nowEpoch ? nowEpoch : pet.lastSeenEpoch;
 }
 
-static const int EXP_HUD_X = 289;
+// Obok przycisku EVO plakietka wyprawy przesuwa sie na srodek.
+static int expeditionHudX() { return pet.wantSmallEvolveButton() ? 184 : 289; }
 static const int EXP_HUD_Y = 85;
 static const int EXP_HUD_W = 112;
 static const int EXP_HUD_H = 34;
@@ -4664,7 +4670,7 @@ bool expeditionHudVisible() {
 }
 
 bool inExpeditionHudHit(int16_t x, int16_t y) {
-  return expeditionHudVisible() && x >= EXP_HUD_X && x <= EXP_HUD_X + EXP_HUD_W &&
+  return expeditionHudVisible() && x >= expeditionHudX() && x <= expeditionHudX() + EXP_HUD_W &&
          y >= EXP_HUD_Y && y <= EXP_HUD_Y + EXP_HUD_H;
 }
 
@@ -4695,18 +4701,18 @@ void drawExpeditionHud() {
     snprintf(label, sizeof(label), "%s x%u", T(S_EXP_HUD_BAG), pet.expeditionItemCount());
   }
 
-  gfx->fillRoundRect(EXP_HUD_X, EXP_HUD_Y, EXP_HUD_W, EXP_HUD_H, 8, UI_WHITE);
-  gfx->drawRoundRect(EXP_HUD_X, EXP_HUD_Y, EXP_HUD_W, EXP_HUD_H, 8, color);
-  gfx->fillCircle(EXP_HUD_X + 17, EXP_HUD_Y + 17, 9, color);
+  gfx->fillRoundRect(expeditionHudX(), EXP_HUD_Y, EXP_HUD_W, EXP_HUD_H, 8, UI_WHITE);
+  gfx->drawRoundRect(expeditionHudX(), EXP_HUD_Y, EXP_HUD_W, EXP_HUD_H, 8, color);
+  gfx->fillCircle(expeditionHudX() + 17, EXP_HUD_Y + 17, 9, color);
   pen.setTextColor(UI_WHITE);
   pen.setTextSize(1);
-  pen.setCursor(EXP_HUD_X + 14, EXP_HUD_Y + 12);
+  pen.setCursor(expeditionHudX() + 14, EXP_HUD_Y + 12);
   if (state == EXP_HUD_READY) pen.print("!");
   else if (state == EXP_HUD_BAG) pen.print("+");
   else pen.print(">");
   pen.setTextColor(UI_INK);
   pen.setTextSize(1);
-  pen.setCursor(EXP_HUD_X + 31, EXP_HUD_Y + 13);
+  pen.setCursor(expeditionHudX() + 31, EXP_HUD_Y + 13);
   pen.print(label);
 }
 
