@@ -209,9 +209,8 @@ dzienne limity gracza (`bondToday`, `walk*Bank`) nie są zerowane przez `restore
 `friend class PetTeam`, dziennik o nieznanej wersji/rozmiarze jest zostawiany (blokuje wymiany), nie kasowany.
 
 Znane ograniczenia, świadomie zostawione:
-- `restore()` zeruje odroczenia ewolucji i pożegnania (`evoDeclinedLv/Age`, `farDeclinedAge`): stworek, którego
-  gracz celowo trzymał bez ewolucji, dostaje pytanie ponownie po wymianie. Slot nie ma na to miejsca (40 B);
-  zmiana to `PET_SLOT_VERSION = 2`.
+- `restore()` zeruje odroczenie pożegnania (`farDeclinedAge`). Odmowę ewolucji slot przechowuje w bicie
+  `SLOT_FLAG_KEEP_FORM`, więc stworek trzymany bez ewolucji nie pyta ponownie po wymianie.
 - `restore()` zeruje `neglectTicks`, więc wymiana zaniedbanego stworka resetuje licznik ucieczki. Licznik nie jest
   dziś zapisywany w NVS nawet dla aktywnego.
 - `importBackup` ustawia `caughtOrigin = false` (kopia nie ma tego pola): złapany stworek po imporcie i restarcie

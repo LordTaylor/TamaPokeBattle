@@ -331,8 +331,10 @@ public:
   void evolve();                  // compatibilidad: elige una opcion disponible
   bool canFarewellNow() const;  // forma final + 7 dias: lista para despedirse (boton)
   bool feelsAbandoned() const;  // all four needs at zero for an hour: asks for food, never leaves
-  // el usuario decide en un dialogo; "mantener/quedaros" pospone y re-ofrece luego
+  // Duze pytanie pojawia sie raz na forme. Po odmowie zostaje maly przycisk EVO.
   bool wantEvolveButton() const;
+  bool wantSmallEvolveButton() const;
+  bool evolutionDeclined() const;
   bool wantFarewellButton() const { return canFarewellNow() && ageMinutes >= farDeclinedAge; }
   void declineEvolve();
   void resetEvolutionDeferral();
@@ -436,8 +438,8 @@ private:
   uint8_t mistakeCooldown = 0;
   uint8_t ticksSinceSave = 0;
   bool pendingSave = false;     // guardado periodico pendiente de volcar
-  uint8_t evoDeclinedLv = 0;    // "mantener forma": no ofrecer hasta el siguiente nivel
-  uint32_t evoDeclinedAge = 0;  // auf Lv.100: wieder anbieten ab diesem Alter
+  uint8_t evoDeclinedLv = 0;    // "zachowaj forme": poziom odmowy, 0 = nie odmowiono
+  uint32_t evoDeclinedAge = 0;  // nur noch fuer aeltere Firmware gespeichert
   uint32_t farDeclinedAge = 0;  // "quedaros juntos": no ofrecer despedida hasta esta edad
   bool starterPick = false;     // primera partida: esperando que el jugador elija inicial
   uint8_t neglectTicks = 0;

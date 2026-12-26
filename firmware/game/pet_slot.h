@@ -23,6 +23,7 @@ enum : uint8_t {
   SLOT_FLAG_HAT = 1 << 3,  // legacy straw hat
   SLOT_HAT_MASK = 7 << 3,  // bits 3..5, no size change
   SLOT_FLAG_FAVORITE = 1 << 6,  // chroniony: bez wypuszczania i wymiany (Trade odrzuca bity 6-7)
+  SLOT_FLAG_KEEP_FORM = 1 << 7,  // gracz odmowil ewolucji: tylko maly przycisk EVO (Trade zdejmuje bit)
 };
 
 static_assert(HAT_COUNT <= 8, "Slot reserves three bits per hat");

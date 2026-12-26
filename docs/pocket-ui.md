@@ -74,6 +74,7 @@ Regeln für jede Seite und jedes Minispiel:
 - **Gleicher Ablauf.** Alle Minispiele laufen in `training::Round`: Regeln und START, Spiel, Pause, Ergebnis mit Sternen, „Jeszcze raz“, „Wróć“ ins Spielemenü. Die Pausentaste liegt immer unten in der Mitte. Nach der Pause zählt das Spiel von 3 herunter. Wer den Bildschirm ausschaltet, pausiert.
 - **Kein versehentliches Verlassen.** Das Spielemenü schließt nur „Wróć“. Im Entscheidungsdialog zählt ein Druck neben die Tasten nicht als Antwort.
 
+- **Die Entwicklung fragt einmal.** Nach „Form behalten“ kommt die große Frage für diese Form nicht wieder. Über Freude bleibt eine kleine rote Taste EVO, auch nach einem Wechsel ins Team oder in die Box (`SLOT_FLAG_KEEP_FORM`). Beim Tausch entscheidet der neue Besitzer neu.
 - **Kein Tipp kostet ein Tier.** Ein vernachlässigtes Tier bittet um Futter und läuft nicht mehr weg. Freilassen verlangt weiterhin langes Halten.
 
 Rekorde und Belohnungen nutzen dieselben Felder wie bisher, alte Spielstände bleiben gültig.

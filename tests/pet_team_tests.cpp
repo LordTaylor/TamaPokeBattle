@@ -507,6 +507,7 @@ static void tradeTests() {
     EXPECT_TRUE(ta.put(1,s));
     s.speciesId=DEX_COUNT;
     if(mode!=3) s.uid++;
+    s.flags|=SLOT_FLAG_KEEP_FORM;  // refused evolution must not block a trade
     EXPECT_TRUE(tb.put(2,s));
     Wire x,y; x.other=&y; y.other=&x;
     Trade left(ta,x),right(tb,y);
